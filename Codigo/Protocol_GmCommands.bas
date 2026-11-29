@@ -592,6 +592,10 @@ Public Sub HandleWarpChar(ByVal UserIndex As Integer)
             If Not IsValidUserRef(tUser) Then
                 ' Msg743=Usuario offline.
                 Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_743, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            ElseIf UserList(tUser.ArrayIndex).flags.EnReto Then
+                ' Un jugador en reto solo sale de la arena con /ABANDONAR
+                ' Msg702=Acción no permitida.
+                Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             ElseIf InMapBounds(Map, x, y) Then
                 'no permitimos que se use el telep para llevas User a casas privadas.
                 If UCase$(username) <> "YO" Then
@@ -1873,6 +1877,12 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
             Else
                 Exit Sub
             End If
+            ' Un jugador en reto solo sale de la arena con /ABANDONAR
+            If UserList(tUser.ArrayIndex).flags.EnReto Then
+                ' Msg702=Acción no permitida.
+                Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+                Exit Sub
+            End If
             If CompararPrivilegiosUser(tUser.ArrayIndex, UserIndex) > 0 Then
                 Call WriteLocaleMsg(UserIndex, MSG_HA_AVISADO_QUIERES_TRAERLO_POSICION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, (GetUserDisplayName(tUser.ArrayIndex))) ' Msg1492=Se le ha avisado a Â¬1 que quieres traerlo a tu posiciÃ³n.
                 Call WriteLocaleMsg(tUser.ArrayIndex, MSG_QUIERE_TRANSPORTARTE_UBICACION_ESCRIBE_IRA_IR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1855=Â¬1 quiere transportarte a su ubicaciÃ³n. Escribe /ira Â¬1 para ir.
@@ -2222,15 +2232,7 @@ Public Sub HandleRainToggle(ByVal UserIndex As Integer)
             Exit Sub
         End If
         Call LogGM(GetUserRealName(UserIndex), "/LLUVIA")
-        Lloviendo = Not Lloviendo
-        Nebando = Not Nebando
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageRainToggle())
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageNevarToggle())
-        If Lloviendo Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessagePlayWave(404, NO_3D_SOUND, NO_3D_SOUND)) ' Explota un trueno
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageFlashScreen(&HF5D3F3, 250)) 'Rayo
-            Call ApagarFogatas
-        End If
+        Call ToggleMapWeather(.pos.map, 0)
     End With
     Exit Sub
 HandleRainToggle_Err:
@@ -3035,8 +3037,6 @@ Public Sub HandleChangeMapInfoZone(ByVal UserIndex As Integer)
             Else
                 'Msg992= Opciones para terreno: 'BOSQUE', 'NIEVE', 'DESIERTO', 'CIUDAD', 'CAMPO', 'DUNGEON'
                 Call WriteLocaleMsg(UserIndex, MSG_OPCIONES_TERRENO_BOSQUE_NIEVE_DESIERTO_CIUDAD_CAMPO_DUNGEON_992, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-                'Msg993= Igualmente, el Ã­nico Ã­til es 'DUNGEON' ya que al ingresarlo, NO se sentirÃ­ el efecto de la lluvia en este mapa.
-                Call WriteLocaleMsg(UserIndex, MSG_NO_IGUALMENTE_INICO_ITIL_DUNGEON_INGRESARLO_SENTIRI_EFECTO_LLUVIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             End If
         End If
     End With
@@ -3219,6 +3219,13 @@ Public Sub HandleGlobalMessage(ByVal UserIndex As Integer)
             If SvrConfig.GetValue("ChatGlobal") = 1 Then
                 If LenB(chat) <> 0 Then
                     
+                    ' Verificar palabras prohibidas
+                    If Not ValidWordsGlobalChat(chat) Then
+                        'Msg2308=Tu mensaje contiene palabras que no están permitidas.
+                        Call WriteLocaleMsg(UserIndex, MSG_GLOBAL_MENSAJE_PALABRAS_PROHIBIDAS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_WARNING)
+                        Exit Sub
+                    End If
+                    
                     ' Verificar oro suficiente
                     Dim chatCosto As Long
                     chatCosto = SvrConfig.GetValue("ChatGlobalCosto")
@@ -3258,7 +3265,7 @@ Public Sub HandleGlobalOnOff(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) = 0 Then Exit Sub
         Call LogGM(GetUserRealName(UserIndex), " activo al Chat Global a las " & Now)
         If SvrConfig.GetValue("ChatGlobal") = 0 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_CHAT_GENERAL_HABILITADO_ESCRIBE_CONSOLA_MENSAJE, vbNullString, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1835=Servidor Â» Chat general habilitado. Escribe "/CONSOLA" o ";" y su mensaje para utilizarlo.
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_CHAT_GENERAL_HABILITADO_ESCRIBE_CONSOLA_MENSAJE, vbNullString, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1835=Servidor » Chat general habilitado. Escribe "/GLOBAL" su mensaje para utilizarlo.
         Else
             Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_GLOBAL_CHAT_DISABLED, vbNullString, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
         End If
@@ -3447,8 +3454,7 @@ Public Sub HandleNieveToggle(ByVal UserIndex As Integer)
             Exit Sub
         End If
         Call LogGM(GetUserRealName(UserIndex), "/NIEVE")
-        Nebando = Not Nebando
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageNevarToggle())
+        Call ToggleMapWeather(.pos.map, 0)
     End With
     Exit Sub
 HandleNieveToggle_Err:
@@ -3465,18 +3471,7 @@ Public Sub HandleNieblaToggle(ByVal UserIndex As Integer)
             Exit Sub
         End If
         Call LogGM(GetUserRealName(UserIndex), "/NIEBLA")
-        Dim EnableFog As Boolean
-        Dim FogIntensity As Byte
-        EnableFog = Not IsAtmosphericFogActive()
-        If EnableFog Then
-            FogIntensity = RandomNumber(10, 45)
-            Call SetAtmosphericFogState(True, FogIntensity)
-        Else
-            FogIntensity = IntensidadDeNubes
-            Call SetAtmosphericFogState(False)
-            frmMain.Truenos.Enabled = False
-        End If
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageNieblandoToggle(FogIntensity))
+        Call ToggleMapWeather(.pos.map, WEATHER_CLOUD_LEAD_MINUTES)
     End With
     Exit Sub
 HandleNieblaToggle_Err:
@@ -3689,11 +3684,11 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
         Dim cupos       As Byte
         Dim costo       As Long
         Dim mago        As Byte
-        Dim clerico     As Byte
+        Dim clerigo     As Byte
         Dim guerrero    As Byte
         Dim asesino     As Byte
         Dim bardo       As Byte
-        Dim druido      As Byte
+        Dim druida      As Byte
         Dim Paladin     As Byte
         Dim cazador     As Byte
         Dim Trabajador  As Byte
@@ -3710,11 +3705,11 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
         cupos = reader.ReadInt8
         costo = reader.ReadInt32
         mago = reader.ReadInt8
-        clerico = reader.ReadInt8
+        clerigo = reader.ReadInt8
         guerrero = reader.ReadInt8
         asesino = reader.ReadInt8
         bardo = reader.ReadInt8
-        druido = reader.ReadInt8
+        druida = reader.ReadInt8
         Paladin = reader.ReadInt8
         cazador = reader.ReadInt8
         Trabajador = reader.ReadInt8
@@ -3727,16 +3722,21 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
         nombre = reader.ReadString8
         reglas = reader.ReadString8
         If EsGM(UserIndex) And ((.flags.Privilegios And e_PlayerType.Consejero) = 0) Then
+            If Torneo.HayTorneoaActivo Then
+                Call WriteLocaleMsg(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                Exit Sub
+            End If
+            If cupos = 0 Then Exit Sub
             Torneo.NivelMinimo = NivelMinimo
             Torneo.NivelMaximo = NivelMaximo
             Torneo.cupos = cupos
             Torneo.costo = costo
             Torneo.mago = mago
-            Torneo.clerico = clerico
+            Torneo.clerigo = clerigo
             Torneo.guerrero = guerrero
             Torneo.asesino = asesino
             Torneo.bardo = bardo
-            Torneo.druido = druido
+            Torneo.druida = druida
             Torneo.Paladin = Paladin
             Torneo.cazador = cazador
             Torneo.Trabajador = Trabajador
@@ -3756,28 +3756,17 @@ ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleCrearTorneo", Erl)
 End Sub
 
-Public Sub HandleComenzarTorneo(ByVal UserIndex As Integer)
-    On Error GoTo ErrHandler
-    With UserList(UserIndex)
-        If EsGM(UserIndex) Then
-            Call ComenzarTorneoOk
-        End If
-    End With
-    Exit Sub
-ErrHandler:
-    Call TraceError(Err.Number, Err.Description, "Protocol.HandleComenzarTorneo", Erl)
-End Sub
-
 Public Sub HandleCancelarTorneo(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
-    With UserList(UserIndex)
-        If EsGM(UserIndex) Then
-            Call ResetearTorneo
-        End If
-    End With
+    If Not EsGM(UserIndex) Then Exit Sub
+    If Not Torneo.HayTorneoaActivo Then
+        Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_NINGUN_EVENTO_ACTIVO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
+    Call ResetearTorneo
     Exit Sub
 ErrHandler:
-    Call TraceError(Err.Number, Err.Description, "Protocol.HandleComenzarTorneo", Erl)
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCancelarTorneo", Erl)
 End Sub
 
 Public Sub HandleBusquedaTesoro(ByVal UserIndex As Integer)

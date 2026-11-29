@@ -229,6 +229,9 @@ Public Enum ServerPacketID
     eRemortResult
     eHooTargetedSpellCastResult
     eHooHouseDoorActionResult
+    eAutoCombatState
+    eCampfireState
+    eCampfireExtinguished
     eMaxPacket
     [PacketCount]
 End Enum
@@ -555,6 +558,12 @@ Public Enum ClientPacketID
     eRequestRemort
     eHooTargetedSpellCast
     eHooHouseDoorAction
+    eToggleAutoCombat
+    eCampfireCook
+    eCampfireRetrieve
+    eCampfireAddCoal
+    eCampfireExtinguish
+    eCampfireCancelCook
     eMaxPacket
     [PacketCount]
 End Enum

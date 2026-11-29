@@ -472,6 +472,33 @@ LoadBlockedWordsDescription_Err:
     Call TraceError(Err.Number, Err.Description, "ES.LoadBlockedWordsDescription", Erl)
 End Sub
 
+Public Sub LoadBlockedWordsGlobalChat()
+    On Error GoTo LoadBlockedWordsGlobalChat_Err
+    Dim filePath   As String
+    Dim wordCount  As Integer
+    Dim fileNumber As Integer
+    Dim wordIndex  As Integer
+    
+    filePath = DatPath & BLOCKED_WORDS_GLOBAL_CHAT_FILE
+    wordCount = TxtDimension(filePath)
+    If wordCount = 0 Then
+        ReDim BlockedWordsGlobalChat(0)
+        Exit Sub
+    End If
+    ReDim BlockedWordsGlobalChat(1 To wordCount)
+    fileNumber = FreeFile(1)
+    Open filePath For Input As #fileNumber
+    For wordIndex = LBound(BlockedWordsGlobalChat) To UBound(BlockedWordsGlobalChat)
+        Line Input #fileNumber, BlockedWordsGlobalChat(wordIndex)
+        BlockedWordsGlobalChat(wordIndex) = LCase$(BlockedWordsGlobalChat(wordIndex))
+    Next wordIndex
+    Close fileNumber
+    Exit Sub
+LoadBlockedWordsGlobalChat_Err:
+    If fileNumber <> 0 Then Close fileNumber
+    Call TraceError(Err.Number, Err.Description, "ES.LoadBlockedWordsGlobalChat", Erl)
+End Sub
+
 Public Sub CargarHechizos()
     '###################################################
     '#               ATENCION PELIGRO                  #
@@ -662,6 +689,7 @@ Public Sub LoadEffectOverTime()
         EffectOverTime(i).SelfHealingBonus = val(Leer.GetValue("EOT" & i, "SelfHealingBonus"))
         EffectOverTime(i).MagicHealingBonus = val(Leer.GetValue("EOT" & i, "MagicHealingBonus"))
         EffectOverTime(i).ClientEffectTypeId = val(Leer.GetValue("EOT" & i, "ClientEffectTypeId"))
+        EffectOverTime(i).DamageColor = val(Leer.GetValue("EOT" & i, "DamageColor"))
         EffectOverTime(i).PhysicalLinearBonus = val(Leer.GetValue("EOT" & i, "PhysicalLinearBonus"))
         EffectOverTime(i).PhysicalBonusPveOnly = val(Leer.GetValue("EOT" & i, "PhysicalBonusPveOnly")) <> 0
         EffectOverTime(i).DefenseBonus = val(Leer.GetValue("EOT" & i, "DefenseBonus"))
@@ -993,6 +1021,35 @@ LoadObjCarpintero_Err:
     Call TraceError(Err.Number, Err.Description, "ES.LoadObjCarpintero", Erl)
 End Sub
 
+Sub LoadObjCocinero()
+    On Error GoTo LoadObjCocinero_Err
+    Dim recipeCount  As Integer
+    Dim recipeIndex  As Integer
+    Dim rawObj       As Integer
+    Dim cookedObj    As Integer
+    Dim cookSeconds  As Long
+    If NumObjDatas < 1 Then
+        ReDim CookedObjByRawObj(0) As Integer
+        ReDim CookSecondsByRawObj(0) As Long
+        Exit Sub
+    End If
+    ReDim CookedObjByRawObj(1 To NumObjDatas) As Integer
+    ReDim CookSecondsByRawObj(1 To NumObjDatas) As Long
+    recipeCount = val(GetVar(DatPath & "ObjCocinero.dat", "INIT", "NumRecetas"))
+    For recipeIndex = 1 To recipeCount
+        rawObj = val(GetVar(DatPath & "ObjCocinero.dat", "RECETA" & recipeIndex, "Crudo"))
+        cookedObj = val(GetVar(DatPath & "ObjCocinero.dat", "RECETA" & recipeIndex, "Cocido"))
+        cookSeconds = val(GetVar(DatPath & "ObjCocinero.dat", "RECETA" & recipeIndex, "Segundos"))
+        If rawObj >= 1 And rawObj <= NumObjDatas And cookedObj >= 1 And cookedObj <= NumObjDatas And cookSeconds > 0 Then
+            CookedObjByRawObj(rawObj) = cookedObj
+            CookSecondsByRawObj(rawObj) = cookSeconds
+        End If
+    Next recipeIndex
+    Exit Sub
+LoadObjCocinero_Err:
+    Call TraceError(Err.Number, Err.Description, "ES.LoadObjCocinero", Erl)
+End Sub
+
 Sub LoadObjAlquimista()
     On Error GoTo LoadObjAlquimista_Err
     Dim n As Integer, lc As Integer
@@ -1230,6 +1287,7 @@ Sub LoadOBJData()
                     .EfectoMagico = val(Leer.GetValue(ObjKey, "efectomagico"))
                     .Snd1 = val(Leer.GetValue(ObjKey, "SND1"))
                     .Snd2 = val(Leer.GetValue(ObjKey, "SND2"))
+                    .InfiniteAmmo = (val(Leer.GetValue(ObjKey, "Infinita")) <> 0)
                     'Pasajes Ladder 05-05-08
                 Case e_OBJType.otPassageTicket
                     .DesdeMap = val(Leer.GetValue(ObjKey, "DesdeMap"))
@@ -1251,6 +1309,19 @@ Sub LoadOBJData()
                     End If
                     If .EfectoMagico = 12 Then
                         .MaxItems = val(Leer.GetValue(ObjKey, "Peces"))
+                    End If
+                    If .EfectoMagico = e_MagicItemEffect.eParalize Then
+                        .ParalyzeChancePVE = val(Leer.GetValue(ObjKey, "ParalyzeChancePVE"))
+                        .ParalyzeTimePVE = val(Leer.GetValue(ObjKey, "ParalyzeTimePVE"))
+                        .ParalyzeChancePVP = val(Leer.GetValue(ObjKey, "ParalyzeChancePVP"))
+                        .ParalyzeTimePVP = val(Leer.GetValue(ObjKey, "ParalyzeTimePVP"))
+                        If .ParalyzeChancePVE = 0 Or .ParalyzeTimePVE = 0 Or .ParalyzeChancePVP = 0 Or .ParalyzeTimePVP = 0 Then
+                            Call LogError("obj.dat: OBJ" & Object & " (EfectoMagico=11) sin claves Paralyze* completas, se usan valores por defecto.")
+                            If .ParalyzeChancePVE = 0 Then .ParalyzeChancePVE = DEFAULT_PARALYZE_CHANCE_PVE
+                            If .ParalyzeTimePVE = 0 Then .ParalyzeTimePVE = DEFAULT_PARALYZE_TIME_PVE
+                            If .ParalyzeChancePVP = 0 Then .ParalyzeChancePVP = DEFAULT_PARALYZE_CHANCE_PVP
+                            If .ParalyzeTimePVP = 0 Then .ParalyzeTimePVP = DEFAULT_PARALYZE_TIME_PVP
+                        End If
                     End If
                 Case e_OBJType.otRecallStones
                     .TipoRuna = val(Leer.GetValue(ObjKey, "Runetype"))
@@ -1580,6 +1651,7 @@ Sub LoadMapData()
         DoEvents
     Next Map
     frmCargando.ToMapLbl.Visible = False
+    Call BuildWeatherNeighbors(NormalMapsCount)
     Call InstanceManager.InitializeInstanceHeap(InstanceMapCount, NormalMapsCount + 1)
     Exit Sub
 man:
@@ -1803,6 +1875,7 @@ Public Sub CargarMapaFormatoCSM(ByVal Map As Long, ByVal MAPFl As String)
     MapInfo(Map).ResuCiudad = val(GetVar(DatPath & "Map.dat", "RESUCIUDAD", Map)) <> 0
     MapInfo(Map).letter_grh = MapDat.letter_grh
     MapInfo(Map).lluvia = MapDat.lluvia
+    MapInfo(map).Nieve = MapDat.Nieve
     MapInfo(Map).music_numberHi = MapDat.music_numberHi
     MapInfo(Map).music_numberLow = MapDat.music_numberLow
     MapInfo(Map).niebla = MapDat.niebla
@@ -2064,9 +2137,8 @@ End Sub
 Sub LoadFeatureToggles()
     On Error GoTo LoadFeatureToggles_Err
     Dim Lector   As clsIniManager
-    Dim Temporal As Long
     Set FeatureToggles = New Dictionary
-    If Not FileExist("feature_toggle.ini") Then
+    If Not FileExist(iniPath & "feature_toggle.ini") Then
         Exit Sub
     End If
     If frmMain.Visible Then frmMain.txStatus.Caption = "Cargando info de feature toggles."
@@ -2366,8 +2438,6 @@ Sub LoadIntervalos()
     IntervaloMagiaGolpe = val(Lector.GetValue("INTERVALOS", "IntervaloMagiaGolpe"))
     IntervaloGolpeMagia = val(Lector.GetValue("INTERVALOS", "IntervaloGolpeMagia"))
     IntervaloNpcOwner = val(Lector.GetValue("INTERVALOS", "IntervaloNpcOwner", "10000"))
-    'frmMain.tLluvia.Interval = val(Lector.GetValue("INTERVALOS", "IntervaloPerdidaStaminaLluvia"))
-    'FrmInterv.txtIntervaloPerdidaStaminaLluvia.Text = frmMain.tLluvia.Interval
     MinutosWs = val(Lector.GetValue("INTERVALOS", "IntervaloWS"))
     If MinutosWs < 1 Then MinutosWs = 10
     IntervaloCerrarConexion = val(Lector.GetValue("INTERVALOS", "IntervaloCerrarConexion"))
@@ -2907,7 +2977,7 @@ Public Sub CargarDonadores()
     End If
 End Sub
 
-Public Function IsFeatureEnabled(ByVal featureName As String)
+Public Function IsFeatureEnabled(ByVal featureName As String) As Boolean
     If FeatureToggles.Exists(featureName) Then
         IsFeatureEnabled = FeatureToggles.Item(featureName)
     Else
@@ -2951,6 +3021,12 @@ Sub LoadGuildsConfig()
     GuildsIni.Initialize DatPath & "Clanes.dat"
     
     Dim i As Long
+    
+    'Cantidad máxima de niveles de clan (debe leerse antes que todo lo demás)
+    MAX_LEVEL_GUILD = CByte(val(GuildsIni.GetValue("GUILDLEVELS", "MaxGuildLevel", "7")))
+    ReDim ExpLevelUpGuild(1 To MAX_LEVEL_GUILD)
+    ReDim MembersByLevel(1 To MAX_LEVEL_GUILD)
+    ReDim PriceAcceptMemberGuild(1 To MAX_LEVEL_GUILD)
 
     'Experiencia de niveles de clan
     For i = 1 To MAX_LEVEL_GUILD

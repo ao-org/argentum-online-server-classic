@@ -31,7 +31,11 @@ Enum eModoComercio
     Venta = 2
 End Enum
 
-Public Const REDUCTOR_PRECIOVENTA As Byte = 3
+Public Const REDUCTOR_PRECIOVENTA             As Byte = 3
+Public Const FEATURE_DESTROY_NPC_BOUGHT_ITEMS As String = "destroy_npc_bought_items"
+Public Const FEATURE_WORKER_SALE_BONUS        As String = "worker_sale_bonus"
+Public Const WORKER_SALE_BONUS_PER_LEVEL      As Single = 0.025
+Public Const MIN_SALE_PRICE_DIVISOR           As Byte = 2
 
 Private NpcResaleableCache() As Byte ' 0=unknown, 1=no, 2=yes
 Private NpcResaleableCacheInitialized As Boolean
@@ -146,8 +150,11 @@ Public Sub Comercio(ByVal Modo As eModoComercio, ByVal UserIndex As Integer, ByV
         Call QuitarUserInvItem(UserIndex, Slot, Cantidad)
         Call UpdateUserInv(False, UserIndex, Slot)
         precio = Fix(SalePrice(Objeto.ObjIndex, UserIndex) * Cantidad)
-        UserList(UserIndex).Stats.GLD = UserList(UserIndex).Stats.GLD + precio
-        If UserList(UserIndex).Stats.GLD > MAXORO Then UserList(UserIndex).Stats.GLD = MAXORO
+        ' El tope solo limita lo que se suma: nunca baja el oro que el personaje ya tenía
+        If UserList(UserIndex).Stats.GLD < MAXORO Then
+            UserList(UserIndex).Stats.GLD = UserList(UserIndex).Stats.GLD + precio
+            If UserList(UserIndex).Stats.GLD > MAXORO Then UserList(UserIndex).Stats.GLD = MAXORO
+        End If
         Call WriteUpdateGold(UserIndex)
         If NpcKeepsBoughtItem(Objeto.ObjIndex) Then
             NpcSlot = SlotEnNPCInv(NpcIndex, Objeto.ObjIndex, Objeto.Amount)
@@ -214,7 +221,7 @@ End Sub
 Public Function NpcKeepsBoughtItem(ByVal ObjIndex As Integer) As Boolean
     On Error GoTo NpcKeepsBoughtItem_Err
     If ObjIndex < 1 Or ObjIndex > UBound(ObjData) Then Exit Function
-    If Not IsFeatureEnabled("destroy_npc_bought_items") Then
+    If Not IsFeatureEnabled(FEATURE_DESTROY_NPC_BOUGHT_ITEMS) Then
         NpcKeepsBoughtItem = True
         Exit Function
     End If
@@ -363,10 +370,10 @@ Public Function SalePrice(ByVal ObjIndex As Integer, Optional ByVal UserIndex As
     If ItemNewbie(ObjIndex) Then Exit Function
     Dim denom As Double
     denom = REDUCTOR_PRECIOVENTA
-    If UserIndex > 0 And IsFeatureEnabled("destroy_npc_bought_items") Then
+    If UserIndex > 0 And IsFeatureEnabled(FEATURE_WORKER_SALE_BONUS) Then
         If UserList(UserIndex).clase = e_Class.Trabajador Then
-            denom = denom - (UserList(UserIndex).Stats.ELV * 0.025) '0.25/10 = 0.025
-            If denom < 2 Then denom = 2 'clamp: evita div0 y negativos
+            denom = denom - (UserList(UserIndex).Stats.ELV * WORKER_SALE_BONUS_PER_LEVEL)
+            If denom < MIN_SALE_PRICE_DIVISOR Then denom = MIN_SALE_PRICE_DIVISOR 'clamp: evita div0 y negativos
         End If
     End If
     SalePrice = CSng(ObjData(ObjIndex).Valor / denom)

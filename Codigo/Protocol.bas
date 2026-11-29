@@ -473,6 +473,16 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
             Call HandleTrainList(UserIndex)
         Case ClientPacketID.eRest
             Call HandleRest(UserIndex)
+        Case ClientPacketID.eCampfireCook
+            Call HandleCampfireCook(UserIndex)
+        Case ClientPacketID.eCampfireRetrieve
+            Call HandleCampfireRetrieve(UserIndex)
+        Case ClientPacketID.eCampfireAddCoal
+            Call HandleCampfireAddCoal(UserIndex)
+        Case ClientPacketID.eCampfireExtinguish
+            Call HandleCampfireExtinguish(UserIndex)
+        Case ClientPacketID.eCampfireCancelCook
+            Call HandleCampfireCancelCook(UserIndex)
         Case ClientPacketID.eMeditate
             Call HandleMeditate(UserIndex)
         Case ClientPacketID.eResucitate
@@ -937,6 +947,8 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
             Call HandleHooTargetedSpellCast(UserIndex)
         Case ClientPacketID.eHooHouseDoorAction
             Call HandleHooHouseDoorAction(UserIndex)
+        Case ClientPacketID.eToggleAutoCombat
+            Call HandleToggleAutoCombat(UserIndex)
             #If PYMMO = 0 Then
             Case ClientPacketID.eCreateAccount
                 Call HandleCreateAccount(ConnectionID)
@@ -1098,6 +1110,7 @@ Public Function ExecuteHooTargetedSpellCast(ByVal UserIndex As Integer, ByVal Sp
 RestoreRejected:
         ExecuteHooTargetedSpellCast = eHooTargetedSpellCastResult_Rejected
     End If
+    Call OnUserCombatActionOnNpc(UserIndex, e_AutoCombatActionType.e_AutoCombatActionSpell, NpcIndex, CByte(spellSlot))
     Call RestoreHooTargetedSpellState(UserIndex, OldSpell, OldTargetNpc, OldTargetUser)
     Exit Function
 
@@ -2075,6 +2088,11 @@ Private Sub HandleWalk(ByVal UserIndex As Integer)
             .Stats.NumObj_PezEspecial = 0
             .flags.PescandoEspecial = False
         End If
+        ' Durante la cuenta regresiva del reto no se puede mover: el cliente ya lo frena, esto cubre clientes modificados
+        If IsInChallengeCountdown(UserIndex) Then
+            Call WritePosUpdate(UserIndex)
+            Exit Sub
+        End If
         If UserMod.CanMove(.flags, .Counters) Then
             If .flags.Comerciando Or .flags.Crafteando <> 0 Then Exit Sub
             If .flags.Meditando Then
@@ -2082,6 +2100,7 @@ Private Sub HandleWalk(ByVal UserIndex As Integer)
                 .flags.Meditando = False
                 UserList(UserIndex).Char.FX = 0
                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(UserList(UserIndex).Char.charindex, 0))
+                Call OnUserMeditationInterrupted(UserIndex)
             End If
             Dim currentTick As Long
             currentTick = GetTickCountRaw()
@@ -2110,7 +2129,7 @@ Private Sub HandleWalk(ByVal UserIndex As Integer)
                 .Counters.LastStep = currentTick
                 Call ResetUserAutomatedActions(UserIndex)
                 If UserList(UserIndex).Grupo.EnGrupo Then
-                    Call CompartirUbicacion(UserIndex)
+                    Call BroadcastMemberPosition(UserIndex)
                 End If
                 'Stop resting if needed
                 If .flags.Descansar Then
@@ -2224,11 +2243,17 @@ Private Sub HandleAttack(ByVal UserIndex As Integer)
             UserList(UserIndex).flags.Meditando = False
             UserList(UserIndex).Char.FX = 0
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(UserList(UserIndex).Char.charindex, 0))
+            Call OnUserMeditationInterrupted(UserIndex)
         End If
         'If exiting, cancel
         Call CancelExit(UserIndex)
+        Dim meleeTargetNpc As Integer
+        meleeTargetNpc = GetMeleeTargetNpc(UserIndex)
         'Attack!
         Call UsuarioAtaca(UserIndex)
+        If meleeTargetNpc > 0 Then
+            Call OnUserCombatActionOnNpc(UserIndex, e_AutoCombatActionType.e_AutoCombatActionMelee, meleeTargetNpc)
+        End If
     End With
     Exit Sub
 HandleAttack_Err:
@@ -2248,6 +2273,11 @@ Private Sub HandlePickUp(ByVal UserIndex As Integer)
     TargetY = reader.ReadInt8()
     DestinationSlot = reader.ReadInt8()
     With UserList(UserIndex)
+        If IsInChallengeFight(UserIndex) Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
         'If dead, it can't pick up objects
         If .flags.Muerto = 1 Then
             'Msg77=¡¡Estás muerto!!.
@@ -2501,6 +2531,11 @@ Private Sub HandleDrop(ByVal UserIndex As Integer)
         TargetX = reader.ReadInt8()
         TargetY = reader.ReadInt8()
         Packet_ID = PacketNames.Drop
+        If IsInChallengeFight(UserIndex) Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
         If Slot < 1 Or Slot > UserList(UserIndex).CurrentInventorySlots Then
             If Slot <> GOLD_SLOT Then
                 Exit Sub
@@ -2704,6 +2739,12 @@ Private Sub HandleDoubleClick(ByVal UserIndex As Integer)
     x = reader.ReadInt8()
     y = reader.ReadInt8()
     ' World interactions are handled on left click. Double click is consumed only to avoid duplicate execution.
+    ' Excepcion: interactuar con una fogata encendida abre su panel.
+    If InMapBounds(UserList(UserIndex).pos.map, x, y) Then
+        If MapData(x, y, UserList(UserIndex).pos.map).ObjInfo.ObjIndex = FOGATA Then
+            Call OpenCampfirePanel(UserIndex, x, y)
+        End If
+    End If
     Exit Sub
 HandleDoubleClick_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleDoubleClick", Erl)
@@ -2970,6 +3011,7 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
             .flags.Meditando = False
             .Char.FX = 0
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(.Char.charindex, 0))
+            Call OnUserMeditationInterrupted(UserIndex)
         End If
         'If exiting, cancel
         Call CancelExit(UserIndex)
@@ -3103,6 +3145,7 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                         If UserAttackInteractionResult.CanAttack Then
                             If UserAttackInteractionResult.TurnPK Then Call VolverCriminal(UserIndex)
                             Call UsuarioAtacaNpc(UserIndex, tN, Ranged)
+                            Call OnUserCombatActionOnNpc(UserIndex, e_AutoCombatActionType.e_AutoCombatActionRanged, tN)
                             consumirMunicion = True
                             If ProjectileType > 0 And .flags.Oculto = 0 Then
                                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareCreateProjectile(UserList(UserIndex).pos.x, UserList(UserIndex).pos.y, x, y, _
@@ -3126,7 +3169,7 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                         End If
                         If DummyInt <> 0 Then
                             'Take 1 arrow away - we do it AFTER hitting, since if Ammo Slot is 0 it gives a rt9 and kicks players
-                            If consumirMunicion And Not IsConsumableFreeZone(UserIndex) Then
+                            If consumirMunicion And Not IsConsumableFreeZone(UserIndex) And Not IsInfiniteAmmo(.Object(DummyInt).ObjIndex) Then
                                 Call QuitarUserInvItem(UserIndex, DummyInt, 1)
                             End If
                             If .Object(DummyInt).amount > 0 Then
@@ -3162,9 +3205,18 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                 If Not IntervaloPermiteLanzarSpell(UserIndex) Then Exit Sub
                 'Check intervals and cast
                 If .flags.Hechizo > 0 Then
+                    Dim castSpellSlot As Byte
+                    Dim castTargetNpc As Integer
+                    castSpellSlot = .flags.Hechizo
+                    If IsValidNpcRef(.flags.TargetNPC) And Not IsValidUserRef(.flags.targetUser) Then
+                        castTargetNpc = .flags.TargetNPC.ArrayIndex
+                    End If
                     .Counters.controlHechizos.HechizosTotales = .Counters.controlHechizos.HechizosTotales + 1
                     Call LanzarHechizo(.flags.Hechizo, UserIndex)
                     .flags.Hechizo = 0
+                    If castTargetNpc > 0 Then
+                        Call OnUserCombatActionOnNpc(UserIndex, e_AutoCombatActionType.e_AutoCombatActionSpell, castTargetNpc, castSpellSlot)
+                    End If
                 Else
                     ' Msg587=¡Primero selecciona el hechizo que quieres lanzar!
                     Call WriteLocaleMsg(UserIndex, MSG_PRIMERO_SELECCIONA_HECHIZO_QUIERES_LANZAR, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
@@ -3314,15 +3366,7 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                                 Call WriteWorkRequestTarget(UserIndex, 0)
                                 Exit Sub
                             End If
-                            If UserList(UserIndex).Grupo.CantidadMiembros = 0 Then
-                                Call SetUserRef(UserList(UserIndex).Grupo.Lider, UserIndex)
-                                Call SetUserRef(UserList(UserIndex).Grupo.Miembros(1), UserIndex)
-                                UserList(UserIndex).Grupo.CantidadMiembros = 1
-                                Call InvitarMiembro(UserIndex, tU)
-                            Else
-                                Call SetUserRef(UserList(UserIndex).Grupo.Lider, UserIndex)
-                                Call InvitarMiembro(UserIndex, tU)
-                            End If
+                            Call InvitarMiembro(UserIndex, tU)
                         Else
                             Call WriteLocaleMsg(UserIndex, MSG_USER_IS_DEAD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                             Call WriteWorkRequestTarget(UserIndex, 0)
@@ -4601,7 +4645,7 @@ Private Sub HandlePetFollowAll(ByVal UserIndex As Integer)
         End If
         Dim i As Integer
         Dim NpcIndex As Integer
-        For i = 1 To MAXMASCOTAS
+        For i = 1 To MAX_SLOTS_MASCOTAS
             If IsValidNpcRef(.MascotasIndex(i)) Then
                 NpcIndex = .MascotasIndex(i).ArrayIndex
                 If NpcList(NpcIndex).flags.NPCActive Then
@@ -4714,7 +4758,7 @@ Private Sub HandleRest(ByVal UserIndex As Integer)
             Call WriteLocaleMsg(UserIndex, MSG_MUERTO_SOLO_PODES_USAR_ITEMS_CUANDO_VIVO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
-        If HayOBJarea(.pos, FOGATA) Then
+        If IsUserInCampfireRange(UserIndex) Then
             Call WriteRestOK(UserIndex)
             If Not .flags.Descansar Then
                 ' Msg753=Te acomodás junto a la fogata y comenzas a descansar.
@@ -4741,87 +4785,70 @@ HandleRest_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleRest", Erl)
 End Sub
 
-''
-' Handles the "Meditate" message.
-'
-' @param    UserIndex The index of the user sending the message.
+Private Sub HandleCampfireCook(ByVal UserIndex As Integer)
+    On Error GoTo HandleCampfireCook_Err
+    Dim inventorySlot As Byte
+    Dim cookAmount    As Integer
+    inventorySlot = reader.ReadInt8()
+    cookAmount = reader.ReadInt16()
+    Call CookAtOpenCampfire(UserIndex, inventorySlot, cookAmount)
+    Exit Sub
+HandleCampfireCook_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCampfireCook", Erl)
+End Sub
+
+Private Sub HandleCampfireRetrieve(ByVal UserIndex As Integer)
+    On Error GoTo HandleCampfireRetrieve_Err
+    Call RetrieveCookedFood(UserIndex)
+    Exit Sub
+HandleCampfireRetrieve_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCampfireRetrieve", Erl)
+End Sub
+
+Private Sub HandleCampfireAddCoal(ByVal UserIndex As Integer)
+    On Error GoTo HandleCampfireAddCoal_Err
+    Dim inventorySlot As Byte
+    Dim coalAmount    As Integer
+    inventorySlot = reader.ReadInt8()
+    coalAmount = reader.ReadInt16()
+    Call AddCoalToOpenCampfire(UserIndex, inventorySlot, coalAmount)
+    Exit Sub
+HandleCampfireAddCoal_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCampfireAddCoal", Erl)
+End Sub
+
+Private Sub HandleCampfireExtinguish(ByVal UserIndex As Integer)
+    On Error GoTo HandleCampfireExtinguish_Err
+    Call ExtinguishOpenCampfire(UserIndex)
+    Exit Sub
+HandleCampfireExtinguish_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCampfireExtinguish", Erl)
+End Sub
+
+Private Sub HandleCampfireCancelCook(ByVal UserIndex As Integer)
+    On Error GoTo HandleCampfireCancelCook_Err
+    Dim cancelAmount As Integer
+    cancelAmount = reader.ReadInt16()
+    Call CancelCookingAtOpenCampfire(UserIndex, cancelAmount)
+    Exit Sub
+HandleCampfireCancelCook_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleCampfireCancelCook", Erl)
+End Sub
+
 Private Sub HandleMeditate(ByVal UserIndex As Integer)
     On Error GoTo HandleMeditate_Err
-    'Arreglí un bug que mandaba un index de la meditacion diferente
-    'al que decia el server.
-    With UserList(UserIndex)
-        'Si ya tiene el mana completo, no lo dejamos meditar.
-        If .Stats.MinMAN = .Stats.MaxMAN Then Exit Sub
-        'Las clases NO MAGICAS no meditan...
-        If .clase = e_Class.Hunter Or .clase = e_Class.Trabajador Or .clase = e_Class.Warrior Or .clase = e_Class.Pirat Or .clase = e_Class.Thief Then Exit Sub
-        If .flags.Muerto = 1 Then
-            'Msg77=¡¡Estás muerto!!.
-            Call WriteLocaleMsg(UserIndex, MSG_MUERTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-            Exit Sub
-        End If
-        If .flags.Montado = 1 Then
-            ' Msg756=No podes meditar estando montado.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_MEDITAR_ESTANDO_MONTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-            Exit Sub
-        End If
-        .flags.Meditando = Not .flags.Meditando
-        If .flags.Meditando Then
-            .Counters.TimerMeditar = 0
-            .Counters.TiempoInicioMeditar = 0
-            Dim customEffect As Integer
-            Dim Index        As Integer
-            Dim obj          As t_ObjData
-            For Index = 1 To UBound(.invent.Object)
-                If .invent.Object(Index).ObjIndex > 0 Then
-                    If .invent.Object(Index).ObjIndex > 0 Then
-                        obj = ObjData(.invent.Object(Index).ObjIndex)
-                        If obj.OBJType = otDonator And obj.Subtipo = 4 And .invent.Object(Index).Equipped Then
-                            customEffect = obj.HechizoIndex
-                            Exit For
-                        End If
-                    End If
-                End If
-            Next Index
-            If customEffect > 0 Then
-                .Char.FX = customEffect
-            Else
-                Dim isCriminal As Boolean
-                
-                isCriminal = (.Faccion.Status = e_Facciones.Caos _
-                           Or .Faccion.Status = e_Facciones.Criminal _
-                           Or .Faccion.Status = e_Facciones.concilio)
-                
-                Select Case .Stats.ELV
-                    Case 1 To 12
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel1to12, MeditationLevel1to12)
-                    Case 13 To 17
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel13to17, MeditationLevel13to17)
-                    Case 18 To 24
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel18to24, MeditationLevel18to24)
-                    Case 25 To 28
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel25to28, MeditationLevel25to28)
-                    Case 29 To 32
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel29to32, MeditationLevel29to32)
-                    Case 33 To 36
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel33to36, MeditationLevel33to36)
-                    Case 37 To 39
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel37to39, MeditationLevel37to39)
-                    Case 40 To 42
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel40to42, MeditationLevel40to42)
-                    Case 43 To 44
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel43to44, MeditationLevel43to44)
-                    Case 45 To 46
-                        .Char.FX = IIf(isCriminal, MeditationCriminalLevel45to46, MeditationLevel45to46)
-                    Case Else
-                        .Char.FX = MeditationLevelMax
-                End Select
-            End If
-        Else
-            .Char.FX = 0
-        End If
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(.Char.charindex, .Char.FX, .pos.x, .pos.y))
-    End With
+
+    If UserList(UserIndex).flags.Meditando Then
+        Call StopMeditation(UserIndex)
+        Call OnUserMeditationInterrupted(UserIndex)
+        Exit Sub
+    End If
+
+    If TryStartMeditation(UserIndex) Then
+        Call OnUserMeditationStarted(UserIndex)
+    End If
     Exit Sub
+
 HandleMeditate_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleMeditate", Erl)
 End Sub
@@ -4887,13 +4914,14 @@ HandleHeal_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleHeal", Erl)
 End Sub
 
-''
-' Handles the "CommerceStart" message.
-'
-' @param    UserIndex The index of the user sending the message.
 Private Sub HandleCommerceStart(ByVal UserIndex As Integer)
     On Error GoTo HandleCommerceStart_Err
     With UserList(UserIndex)
+        If IsInChallengeFight(UserIndex) Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
         If IsInMapCarcelRestrictedArea(.pos) Then
             Call WriteLocaleMsg(UserIndex, MSG_CANNOT_TRADE_IN_JAIL, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString)
             Exit Sub
@@ -6238,6 +6266,9 @@ Public Sub HandleParticipar(ByVal UserIndex As Integer)
                     Call InstanciaCaptura.inscribirse(UserIndex)
                     Exit Sub
                 End If
+            ElseIf Torneo.HayTorneoaActivo Then
+                Call ParticiparTorneo(UserIndex)
+                Exit Sub
             Else
                 RoomId = GlobalLobbyIndex
             End If
@@ -6435,9 +6466,6 @@ Public Sub HandleDuel(ByVal UserIndex As Integer)
         Bet = reader.ReadInt32
         PocionesMaximas = reader.ReadInt16
         CaenItems = reader.ReadBool
-        'Msg1233= No puedes realizar un reto en este momento.
-        Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_REALIZAR_RETO_MOMENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
-        'Exit Sub
         Call CrearReto(UserIndex, Players, Bet, PocionesMaximas, CaenItems)
     End With
     Exit Sub
@@ -6461,9 +6489,9 @@ Private Sub HandleCancelDuel(ByVal UserIndex As Integer)
     With UserList(UserIndex)
         reader.ReadInt16
         If .flags.SolicitudReto.Estado <> e_SolicitudRetoEstado.Libre Then
-            Call CancelarSolicitudReto(UserIndex, GetUserDisplayName(UserIndex) & " ha cancelado la solicitud.")
+            Call CancelarSolicitudReto(UserIndex, MSG_RETO_CANCELO_SOLICITUD, GetUserDisplayName(UserIndex))
         ElseIf IsValidUserRef(.flags.AceptoReto) Then
-            Call CancelarSolicitudReto(.flags.AceptoReto.ArrayIndex, GetUserDisplayName(UserIndex) & " ha cancelado su admisión.")
+            Call CancelarSolicitudReto(.flags.AceptoReto.ArrayIndex, MSG_RETO_CANCELO_ADMISION, GetUserDisplayName(UserIndex))
         End If
     End With
 End Sub
@@ -6898,11 +6926,16 @@ End Sub
 
 Private Sub HandleComenzarTorneo(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
-    With UserList(UserIndex)
-        If EsGM(UserIndex) Then
-            Call ComenzarTorneoOk
-        End If
-    End With
+    If Not EsGM(UserIndex) Then Exit Sub
+    If (Not Torneo.HayTorneoaActivo) Or Torneo.participantes = 0 Then
+        Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_NINGUN_EVENTO_ACTIVO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
+    If Torneo.IsStarted Then
+        Call WriteLocaleMsg(UserIndex, MSG_HA_CERRADO_INSCRIPCION_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
+    Call ComenzarTorneoOk
     Exit Sub
 ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleComenzarTorneo", Erl)
@@ -7026,7 +7059,7 @@ Private Sub HandleInvitarGrupo(ByVal UserIndex As Integer)
             'Msg77=¡¡Estás muerto!!.
             Call WriteLocaleMsg(UserIndex, MSG_MUERTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
         Else
-            If .Grupo.CantidadMiembros <= UBound(.Grupo.Miembros) Then
+            If .Grupo.CantidadMiembros < UBound(.Grupo.Miembros) Then
                 Call WriteWorkRequestTarget(UserIndex, e_Skill.Grupo)
             Else
                 ' Msg751=¡No podés invitar a más personas!
@@ -7238,10 +7271,13 @@ hErr:
 End Sub
 
 Private Sub HandleAbandonarGrupo(ByVal UserIndex As Integer)
-    'Author: Pablo Mercavides
     On Error GoTo HandleAbandonarGrupo_Err
     With UserList(UserIndex)
-        If UserList(UserIndex).Grupo.Lider.ArrayIndex = UserIndex Then
+        If Not .Grupo.EnGrupo Then
+            Call WriteLocaleMsg(UserIndex, MSG_NINGUN_GRUPO_2057, e_TextChannel.TEXTCHANNEL_GROUP, e_FontTypeNames.FONTTYPE_New_GRUPO)
+            Exit Sub
+        End If
+        If .Grupo.Lider.ArrayIndex = UserIndex Then
             Call FinalizarGrupo(UserIndex)
         Else
             Call SalirDeGrupo(UserIndex)
@@ -7407,6 +7443,7 @@ Private Sub HandleCompletarViaje(ByVal UserIndex As Integer)
             Call WriteLocaleMsg(UserIndex, MSG_MUERTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Exit Sub
         End If
+        If .flags.EnReto Then Exit Sub
         If Not IsValidNpcRef(.flags.TargetNPC) Then Exit Sub
         Dim NpcIndex As Integer
         NpcIndex = .flags.TargetNPC.ArrayIndex
@@ -7477,36 +7514,77 @@ End Sub
 
 Public Sub HandleQuestAccept(ByVal UserIndex As Integer)
     On Error GoTo HandleQuestAccept_Err
-    '$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-    'Maneja el evento de aceptar una quest.
-    'Last modified: 31/01/2010 by Amraphen
-    '$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-    Dim NpcIndex  As Integer
-    Dim QuestSlot As Byte
-    Dim Indice    As Byte
-    Dim tmpIndex  As Integer
+    Dim NpcIndex   As Integer
+    Dim QuestSlot  As Byte
+    Dim Indice     As Byte
+    Dim tmpIndex   As Integer
+    Dim tmpQuest   As t_Quest
+    Dim OpenByObj  As Boolean
+    Dim validCount As Integer
+    Dim k          As Integer
+
     Indice = reader.ReadInt8
-    If Not IsValidNpcRef(UserList(UserIndex).flags.TargetNPC) And UserList(UserIndex).flags.QuestOpenByObj = False Then Exit Sub
-    NpcIndex = UserList(UserIndex).flags.TargetNPC.ArrayIndex
-    Dim tmpQuest As t_Quest
-    'npc or item quest
-    If NpcIndex > 0 Then
-        'npc handled quest
-        tmpQuest = QuestList(NpcList(NpcIndex).QuestNumber(Indice))
-        tmpIndex = NpcList(NpcIndex).QuestNumber(Indice)
-    Else
-        'item handled quest
+
+    OpenByObj = UserList(UserIndex).flags.QuestOpenByObj
+    UserList(UserIndex).flags.QuestOpenByObj = False
+
+    If OpenByObj Then
+        'Quest por objeto: se ignora el TargetNPC
+        NpcIndex = 0
         tmpIndex = UserList(UserIndex).flags.QuestNumber
-        tmpQuest = QuestList(tmpIndex)
+
+        'El objeto tiene que seguir en el slot y corresponder a esta quest
+        Dim itemSlot As Byte
+        itemSlot = UserList(UserIndex).flags.QuestItemSlot
+
+        If itemSlot < 1 Or itemSlot > MAX_INVENTORY_SLOTS Then Exit Sub
+
+        With UserList(UserIndex).invent.Object(itemSlot)
+            If .ObjIndex <= 0 Or .Amount <= 0 Then Exit Sub
+            If ObjData(.ObjIndex).OBJType <> e_OBJType.OtQuest Then Exit Sub
+            If ObjData(.ObjIndex).QuestId <> tmpIndex Then Exit Sub
+        End With
+    Else
+        'Quest por NPC
+        If Not IsValidNpcRef(UserList(UserIndex).flags.TargetNPC) Then Exit Sub
+        NpcIndex = UserList(UserIndex).flags.TargetNPC.ArrayIndex
+        If NpcIndex <= 0 Then Exit Sub
+
+        'Indice es la posicion en la lista filtrada que se envio al cliente
+        tmpIndex = 0
+        validCount = 0
+        For k = 1 To NpcList(NpcIndex).NumQuest
+            If IsQuestIndexValid(NpcList(NpcIndex).QuestNumber(k)) Then
+                validCount = validCount + 1
+                If validCount = Indice Then
+                    tmpIndex = NpcList(NpcIndex).QuestNumber(k)
+                    Exit For
+                End If
+            End If
+        Next k
+
+        If tmpIndex = 0 Then Exit Sub
     End If
+
+    If tmpIndex < LBound(QuestList) Or tmpIndex > UBound(QuestList) Then
+        Call TraceError(0, "QuestNumber invalido: " & tmpIndex, "Protocol.HandleQuestAccept", 0)
+        Exit Sub
+    End If
+
+    tmpQuest = QuestList(tmpIndex)
+
     If Not ModQuest.CanUserAcceptQuest(UserIndex, NpcIndex, tmpIndex, tmpQuest) Then
         Exit Sub
     End If
+
     QuestSlot = FreeQuestSlot(UserIndex)
     If QuestSlot = 0 Then
-        Call WriteLocaleChatOverHead(UserIndex, MSG_DEBES_COMPLETAR_LAS_MISIONES_EN_CURSO_PARA_PODER_ACEPTAR_MAS_MISIONES, vbNullString, NpcList(NpcIndex).Char.charindex, vbYellow)  ' Msg1417=Debes completar las misiones en curso para poder aceptar más misiones.
+        If NpcIndex > 0 Then
+            Call WriteLocaleChatOverHead(UserIndex, MSG_DEBES_COMPLETAR_LAS_MISIONES_EN_CURSO_PARA_PODER_ACEPTAR_MAS_MISIONES, vbNullString, NpcList(NpcIndex).Char.charindex, vbYellow)  ' Msg1417=Debes completar las misiones en curso para poder aceptar más misiones.
+        End If
         Exit Sub
     End If
+
     'Agregamos la quest.
     With UserList(UserIndex).QuestStats.Quests(QuestSlot)
         .QuestIndex = tmpIndex
@@ -7598,6 +7676,7 @@ Private Sub HandleConsulta(ByVal UserIndex As Integer)
     'Habilita/Deshabilita el modo consulta.
     'Agrego validaciones.
     'No se hace visible en los clientes si estaba navegando (porque ya lo estaba).
+    On Error GoTo ErrHandler
     Dim UserConsulta As t_UserReference
     With UserList(UserIndex)
         Dim Nick As String
@@ -7613,7 +7692,9 @@ Private Sub HandleConsulta(ByVal UserIndex As Integer)
                 Exit Sub
             End If
             'Si el gm es Consejero y el usuario esta en zona insegura, no puede ir
-            If e_PlayerType.Consejero And MapInfo(UserList(UserConsulta.ArrayIndex).pos.Map).Seguro = 0 Then
+            If (.flags.Privilegios And e_PlayerType.Consejero) <> 0 And _
+                (.flags.Privilegios And (e_PlayerType.SemiDios Or e_PlayerType.Dios Or e_PlayerType.Admin)) = 0 And _
+                MapInfo(UserList(UserConsulta.ArrayIndex).pos.map).Seguro = 0 Then
                 'Msg2165=El usuario ¬1 se encuentra en zona insegura, no puedes acercarte a él.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_ENCUENTRA_ZONA_INSEGURA_PUEDES_ACERCARTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, Nick)
                 Exit Sub
@@ -7621,7 +7702,7 @@ Private Sub HandleConsulta(ByVal UserIndex As Integer)
         Else
             Call SetUserRef(UserConsulta, .flags.TargetUser.ArrayIndex)
             'Se asegura que el target exista
-            If IsValidUserRef(UserConsulta) Then
+            If Not IsValidUserRef(UserConsulta) Then
                 'Msg1266= Primero tienes que seleccionar un usuario, haz click izquierdo sobre el.
                 Call WriteLocaleMsg(UserIndex, MSG_PRIMERO_TIENES_SELECCIONAR_USUARIO_HAZ_CLICK_IZQUIERDO_SOBRE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Exit Sub
@@ -7633,6 +7714,12 @@ Private Sub HandleConsulta(ByVal UserIndex As Integer)
         If EsGM(UserConsulta.ArrayIndex) Then
             'Msg1267= No puedes iniciar el modo consulta con otro administrador.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_INICIAR_MODO_CONSULTA_OTRO_ADMINISTRADOR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        ' No se inicia una consulta con alguien en reto: congelaría la pelea hasta el timeout
+        If Not UserList(UserConsulta.ArrayIndex).flags.EnConsulta And UserList(UserConsulta.ArrayIndex).flags.EnReto Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
         ' Si ya estaba en consulta, termina la consulta
@@ -8141,7 +8228,7 @@ Private Sub HandlePetLeaveAll(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim AlmenosUna As Boolean, i As Integer
-        For i = 1 To MAXMASCOTAS
+        For i = 1 To MAX_SLOTS_MASCOTAS
             If IsValidNpcRef(.MascotasIndex(i)) Then
                 If NpcList(.MascotasIndex(i).ArrayIndex).flags.NPCActive Then
                     Call QuitarNPC(.MascotasIndex(i).ArrayIndex, e_DeleteSource.ePetLeave)
@@ -8393,6 +8480,8 @@ Public Sub HandleActionOnGroupFrame(ByVal UserIndex As Integer)
     With UserList(UserIndex)
         If Not .Grupo.EnGrupo Then Exit Sub
         If Not IsFeatureEnabled("target_group_frames") Then Exit Sub
+        If TargetGroupMember = 0 Then Exit Sub
+        If Not IsValidUserRef(.Grupo.Lider) Then Exit Sub
         If UserList(.Grupo.Lider.ArrayIndex).Grupo.CantidadMiembros < TargetGroupMember Then Exit Sub
         If Not IsValidUserRef(UserList(.Grupo.Lider.ArrayIndex).Grupo.Miembros(TargetGroupMember)) Then Exit Sub
         If UserList(.Grupo.Lider.ArrayIndex).Grupo.Miembros(TargetGroupMember).ArrayIndex = UserIndex Then Exit Sub
@@ -8409,6 +8498,7 @@ Public Sub HandleActionOnGroupFrame(ByVal UserIndex As Integer)
             .flags.Meditando = False
             .Char.FX = 0
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(.Char.charindex, 0))
+            Call OnUserMeditationInterrupted(UserIndex)
         End If
         .flags.TargetUser = UserList(.Grupo.Lider.ArrayIndex).Grupo.Miembros(TargetGroupMember)
         If .flags.Hechizo > 0 Then
@@ -8592,4 +8682,10 @@ Public Function HandleModifyCastleWhiteList(ByVal UserIndex As Integer)
 
 End Function
 
-
+Private Sub HandleToggleAutoCombat(ByVal UserIndex As Integer)
+    On Error GoTo HandleToggleAutoCombat_Err
+    Call ToggleAutoCombat(UserIndex)
+    Exit Sub
+HandleToggleAutoCombat_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleToggleAutoCombat", Erl)
+End Sub

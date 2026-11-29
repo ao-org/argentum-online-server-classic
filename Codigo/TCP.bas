@@ -925,6 +925,16 @@ Sub ResetUserFlags(ByVal UserIndex As Integer)
         .TomoPocion = False
         .Descuento = vbNullString
         .Descansar = False
+        .CampfireWarmthNotified = False
+        .CampfireWarmthNotified = False
+        .OpenCampfireId = 0
+        .CookingCampfireId = 0
+        .CookingRawObj = 0
+        .CookingCookedObj = 0
+        .CookingTotal = 0
+        .CookingRetrieved = 0
+        .CookingStartTick = 0
+        .CookingUnitMs = 0
         .Navegando = 0
         .Oculto = 0
         .Envenenado = 0
@@ -1193,15 +1203,15 @@ Sub ClearAndSaveUser(ByVal UserIndex As Integer)
         Call ClearAttackerNpc(UserIndex)
         errordesc = "ERROR AL DESMONTAR"
         If .flags.Montado > 0 Then
-            Call DoMontar(UserIndex, ObjData(.invent.EquippedSaddleObjIndex), .invent.EquippedSaddleSlot)
+            Call DoMontar(UserIndex, ObjData(.invent.EquippedSaddleObjIndex), .invent.EquippedSaddleSlot, True)
         End If
         errordesc = "ERROR AL CANCELAR SOLICITUD DE RETO"
         If .flags.EnReto Then
             Call AbandonarReto(UserIndex, True)
         ElseIf .flags.SolicitudReto.Estado <> e_SolicitudRetoEstado.Libre Then
-            Call CancelarSolicitudReto(UserIndex, .name & " se ha desconectado.")
+            Call CancelarSolicitudReto(UserIndex, MSG_RETO_JUGADOR_DESCONECTADO, .name)
         ElseIf IsValidUserRef(.flags.AceptoReto) Then
-            Call CancelarSolicitudReto(.flags.AceptoReto.ArrayIndex, .name & " se ha desconectado.")
+            Call CancelarSolicitudReto(.flags.AceptoReto.ArrayIndex, MSG_RETO_JUGADOR_DESCONECTADO, .name)
         End If
         errordesc = "ERROR AL SACAR MIMETISMO"
         If .flags.Mimetizado > 0 Then
@@ -1245,8 +1255,8 @@ Sub ClearAndSaveUser(ByVal UserIndex As Integer)
     End With
     Exit Sub
 ErrHandler:
-    'Call LogError("Error en CloseUser. Número " & Err.Number & ". Descripción: " & Err.Description & ". Detalle:" & errordesc)
-    Call TraceError(Err.Number, Err.Description & ". Detalle:" & errordesc, Erl)
+    'Call LogError("Error en CloseUser. Número " & Err.Number & ". Descripción: " & Err.Description & ". Detalle:" & errorDesc)
+    Call TraceError(Err.Number, Err.Description & ". Detalle:" & errorDesc, "TCP.ClearAndSaveUser", Erl)
     Resume Next ' TODO: Provisional hasta solucionar bugs graves
 End Sub
 
@@ -1270,7 +1280,7 @@ Sub CloseUser(ByVal UserIndex As Integer)
         Call EraseUserChar(UserIndex, True)
         errordesc = "ERROR AL BORRAR MASCOTAS"
         'Borrar mascotas
-        For i = 1 To MAXMASCOTAS
+        For i = 1 To MAX_SLOTS_MASCOTAS
             If IsValidNpcRef(.MascotasIndex(i)) Then
                 If NpcList(.MascotasIndex(i).ArrayIndex).flags.NPCActive Then Call QuitarNPC(.MascotasIndex(i).ArrayIndex, eClearPlayerPets)
             End If
@@ -1291,8 +1301,8 @@ Sub CloseUser(ByVal UserIndex As Integer)
     End With
     Exit Sub
 ErrHandler:
-    'Call LogError("Error en CloseUser. Número " & Err.Number & ". Descripción: " & Err.Description & ". Detalle:" & errordesc)
-    Call TraceError(Err.Number, Err.Description & ". Detalle:" & errordesc, Erl)
+    'Call LogError("Error en CloseUser. Número " & Err.Number & ". Descripción: " & Err.Description & ". Detalle:" & errorDesc)
+    Call TraceError(Err.Number, Err.Description & ". Detalle:" & errorDesc, "TCP.ClearAndSaveUser", Erl)
     Resume Next ' TODO: Provisional hasta solucionar bugs graves
 End Sub
 

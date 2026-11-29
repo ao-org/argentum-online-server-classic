@@ -99,6 +99,13 @@ Public Sub CompletePendingAction(ByVal UserIndex As Integer)
     Dim obj  As t_ObjData
     Dim Slot As Byte
     With UserList(UserIndex)
+        ' Desde un reto solo se sale con /ABANDONAR: una runa o /HOGAR iniciados antes no pueden completarse adentro
+        If .flags.EnReto Then
+            'Msg1275= No podés regresar desde un reto. Usa /ABANDONAR para admitir la derrota y volver a la ciudad.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+            Call CancelPendingAction(UserIndex)
+            Exit Sub
+        End If
         Select Case .Accion.TipoAccion
             Case e_AccionBarra.Runa
                 obj = ObjData(.Accion.RunaObj)
@@ -148,6 +155,24 @@ Public Sub CompletePendingAction(ByVal UserIndex As Integer)
     Exit Sub
 EndProgrammedAction_Err:
     Call TraceError(Err.Number, Err.Description, "WorldActions.CompletePendingAction", Erl)
+End Sub
+
+Public Sub CancelPendingAction(ByVal UserIndex As Integer)
+    On Error GoTo CancelPendingAction_Err
+    With UserList(UserIndex)
+        .Counters.TimerBarra = 0
+        Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageParticleFX(.Char.charindex, .Accion.Particula, .Counters.TimerBarra, True))
+        Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageBarFx(.Char.charindex, .Counters.TimerBarra, e_AccionBarra.CancelarAccion))
+        .Accion.AccionPendiente = False
+        .Accion.Particula = 0
+        .Accion.TipoAccion = e_AccionBarra.CancelarAccion
+        .Accion.HechizoPendiente = 0
+        .Accion.RunaObj = 0
+        .Accion.ObjSlot = 0
+    End With
+    Exit Sub
+CancelPendingAction_Err:
+    Call TraceError(Err.Number, Err.Description, "WorldActions.CancelPendingAction", Erl)
 End Sub
 
 Public Sub HandleWorldAction(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal x As Integer, ByVal y As Integer)
@@ -807,7 +832,7 @@ Sub HandleCampfireTwigAction(ByVal Map As Integer, ByVal x As Integer, ByVal y A
             Call WriteLocaleMsg(UserIndex, MSG_SACERDOTE_PUEDE_CURARTE_DEBIDO_DEMASIADO_LEJOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
-        If MapInfo(Map).lluvia And Lloviendo Then
+        If MapInfo(map).lluvia <> 0 And IsMapRaining(map) Then
             'Msg1076= Esta lloviendo, no podés encender una fogata aquí.
             Call WriteLocaleMsg(UserIndex, MSG_NO_LLOVIENDO_PODES_ENCENDER_FOGATA_AQUI, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
@@ -821,6 +846,11 @@ Sub HandleCampfireTwigAction(ByVal Map As Integer, ByVal x As Integer, ByVal y A
            x, y + 1, Map).ObjInfo.ObjIndex = FOGATA Then
             'Msg1078= Debes alejarte un poco de la otra fogata.
             Call WriteLocaleMsg(UserIndex, MSG_DEBES_ALEJARTE_POCO_OTRA_FOGATA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If CountCampfiresInVisionRange(Map, X, Y) >= CAMPFIRE_MAX_IN_VISION_RANGE Then
+            ' Msg2346=Ya hay una fogata encendida cerca. Usá esa.
+            Call WriteLocaleMsg(UserIndex, MSG_CAMPFIRE_TOO_CLOSE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
         Select Case .Stats.UserSkills(Supervivencia)
@@ -838,6 +868,11 @@ Sub HandleCampfireTwigAction(ByVal Map As Integer, ByVal x As Integer, ByVal y A
                 obj.ObjIndex = FOGATA
                 obj.amount = 1
                 'Msg1079= Has prendido la fogata.
+                If Not RegisterCampfire(Map, X, Y, .Stats.UserSkills(e_Skill.Supervivencia)) Then
+                    ' Msg2315=Hay demasiadas fogatas encendidas, no podés prender otra.
+                    Call WriteLocaleMsg(UserIndex, MSG_CAMPFIRE_LIMIT_REACHED, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+                    Exit Sub
+                End If
                 Call WriteLocaleMsg(UserIndex, MSG_PRENDIDO_FOGATA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
                 Call MakeObj(obj, Map, x, y)
             Else

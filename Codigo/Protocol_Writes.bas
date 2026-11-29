@@ -1035,11 +1035,11 @@ Public Sub WriteCharacterCreate(ByVal UserIndex As Integer, _
                                 ByVal DM_Aura As String, _
                                 ByVal RM_Aura As String, _
                                 ByVal Otra_Aura As String, _
-                                ByVal Escudo_Aura As String, ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, Optional ByVal Idle As Boolean = False, Optional ByVal Navegando As Boolean = False, Optional ByVal tipoUsuario As e_TipoUsuario = 0, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0)
+                                ByVal Escudo_Aura As String, ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, Optional ByVal Idle As Boolean = False, Optional ByVal Navegando As Boolean = False, Optional ByVal tipoUsuario As e_TipoUsuario = 0, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0)
     On Error GoTo WriteCharacterCreate_Err
     Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageCharacterCreate(body, head, Heading, charindex, x, y, weapon, shield, Cart, BackPack, FX, FXLoops, helmet, name, _
             Status, privileges, ParticulaFx, Head_Aura, Arma_Aura, Body_Aura, DM_Aura, RM_Aura, Otra_Aura, Escudo_Aura, speeding, EsNPC, appear, group_index, clan_index, _
-            clan_nivel, UserMinHp, UserMaxHp, UserMinMAN, UserMaxMAN, Simbolo, Idle, Navegando, tipoUsuario, TeamCaptura, TieneBandera, NpcNum))
+                        clan_nivel, UserMinHp, UserMaxHp, UserMinMAN, UserMaxMAN, Simbolo, Idle, Navegando, tipoUsuario, TeamCaptura, TieneBandera, NpcNum, ClanAlineacion))
     Exit Sub
 WriteCharacterCreate_Err:
     Call Writer.Clear
@@ -1299,54 +1299,36 @@ WriteAreaChanged_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteAreaChanged", Erl)
 End Sub
 
-''
-' Writes the "PauseToggle" message to the given user's outgoing data .incomingData.
-'
-' @param    UserIndex User to which the message is intended.
-' @remarks  The data is not actually sent until the buffer is properly flushed.
-''
-' Writes the "RainToggle" message to the given user's outgoing data .incomingData.
-'
-' @param    UserIndex User to which the message is intended.
-' @remarks  The data is not actually sent until the buffer is properly flushed.
-Public Sub WriteRainToggle(ByVal UserIndex As Integer)
+Public Sub WriteRainToggle(ByVal UserIndex As Integer, ByVal isRaining As Boolean)
     On Error GoTo WriteRainToggle_Err
-    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageRainToggle())
+    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageRainToggle(isRaining))
     Exit Sub
 WriteRainToggle_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteRainToggle", Erl)
 End Sub
 
-Public Sub WriteNieveToggle(ByVal UserIndex As Integer)
+Public Sub WriteNieveToggle(ByVal UserIndex As Integer, ByVal isSnowing As Boolean)
     On Error GoTo WriteNieveToggle_Err
-    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageNevarToggle())
+    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageNevarToggle(isSnowing))
     Exit Sub
 WriteNieveToggle_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteNieveToggle", Erl)
 End Sub
 
-Public Sub WriteNubesToggle(ByVal UserIndex As Integer)
+Public Sub WriteNubesToggle(ByVal UserIndex As Integer, ByVal fogIntensity As Byte)
     On Error GoTo WriteNubesToggle_Err
-    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageNieblandoToggle(IntensidadDeNubes))
+    Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageNieblandoToggle(fogIntensity))
     Exit Sub
 WriteNubesToggle_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteNubesToggle", Erl)
 End Sub
 
-' Initial synchronization only. A newly initialized client starts with
-' atmospheric fog disabled, so sending the fog toggle here enables it safely.
 Public Sub WriteCurrentWeatherState(ByVal UserIndex As Integer)
     On Error GoTo WriteCurrentWeatherState_Err
-    Dim SendRain As Boolean
-    Dim SendSnow As Boolean
-    Dim ToggleFog As Boolean
-    Call DetermineInitialWeatherSynchronization(SendRain, SendSnow, ToggleFog)
-    If SendRain Then Call WriteRainToggle(UserIndex)
-    If SendSnow Then Call WriteNieveToggle(UserIndex)
-    If ToggleFog Then Call WriteNubesToggle(UserIndex)
+    Call SendMapWeatherState(UserIndex, UserList(UserIndex).pos.map)
     Exit Sub
 WriteCurrentWeatherState_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteCurrentWeatherState", Erl)
@@ -1980,9 +1962,11 @@ End Sub
 Public Sub WriteFYA(ByVal UserIndex As Integer)
     On Error GoTo WriteFYA_Err
     Call Writer.WriteInt16(ServerPacketID.eFYA)
-    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributos(1))
-    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributos(2))
+    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributos(e_Atributos.Fuerza))
+    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributos(e_Atributos.Agilidad))
     Call Writer.WriteInt16(UserList(UserIndex).flags.DuracionEfecto)
+    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributosBackUP(e_Atributos.Fuerza))
+    Call Writer.WriteInt8(UserList(UserIndex).Stats.UserAtributosBackUP(e_Atributos.Agilidad))
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteFYA_Err:
@@ -2276,8 +2260,8 @@ Public Sub WriteGuildNews(ByVal UserIndex As Integer, _
                           ByRef guildList() As String, _
                           ByRef MemberList() As Long, _
                           ByVal ClanNivel As Byte, _
-                          ByVal ExpAcu As Integer, _
-                          ByVal ExpNe As Integer)
+                          ByVal ExpAcu As Long, _
+                          ByVal ExpNe As Long)
     On Error GoTo WriteGuildNews_Err
     Dim i   As Long
     Dim Tmp As String
@@ -2297,8 +2281,8 @@ Public Sub WriteGuildNews(ByVal UserIndex As Integer, _
     If Len(Tmp) Then Tmp = Left$(Tmp, Len(Tmp) - 1)
     Call Writer.WriteString8(Tmp)
     Call Writer.WriteInt8(ClanNivel)
-    Call Writer.WriteInt16(ExpAcu)
-    Call Writer.WriteInt16(ExpNe)
+    Call Writer.WriteInt32(ExpAcu)
+    Call Writer.WriteInt32(ExpNe)
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteGuildNews_Err:
@@ -2431,8 +2415,8 @@ Public Sub WriteGuildLeaderInfo(ByVal UserIndex As Integer, _
                                 ByVal guildNews As String, _
                                 ByRef joinRequests() As String, _
                                 ByVal NivelDeClan As Byte, _
-                                ByVal ExpActual As Integer, _
-                                ByVal ExpNecesaria As Integer)
+                                ByVal ExpActual As Long, _
+                                ByVal ExpNecesaria As Long)
     On Error GoTo WriteGuildLeaderInfo_Err
     Dim i   As Long
     Dim Tmp As String
@@ -2460,8 +2444,8 @@ Public Sub WriteGuildLeaderInfo(ByVal UserIndex As Integer, _
     If Len(Tmp) Then Tmp = Left$(Tmp, Len(Tmp) - 1)
     Call Writer.WriteString8(Tmp)
     Call Writer.WriteInt8(NivelDeClan)
-    Call Writer.WriteInt16(ExpActual)
-    Call Writer.WriteInt16(ExpNecesaria)
+    Call Writer.WriteInt32(ExpActual)
+    Call Writer.WriteInt32(ExpNecesaria)
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteGuildLeaderInfo_Err:
@@ -2948,6 +2932,9 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
     For i = 1 To QuestList(QuestIndex).RewardSpellCount
         Writer.WriteInt16 (QuestList(QuestIndex).RewardSpellList(i))
     Next i
+    'Enviamos el NPC y el mapa de entrega
+    Call Writer.WriteInt16(QuestList(questIndex).TalkTo)
+    Call Writer.WriteInt16(QuestList(questIndex).PosMap)
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteQuestDetails_Err:
@@ -3036,6 +3023,9 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
 
     If UserIndex < 1 Or UserIndex > LastUser Then Exit Sub
     If NpcIndex < 1 Then Exit Sub
+
+    ' The panel is now opened by an NPC, so the object-quest mode must be off
+    UserList(UserIndex).flags.QuestOpenByObj = False
 
     ' ===== Build valid quest list =====
     validQuestCount = 0
@@ -3187,7 +3177,7 @@ WriteNpcQuestListSend_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol_Writes.WriteNpcQuestListSend", Erl)
 End Sub
 
-Private Function IsQuestIndexValid(ByVal QuestIndex As Integer) As Boolean
+Public Function IsQuestIndexValid(ByVal questIndex As Integer) As Boolean
     On Error GoTo ErrHandler
 
     If QuestIndex < LBound(QuestList) Then Exit Function
@@ -3952,15 +3942,10 @@ PrepareMessagePauseToggle_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessagePauseToggle", Erl)
 End Function
 
-''
-' Prepares the "RainToggle" message and returns it.
-'
-' @return   The formated message ready to be writen as is on outgoing buffers.
-' @remarks  The data is not actually sent until the buffer is properly flushed.
-Public Function PrepareMessageRainToggle()
+Public Function PrepareMessageRainToggle(ByVal isRaining As Boolean)
     On Error GoTo PrepareMessageRainToggle_Err
     Call Writer.WriteInt16(ServerPacketID.eRainToggle)
-    Call Writer.WriteBool(Lloviendo)
+    Call Writer.WriteBool(isRaining)
     Exit Function
 PrepareMessageRainToggle_Err:
     Call Writer.Clear
@@ -4001,6 +3986,38 @@ PrepareMessageObjectDelete_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageObjectDelete", Erl)
 End Function
+
+Public Function PrepareMessageCampfireExtinguished(ByVal x As Byte, ByVal y As Byte)
+    On Error GoTo PrepareMessageCampfireExtinguished_Err
+    Call Writer.WriteInt16(ServerPacketID.eCampfireExtinguished)
+    Call Writer.WriteInt8(x)
+    Call Writer.WriteInt8(y)
+    Exit Function
+PrepareMessageCampfireExtinguished_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Protocol_Writes.PrepareMessageCampfireExtinguished", Erl)
+End Function
+
+Public Sub WriteCampfireState(ByVal UserIndex As Integer, ByVal x As Byte, ByVal y As Byte, ByVal campfireSecondsLeft As Long, ByVal rawObj As Integer, ByVal cookedObj As Integer, _
+        ByVal cookTotal As Integer, ByVal cookRetrieved As Integer, ByVal cookReady As Integer, ByVal secondsToNext As Long, ByVal secondsPerUnit As Long)
+    On Error GoTo WriteCampfireState_Err
+    Call Writer.WriteInt16(ServerPacketID.eCampfireState)
+    Call Writer.WriteInt8(x)
+    Call Writer.WriteInt8(y)
+    Call Writer.WriteInt32(campfireSecondsLeft)
+    Call Writer.WriteInt16(rawObj)
+    Call Writer.WriteInt16(cookedObj)
+    Call Writer.WriteInt16(cookTotal)
+    Call Writer.WriteInt16(cookRetrieved)
+    Call Writer.WriteInt16(cookReady)
+    Call Writer.WriteInt32(secondsToNext)
+    Call Writer.WriteInt32(secondsPerUnit)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteCampfireState_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Protocol_Writes.WriteCampfireState", Erl)
+End Sub
 
 ''
 ' Prepares the "BlockPosition" message and returns it.
@@ -4188,7 +4205,7 @@ Public Function PrepareMessageCharacterCreate(ByVal body As Integer, _
                                               ByVal RM_Aura As String, _
                                               ByVal Otra_Aura As String, _
                                               ByVal Escudo_Aura As String, _
-                                              ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, ByVal Idle As Boolean, ByVal Navegando As Boolean, ByVal tipoUsuario As e_TipoUsuario, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0)
+                                              ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, ByVal Idle As Boolean, ByVal Navegando As Boolean, ByVal tipoUsuario As e_TipoUsuario, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0)
     On Error GoTo PrepareMessageCharacterCreate_Err
     Call Writer.WriteInt16(ServerPacketID.eCharacterCreate)
     Call Writer.WriteInt16(charindex)
@@ -4235,6 +4252,7 @@ Public Function PrepareMessageCharacterCreate(ByVal body As Integer, _
     Call Writer.WriteInt8(TeamCaptura)
     Call Writer.WriteInt8(TieneBandera)
     Call Writer.WriteInt16(NpcNum)
+    Call Writer.WriteInt8(ClanAlineacion)
     Exit Function
 PrepareMessageCharacterCreate_Err:
     Call Writer.Clear
@@ -4371,11 +4389,17 @@ End Function
 ' @remarks  The data is not actually sent until the buffer is properly flushed.
 Public Function PrepareMessageUpdateTagAndStatus(ByVal UserIndex As Integer, Status As Byte, Tag As String)
     On Error GoTo PrepareMessageUpdateTagAndStatus_Err
+    Dim ClanAlineacion As Byte
+    If UserList(UserIndex).GuildIndex > 0 Then
+        ClanAlineacion = GuildAlignmentIndex(UserList(UserIndex).GuildIndex)
+    End If
     Call Writer.WriteInt16(ServerPacketID.eUpdateTagAndStatus)
     Call Writer.WriteInt16(UserList(UserIndex).Char.charindex)
     Call Writer.WriteInt8(Status)
     Call Writer.WriteString8(Tag)
     Call Writer.WriteInt16(UserList(UserIndex).Grupo.Lider.ArrayIndex)
+    Call Writer.WriteInt16(UserList(UserIndex).GuildIndex)
+    Call Writer.WriteInt8(ClanAlineacion)
     Exit Function
 PrepareMessageUpdateTagAndStatus_Err:
     Call Writer.Clear
@@ -4419,10 +4443,10 @@ PrepareMessageNieblandoToggle_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageNieblandoToggle", Erl)
 End Function
 
-Public Function PrepareMessageNevarToggle()
+Public Function PrepareMessageNevarToggle(ByVal isSnowing As Boolean)
     On Error GoTo PrepareMessageNevarToggle_Err
     Call Writer.WriteInt16(ServerPacketID.eNieveToggle)
-    Call Writer.WriteBool(Nebando)
+    Call Writer.WriteBool(isSnowing)
     Exit Function
 PrepareMessageNevarToggle_Err:
     Call Writer.Clear
@@ -4774,4 +4798,15 @@ Public Sub WriteShowPickUpObj(ByVal UserIndex As Integer, ByVal ObjIndex As Inte
 WriteShowPickUpObj_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteShowPickUpObj", Erl)
+End Sub
+
+Public Sub WriteAutoCombatState(ByVal UserIndex As Integer, ByVal autoCombatState As e_AutoCombatState)
+    On Error GoTo WriteAutoCombatState_Err
+    Call Writer.WriteInt16(ServerPacketID.eAutoCombatState)
+    Call Writer.WriteInt8(CByte(autoCombatState))
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteAutoCombatState_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteAutoCombatState", Erl)
 End Sub

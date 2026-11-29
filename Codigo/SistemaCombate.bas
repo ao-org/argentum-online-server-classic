@@ -370,8 +370,10 @@ Private Sub UserDamageNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
     On Error GoTo UserDamageNpc_Err
     With UserList(UserIndex)
         Dim Damage As Long, DamageBase As Long, DamageExtra As Long, Color As Long, DamageStr As String
+        Dim isDragonSlayerHit As Boolean
         If .invent.EquippedWeaponObjIndex = EspadaMataDragonesIndex And NpcList(NpcIndex).npcType = e_NPCType.Dragon Then
             ' Espada MataDragones
+            isDragonSlayerHit = True
             DamageBase = NpcList(NpcIndex).Stats.MinHp + NpcList(NpcIndex).Stats.def
             ' La pierde una vez usada
             Call QuitarObjetos(EspadaMataDragonesIndex, 1, UserIndex)
@@ -385,8 +387,12 @@ Private Sub UserDamageNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
                 Call DummyTargetAttacked(NpcIndex)
             End If
         End If
-        ' Color por defecto rojo
-        Color = vbRed
+        ' Color por defecto rojo (violeta si es golpe de matadragones)
+        If isDragonSlayerHit Then
+            Color = DAMAGE_COLOR_DRAGON_SLAYER
+        Else
+            Color = vbRed
+        End If
         Dim NpcDef As Integer
         NpcDef = NpcList(NpcIndex).Stats.def + NPCs.GetDefenseBonus(NpcIndex)
         Dim ArmorPen As Integer
@@ -444,7 +450,7 @@ Private Sub UserDamageNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
                     Call WriteLocaleMsg(UserIndex, MSG_HIT_AND_CRITICAL_ON_CREATURE, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, PonerPuntos(Damage) & "¬" & (DamageExtra))
                 End If
                 ' Color naranja
-                Color = RGB(225, 165, 0)
+                Color = DAMAGE_COLOR_CRITICAL
             End If
             ' Stab
         ElseIf PuedeApuñalar(UserIndex) Then
@@ -461,13 +467,17 @@ Private Sub UserDamageNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
                     Call WriteLocaleMsg(UserIndex, MSG_HIT_AND_STABBED_CREATURE, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, PonerPuntos(Damage) & "¬" & PonerPuntos(DamageExtra))
                 End If
                 ' Color amarillo
-                Color = vbYellow
+                Color = DAMAGE_COLOR_BACKSTAB
             End If
             ' Sube skills en apuñalar
             Call SubirSkill(UserIndex, Apuñalar)
         End If
         If DamageExtra > 0 Then
             Damage = Damage + DamageExtra
+        End If
+        ' Avisamos al dueño si golpean a su mascota
+        If NpcList(NpcIndex).MaestroUser.ArrayIndex <> UserIndex Then
+            Call NotifyPetOwnerOfDamage(NpcIndex, .name, Damage)
         End If
         ' Restamos el daño al NPC
         If NPCs.DoDamageOrHeal(NpcIndex, UserIndex, eUser, -Damage, e_phisical, .invent.EquippedWeaponObjIndex, Color) = eStillAlive Then
@@ -508,9 +518,17 @@ Public Function UserDamageToNpc(ByVal attackerIndex As Integer, _
                                 ByVal Damage As Long, _
                                 ByVal Source As e_DamageSourceType, _
                                 ByVal ObjIndex As Integer) As e_DamageResult
+    On Error GoTo UserDamageToNpc_Err
     Damage = Damage * UserMod.GetPhysicalDamageModifier(UserList(attackerIndex), eNpc)
     Damage = Damage * NPCs.GetPhysicDamageReduction(NpcList(TargetIndex))
+    ' Avisamos al dueño si un jugador dañó a su mascota
+    If NpcList(TargetIndex).MaestroUser.ArrayIndex <> attackerIndex Then
+        Call NotifyPetOwnerOfDamage(TargetIndex, UserList(attackerIndex).name, Damage)
+    End If
     UserDamageToNpc = NPCs.DoDamageOrHeal(TargetIndex, attackerIndex, e_ReferenceType.eUser, -Damage, Source, ObjIndex)
+    Exit Function
+UserDamageToNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.UserDamageToNpc", Erl)
 End Function
 
 Public Function GetNpcDamage(ByVal NpcIndex As Integer, ByVal TargetType As e_ReferenceType) As Long
@@ -519,7 +537,15 @@ End Function
 
 Private Function NpcDamage(ByVal NpcIndex As Integer, ByVal UserIndex As Integer) As Long
     On Error GoTo NpcDamage_Err
-    NpcDamage = -1
+    NpcDamage = NpcDamageScaled(NpcIndex, UserIndex, DAMAGE_PERCENT_FULL)
+    Exit Function
+NpcDamage_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcDamage", Erl)
+End Function
+
+Private Function NpcDamageScaled(ByVal NpcIndex As Integer, ByVal UserIndex As Integer, ByVal DamagePercent As Integer) As Long
+    On Error GoTo NpcDamageScaled_Err
+    NpcDamageScaled = -1
     Dim Damage   As Integer, Lugar As Integer, absorbido As Integer
     Dim defbarco As Integer
     Dim obj      As t_ObjData
@@ -571,6 +597,7 @@ Private Function NpcDamage(ByVal NpcIndex As Integer, ByVal UserIndex As Integer
     End If
     ' ===========================================
     
+    Damage = CInt(CLng(Damage) * DamagePercent \ DAMAGE_PERCENT_FULL)
     If Damage < 0 Then Damage = 0
     If UserList(UserIndex).ChatCombate = 1 Then
         Call WriteNPCHitUser(UserIndex, Lugar, Damage)
@@ -584,10 +611,10 @@ Private Function NpcDamage(ByVal NpcIndex As Integer, ByVal UserIndex As Integer
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageMeditateToggle(UserList(UserIndex).Char.charindex, 0))
         End If
     End If
-    NpcDamage = Damage
+    NpcDamageScaled = Damage
     Exit Function
-NpcDamage_Err:
-    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcDamage", Erl)
+NpcDamageScaled_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcDamageScaled", Erl)
 End Function
 
 Public Function NpcDoDamageToUser(ByVal attackerIndex As Integer, _
@@ -647,6 +674,9 @@ Public Function NpcAtacaUser(ByVal NpcIndex As Integer, ByVal UserIndex As Integ
     If NpcList(NpcIndex).Char.WeaponAnim > 0 Then
         Call SendData(SendTarget.ToNPCAliveArea, NpcIndex, PrepareMessageArmaMov(NpcList(NpcIndex).Char.charindex, 0))
     End If
+    If NpcList(NpcIndex).AtaqueCola > 0 Then
+        Call NpcTailSweep(NpcIndex, UserIndex, Heading)
+    End If
     '-----Tal vez suba los skills------
     Call SubirSkill(UserIndex, Tacticas)
     'Controla el nivel del usuario
@@ -654,6 +684,105 @@ Public Function NpcAtacaUser(ByVal NpcIndex As Integer, ByVal UserIndex As Integ
     Exit Function
 NpcAtacaUser_Err:
     Call TraceError(Err.Number, Err.Description & " Linea---> " & Erl, "SistemaCombate.NpcAtacaUser", Erl)
+End Function
+
+Private Sub NpcTailSweep(ByVal NpcIndex As Integer, ByVal TargetUserIndex As Integer, ByVal Heading As e_Heading)
+    On Error GoTo NpcTailSweep_Err
+
+    Dim directionX   As Integer
+    Dim directionY   As Integer
+    Dim originX      As Integer
+    Dim originY      As Integer
+    Dim MapIndex     As Integer
+    Dim TileDistance As Integer
+
+    Select Case Heading
+        Case e_Heading.NORTH
+            directionY = -1
+        Case e_Heading.SOUTH
+            directionY = 1
+        Case e_Heading.EAST
+            directionX = 1
+        Case e_Heading.WEST
+            directionX = -1
+        Case Else
+            Exit Sub
+    End Select
+
+    With UserList(TargetUserIndex).pos
+        MapIndex = .Map
+        originX = .x
+        originY = .y
+    End With
+
+    For TileDistance = 1 To TAIL_SWEEP_LENGTH
+        Call NpcTailSweepHitTile(NpcIndex, MapIndex, originX + directionX * TileDistance, originY + directionY * TileDistance, GetTailSweepDamagePercent(TileDistance))
+    Next TileDistance
+    Exit Sub
+
+NpcTailSweep_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcTailSweep", Erl)
+End Sub
+
+Private Sub NpcTailSweepHitTile(ByVal NpcIndex As Integer, ByVal MapIndex As Integer, ByVal TileX As Integer, ByVal TileY As Integer, ByVal DamagePercent As Integer)
+    On Error GoTo NpcTailSweepHitTile_Err
+
+    Dim victimIndex As Integer
+
+    If TileX < XMinMapSize Or TileX > XMaxMapSize Then Exit Sub
+    If TileY < YMinMapSize Or TileY > YMaxMapSize Then Exit Sub
+
+    victimIndex = MapData(TileX, TileY, MapIndex).UserIndex
+    If victimIndex <= 0 Then Exit Sub
+    If Not CanTailSweepHitUser(victimIndex) Then Exit Sub
+
+    UserList(victimIndex).Counters.EnCombate = IntervaloEnCombate
+    Call CancelExit(victimIndex)
+
+    If NpcImpacto(NpcIndex, victimIndex) Then
+        Call NpcDamageScaled(NpcIndex, victimIndex, DamagePercent)
+        If NpcList(NpcIndex).Veneno > 0 Then
+            Call NpcEnvenenarUser(victimIndex, NpcList(NpcIndex).Veneno)
+        End If
+    End If
+    Exit Sub
+
+NpcTailSweepHitTile_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcTailSweepHitTile", Erl)
+End Sub
+
+Private Function CanTailSweepHitUser(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo CanTailSweepHitUser_Err
+
+    With UserList(UserIndex)
+        If .flags.AdminInvisible = 1 Then Exit Function
+        If .flags.Muerto = 1 Then Exit Function
+        If (Not .flags.Privilegios And e_PlayerType.User) <> 0 And Not .flags.AdminPerseguible Then Exit Function
+    End With
+
+    CanTailSweepHitUser = True
+    Exit Function
+
+CanTailSweepHitUser_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.CanTailSweepHitUser", Erl)
+End Function
+
+
+Private Function GetTailSweepDamagePercent(ByVal TileDistance As Integer) As Integer
+    On Error GoTo GetTailSweepDamagePercent_Err
+
+    Select Case TileDistance
+        Case 1
+            GetTailSweepDamagePercent = TAIL_SWEEP_FIRST_TILE_PERCENT
+        Case 2
+            GetTailSweepDamagePercent = TAIL_SWEEP_SECOND_TILE_PERCENT
+        Case Else
+            GetTailSweepDamagePercent = 0
+    End Select
+    Exit Function
+
+GetTailSweepDamagePercent_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.GetTailSweepDamagePercent", Erl)
 End Function
 
 Private Function NpcImpactoNpc(ByVal Atacante As Integer, ByVal Victima As Integer) As Boolean
@@ -714,6 +843,11 @@ Public Function NpcDamageToNpc(ByVal attackerIndex As Integer, _
         
         finalDamage = finalDamage * NPCs.GetPhysicalDamageModifier(NpcList(attackerIndex), eNpc)
         finalDamage = finalDamage * NPCs.GetPhysicDamageReduction(NpcList(TargetIndex))
+        
+        ' Avisamos al dueño si otro NPC golpea a su mascota
+        If .MaestroUser.ArrayIndex <> NpcList(TargetIndex).MaestroUser.ArrayIndex Then
+            Call NotifyPetOwnerOfDamage(TargetIndex, .name, finalDamage)
+        End If
         
         NpcDamageToNpc = NPCs.DoDamageOrHeal(TargetIndex, attackerIndex, eNpc, -finalDamage, e_phisical, 0)
 
@@ -824,6 +958,8 @@ Public Sub UsuarioAtacaNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer
         Exit Sub
     End If
     Call AllMascotasAtacanNPC(NpcIndex, UserIndex)
+    ' Msg654=Pierdes el efecto del mimetismo.
+    Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
     If UserList(UserIndex).flags.invisible = 0 Then Call NPCAtacado(NpcIndex, UserIndex)
     Call EffectsOverTime.TargetWillAttack(UserList(UserIndex).EffectOverTime, NpcIndex, eNpc, e_phisical)
     If UserImpactoNpc(UserIndex, NpcIndex, aType) Then
@@ -836,11 +972,13 @@ Public Sub UsuarioAtacaNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_IMPACTO2, NpcList(NpcIndex).pos.x, NpcList(NpcIndex).pos.y))
         End If
         ' Golpe Paralizador
-        If UserList(UserIndex).flags.Paraliza = 1 And NpcList(NpcIndex).flags.Paralizado = 0 Then
-            If RandomNumber(1, 4) = 1 Then
+        Dim paralyzeAmuletIndex As Integer
+        paralyzeAmuletIndex = UserList(UserIndex).invent.EquippedAmuletAccesoryObjIndex
+        If UserList(UserIndex).flags.Paraliza = 1 And NpcList(npcIndex).flags.Paralizado = 0 And paralyzeAmuletIndex > 0 Then
+            If RandomNumber(1, 100) <= ObjData(paralyzeAmuletIndex).ParalyzeChancePVE Then
                 If NpcList(NpcIndex).flags.AfectaParalisis = 0 Then
                     NpcList(NpcIndex).flags.Paralizado = 1
-                    NpcList(NpcIndex).Contadores.Paralisis = (IntervaloParalizado / 3) * 7
+                    NpcList(npcIndex).Contadores.Paralisis = ObjData(paralyzeAmuletIndex).ParalyzeTimePVE * NPC_AI_TICKS_PER_SECOND
                     If UserList(UserIndex).ChatCombate = 1 Then
                         Call WriteLocaleMsg(UserIndex, MSG_ATTACK_PARALYZED_CREATURE, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
                     End If
@@ -858,10 +996,6 @@ Public Sub UsuarioAtacaNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer
         If Not IsSet(NpcList(NpcIndex).flags.StatusMask, eTaunted) And (Not IsValidUserRef(NpcList(NpcIndex).TargetUser) Or NpcList(NpcIndex).TargetUser.ArrayIndex <> UserIndex) _
                 Then
             Call SetUserRef(NpcList(NpcIndex).TargetUser, UserIndex)
-        End If
-        ' Si te mimetizaste en forma de bicho y le pegas al chobi, el chobi te va a pegar.
-        If UserList(UserIndex).flags.Mimetizado = e_EstadoMimetismo.FormaBicho Then
-            UserList(UserIndex).flags.Mimetizado = e_EstadoMimetismo.FormaBichoSinProteccion
         End If
         ' Resta la vida del NPC
         Call UserDamageNpc(UserIndex, NpcIndex, aType)
@@ -1239,7 +1373,7 @@ Private Sub UserDamageToUser(ByVal AtacanteIndex As Integer, ByVal VictimaIndex 
                 End If
                 Call SendData(SendTarget.ToPCAliveArea, AtacanteIndex, PrepareMessagePlayWave(SND_IMPACTO_CRITICO, UserList(AtacanteIndex).pos.x, UserList(AtacanteIndex).pos.y))
                 ' Color naranja
-                Color = RGB(225, 165, 0)
+                Color = DAMAGE_COLOR_CRITICAL
             End If
             ' Apuñalar (le afecta la defensa)
         ElseIf PuedeApuñalar(AtacanteIndex) Then
@@ -1259,7 +1393,7 @@ Private Sub UserDamageToUser(ByVal AtacanteIndex As Integer, ByVal VictimaIndex 
                 'Sonido de apuñalar
                 Call SendData(SendTarget.ToPCAliveArea, AtacanteIndex, PrepareMessagePlayWave(SND_IMPACTO_APU, UserList(AtacanteIndex).pos.x, UserList(AtacanteIndex).pos.y))
                 ' Color amarillo
-                Color = vbYellow
+                Color = DAMAGE_COLOR_BACKSTAB
                 ' Efecto en la víctima
                 UserList(VictimaIndex).Counters.timeFx = 3
                 Call SendData(SendTarget.ToPCAliveArea, VictimaIndex, PrepareMessageCreateFX(UserList(VictimaIndex).Char.charindex, 89, 0, UserList(VictimaIndex).pos.x, UserList( _
@@ -1405,12 +1539,7 @@ End Sub
 
 Public Function PuedeAtacar(ByVal attackerIndex As Integer, ByVal VictimIndex As Integer) As Boolean
     On Error GoTo PuedeAtacar_Err
-    '***************************************************
-    'Autor: Unknown
-    'Last Modification: 24/01/2007
-    'Returns true if the AttackerIndex is allowed to attack the VictimIndex.
-    '24/01/2007 Pablo (ToxicWaste) - Ordeno todo y agrego situacion de Defensa en ciudad Armada y Caos.
-    '***************************************************
+
     Dim t    As e_Trigger6
     Dim rank As Integer
     'MUY importante el orden de estos "IF"...
@@ -1428,6 +1557,12 @@ Public Function PuedeAtacar(ByVal attackerIndex As Integer, ByVal VictimIndex As
             Exit Function
         End If
     End If
+    If IsInChallengeCountdown(attackerIndex) Or IsInChallengeCountdown(VictimIndex) Then
+        'Msg1044= No podés atacar en este momento.
+        Call WriteLocaleMsg(attackerIndex, MSG_NO_PODES_ATACAR_EN_ESTE_MOMENTO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
+        PuedeAtacar = False
+        Exit Function
+    End If
     'No podes atacar a alguien muerto
     If UserList(VictimIndex).flags.Muerto = 1 Then
         'Msg1045= No podés atacar a un espiritu.
@@ -1435,7 +1570,13 @@ Public Function PuedeAtacar(ByVal attackerIndex As Integer, ByVal VictimIndex As
         PuedeAtacar = False
         Exit Function
     End If
-    If UserList(attackerIndex).Grupo.Id > 0 And UserList(VictimIndex).Grupo.Id > 0 And UserList(attackerIndex).Grupo.Id = UserList(VictimIndex).Grupo.Id Then
+    If AreChallengeTeammates(attackerIndex, VictimIndex) Then
+        'Msg1051= No podes atacar un miembro de tu equipo.
+        Call WriteLocaleMsg(attackerIndex, MSG_NO_PODES_ATACAR_UN_MIEMBRO_DE_TU_EQUIPO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
+        PuedeAtacar = False
+        Exit Function
+    End If
+    If UserList(attackerIndex).Grupo.id > 0 And UserList(VictimIndex).Grupo.id > 0 And UserList(attackerIndex).Grupo.id = UserList(VictimIndex).Grupo.id And Not AreChallengeOpponents(attackerIndex, VictimIndex) Then
         'Msg1046= No podés atacar a un miembro de tu grupo.
         Call WriteLocaleMsg(attackerIndex, MSG_NO_PODES_ATACAR_A_UN_MIEMBRO_DE_TU_GRUPO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
         PuedeAtacar = False
@@ -1825,44 +1966,6 @@ GetExpPenalty_Err:
     Call TraceError(Err.Number, Err.Description, "SistemaCombate.GetExpPenalty", Erl)
 End Function
 
-Private Sub CalcularDarOroGrupal(ByVal UserIndex As Integer, ByVal GiveGold As Long)
-    On Error GoTo CalcularDarOroGrupal_Err
-    '***************************************************
-    'Autor: Nacho (Integer)
-    'Last Modification: 03/09/06 Nacho
-    'Reescribi gran parte del Sub
-    'Ahora, da toda la experiencia del npc mientras este vivo.
-    '***************************************************
-    Dim OroDar As Long
-    OroDar = GiveGold * SvrConfig.GetValue("GoldMult")
-    Dim orobackup As Long
-    orobackup = OroDar
-    Dim i     As Byte
-    Dim Index As Byte
-    Dim Lider As Integer
-    Lider = UserList(UserIndex).Grupo.Lider.ArrayIndex
-    OroDar = OroDar / UserList(UserList(UserIndex).Grupo.Lider.ArrayIndex).Grupo.CantidadMiembros
-    For i = 1 To UserList(Lider).Grupo.CantidadMiembros
-        If IsValidUserRef(UserList(Lider).Grupo.Miembros(i)) Then
-            Index = UserList(Lider).Grupo.Miembros(i).ArrayIndex
-            If UserList(Index).flags.Muerto = 0 Then
-                If UserList(UserIndex).pos.Map = UserList(Index).pos.Map Then
-                    If OroDar > 0 Then
-                        UserList(Index).Stats.GLD = UserList(Index).Stats.GLD + OroDar
-                        If UserList(Index).ChatCombate = 1 Then
-                            Call WriteLocaleMsg(Index, MSG_GROUP_GOLD_REWARD, e_TextChannel.TEXTCHANNEL_GROUP, e_FontTypeNames.FONTTYPE_New_GRUPO, PonerPuntos(OroDar)) ' Msg1780=¡El grupo ha ganado ¬1 monedas de oro!
-                        End If
-                        Call WriteUpdateGold(Index)
-                    End If
-                End If
-            End If
-        End If
-    Next i
-    Exit Sub
-CalcularDarOroGrupal_Err:
-    Call TraceError(Err.Number, Err.Description, "SistemaCombate.CalcularDarOroGrupal", Erl)
-End Sub
-
 Public Function TriggerZonaPelea(ByVal Origen As Integer, ByVal Destino As Integer) As e_Trigger6
     On Error GoTo ErrHandler
     Dim tOrg As e_Trigger
@@ -1933,10 +2036,24 @@ Private Sub UserDañoEspecial(ByVal AtacanteIndex As Integer, ByVal VictimaIndex
             Exit Sub
         End If
     End If
-    If puedeParalizar And (UserList(VictimaIndex).flags.Paralizado = 0) And Not IsSet(UserList(VictimaIndex).flags.StatusMask, eCCInmunity) Then
-        If RandomNumber(1, 100) < 10 Then
+    If puedeParalizar And UserMod.CanMove(UserList(VictimaIndex).flags, UserList(VictimaIndex).Counters) _
+            And Not IsSet(UserList(VictimaIndex).flags.StatusMask, eCCInmunity) _
+            And UserList(VictimaIndex).Counters.TiempoDeInmunidadParalisisNoMagicas = 0 Then
+        Dim paralyzeAmuletIndex As Integer
+        Dim paralyzeChance      As Byte
+        Dim paralyzeTime        As Byte
+        paralyzeChance = DEFAULT_PARALYZE_CHANCE_PVP
+        paralyzeTime = DEFAULT_PARALYZE_TIME_PVP
+        paralyzeAmuletIndex = UserList(AtacanteIndex).invent.EquippedAmuletAccesoryObjIndex
+        If paralyzeAmuletIndex > 0 Then
+            If ObjData(paralyzeAmuletIndex).EfectoMagico = e_MagicItemEffect.eParalize Then
+                paralyzeChance = ObjData(paralyzeAmuletIndex).ParalyzeChancePVP
+                paralyzeTime = ObjData(paralyzeAmuletIndex).ParalyzeTimePVP
+            End If
+        End If
+        If RandomNumber(1, 100) <= paralyzeChance Then
             UserList(VictimaIndex).flags.Paralizado = 1
-            UserList(VictimaIndex).Counters.Paralisis = 6
+            UserList(VictimaIndex).Counters.Paralisis = paralyzeTime - 1   ' EfectoParalisisUser libera un tick despues de llegar a 0
             Call WriteParalizeOK(VictimaIndex)
             UserList(VictimaIndex).Counters.timeFx = 3
             Call SendData(SendTarget.ToPCAliveArea, VictimaIndex, PrepareMessageCreateFX(UserList(VictimaIndex).Char.charindex, 8, 0, UserList(VictimaIndex).pos.x, UserList( _
@@ -1981,7 +2098,7 @@ Sub AllMascotasAtacanUser(ByVal victim As Integer, ByVal Maestro As Integer)
     Dim iCount       As Long
     Dim mascotaIndex As Integer
     With UserList(Maestro)
-        For iCount = 1 To MAXMASCOTAS
+        For iCount = 1 To MAX_SLOTS_MASCOTAS
             mascotaIndex = .MascotasIndex(iCount).ArrayIndex
             If mascotaIndex > 0 Then
                 If IsValidNpcRef(.MascotasIndex(iCount)) Then
@@ -2016,7 +2133,7 @@ Public Sub AllMascotasAtacanNPC(ByVal NpcIndex As Integer, ByVal UserIndex As In
     Else
         Exit Sub
     End If
-    For j = 1 To MAXMASCOTAS
+    For j = 1 To MAX_SLOTS_MASCOTAS
         If IsValidNpcRef(UserList(UserIndex).MascotasIndex(j)) Then
             mascotaIdx = UserList(UserIndex).MascotasIndex(j).ArrayIndex
             If mascotaIdx > 0 And mascotaIdx <> NpcIndex Then
@@ -2035,6 +2152,20 @@ Public Sub AllMascotasAtacanNPC(ByVal NpcIndex As Integer, ByVal UserIndex As In
     Exit Sub
 AllMascotasAtacanNPC_Err:
     Call TraceError(Err.Number, Err.Description, "SistemaCombate.AllMascotasAtacanNPC", Erl)
+End Sub
+
+Public Sub NotifyPetOwnerOfDamage(ByVal PetIndex As Integer, ByVal AttackerName As String, ByVal Damage As Long)
+    On Error GoTo NotifyPetOwnerOfDamage_Err
+    Dim OwnerIndex As Integer
+    If Damage <= 0 Then Exit Sub
+    If Not IsValidUserRef(NpcList(PetIndex).MaestroUser) Then Exit Sub
+    OwnerIndex = NpcList(PetIndex).MaestroUser.ArrayIndex
+    If UserList(OwnerIndex).ChatCombate <> 1 Then Exit Sub
+    Call WriteLocaleMsg(OwnerIndex, MSG_PET_DAMAGED_BY, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, _
+                        AttackerName & Chr$(172) & PonerPuntos(Damage) & Chr$(172) & NpcList(PetIndex).name)
+    Exit Sub
+NotifyPetOwnerOfDamage_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.NotifyPetOwnerOfDamage", Erl)
 End Sub
 
 Private Function PuedeDesequiparDeUnGolpe(ByVal UserIndex As Integer) As Boolean
@@ -2359,6 +2490,7 @@ Public Sub ConsumeAmunition(ByVal UserIndex As Integer)
         Dim AmunitionSlot As Integer
         AmunitionSlot = .EquippedMunitionSlot
         If AmunitionSlot > 0 Then
+            If IsInfiniteAmmo(.Object(AmunitionSlot).ObjIndex) Then Exit Sub
             Call QuitarUserInvItem(UserIndex, AmunitionSlot, 1)
             If .Object(AmunitionSlot).amount > 0 Then
                 'QuitarUserInvItem unequipps the ammo, so we equip it again
@@ -2373,6 +2505,17 @@ Public Sub ConsumeAmunition(ByVal UserIndex As Integer)
         End If
     End With
 End Sub
+
+Public Function IsInfiniteAmmo(ByVal AmmoObjIndex As Integer) As Boolean
+    On Error GoTo IsInfiniteAmmo_Err
+
+    If AmmoObjIndex < LBound(ObjData) Or AmmoObjIndex > UBound(ObjData) Then Exit Function
+    IsInfiniteAmmo = ObjData(AmmoObjIndex).InfiniteAmmo
+    Exit Function
+
+IsInfiniteAmmo_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.IsInfiniteAmmo", Erl)
+End Function
 
 Public Sub CalculateElementalTagsModifiers(ByVal UserIndex As Integer, ByVal NpcIndex As Integer, ByRef DmgAcumulator As Long)
     Dim attackerElementMask As Long

@@ -695,6 +695,9 @@ Dim obj                         As t_ObjData
 
     With UserList(UserIndex)
 
+        ' Msg654=Pierdes el efecto del mimetismo.
+        Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
+
         If Not bSkin Then
             'Desequipa el item slot del inventario
             If (Slot < LBound(.invent.Object)) Or (Slot > UBound(.invent.Object)) Then
@@ -759,7 +762,7 @@ Dim obj                         As t_ObjData
                         Case e_MagicItemEffect.eIncreaseDamageToNpc
                             .Stats.MaxHit = .Stats.MaxHit - obj.CuantoAumento
                             .Stats.MinHIT = .Stats.MinHIT - obj.CuantoAumento
-                        Case e_MagicItemEffect.eInmunityToNpcMagic    'Orbe ignea
+                        Case e_MagicItemEffect.eInmunityToNpcMagic    'Inmunidad a magia de NPC (sin objetos que lo usen)
                             .flags.NoMagiaEfecto = 0
                         Case e_MagicItemEffect.eIncinerate
                             .flags.incinera = 0
@@ -1167,6 +1170,9 @@ Dim Ropaje                      As Integer
                     Exit Sub
                 End If
             End If
+
+            ' Msg654=Pierdes el efecto del mimetismo.
+            Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
 
             Select Case obj.OBJType
                 Case e_OBJType.otWeapon
@@ -1630,6 +1636,8 @@ Dim Ropaje                      As Integer
                 '    Call SendData(SendTarget.ToPCAreaWithSound, UserIndex, PrepareMessagePlayWave(tmpSoundItem, .pos.x, .pos.y))
                 'End If
                 If CanEquipSkin(UserIndex, Slot, True) Then
+                    ' Msg654=Pierdes el efecto del mimetismo.
+                    Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
                     Call SkinEquip(UserIndex, Slot, ObjIndex)
                 End If
         End Select
@@ -1852,6 +1860,9 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 If .invent.Object(Slot).Equipped = 0 Then
                     Exit Sub
                 End If
+            Case e_OBJType.otRawFood
+                ' Msg2326=Esto está crudo, no se puede comer. Cocinalo en una fogata.
+                Call WriteLocaleMsg(UserIndex, MSG_RAW_FOOD_MUST_COOK, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Case e_OBJType.otWorkingTools, e_OBJType.otMinerals
                 If .flags.Muerto = 1 Then
                     Call WriteLocaleMsg(UserIndex, MSG_MUERTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
@@ -2035,39 +2046,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_BEBER, .pos.x, .pos.y))
                         End If
                     Case e_PotionType.ModifiesHeadRandom    ' Pocion cambio cara
-                        Select Case .genero
-                            Case e_Genero.Hombre
-                                Select Case .raza
-                                    Case e_Raza.Humano
-                                        CabezaFinal = RandomNumber(1, 40)
-                                    Case e_Raza.Elfo
-                                        CabezaFinal = RandomNumber(101, 132)
-                                    Case e_Raza.Drow
-                                        CabezaFinal = RandomNumber(201, 229)
-                                    Case e_Raza.Enano
-                                        CabezaFinal = RandomNumber(301, 329)
-                                    Case e_Raza.Gnomo
-                                        CabezaFinal = RandomNumber(401, 429)
-                                    Case e_Raza.Orco
-                                        CabezaFinal = RandomNumber(501, 529)
-                                End Select
-                            Case e_Genero.Mujer
-                                Select Case .raza
-                                    Case e_Raza.Humano
-                                        CabezaFinal = RandomNumber(50, 80)
-                                    Case e_Raza.Elfo
-                                        CabezaFinal = RandomNumber(150, 179)
-                                    Case e_Raza.Drow
-                                        CabezaFinal = RandomNumber(250, 279)
-                                    Case e_Raza.Gnomo
-                                        CabezaFinal = RandomNumber(350, 379)
-                                    Case e_Raza.Enano
-                                        CabezaFinal = RandomNumber(450, 479)
-                                    Case e_Raza.Orco
-                                        CabezaFinal = RandomNumber(550, 579)
-                                End Select
-                        End Select
+                        CabezaFinal = GetRandomHead(.raza, .genero)
+                        CabezaActual = .OrigChar.head
                         .Char.head = CabezaFinal
+                        .Char.originalhead = CabezaFinal
                         .OrigChar.head = CabezaFinal
                         .OrigChar.originalhead = CabezaFinal    'cabeza final
                         Call ChangeUserChar(UserIndex, .Char.body, CabezaFinal, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
@@ -2088,40 +2070,11 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             Case e_Genero.Mujer
                                 .genero = e_Genero.Hombre
                         End Select
-                        Select Case .genero
-                            Case e_Genero.Hombre
-                                Select Case .raza
-                                    Case e_Raza.Humano
-                                        CabezaFinal = RandomNumber(1, 40)
-                                    Case e_Raza.Elfo
-                                        CabezaFinal = RandomNumber(101, 132)
-                                    Case e_Raza.Drow
-                                        CabezaFinal = RandomNumber(201, 229)
-                                    Case e_Raza.Enano
-                                        CabezaFinal = RandomNumber(301, 329)
-                                    Case e_Raza.Gnomo
-                                        CabezaFinal = RandomNumber(401, 429)
-                                    Case e_Raza.Orco
-                                        CabezaFinal = RandomNumber(501, 529)
-                                End Select
-                            Case e_Genero.Mujer
-                                Select Case .raza
-                                    Case e_Raza.Humano
-                                        CabezaFinal = RandomNumber(50, 80)
-                                    Case e_Raza.Elfo
-                                        CabezaFinal = RandomNumber(150, 179)
-                                    Case e_Raza.Drow
-                                        CabezaFinal = RandomNumber(250, 279)
-                                    Case e_Raza.Gnomo
-                                        CabezaFinal = RandomNumber(350, 379)
-                                    Case e_Raza.Enano
-                                        CabezaFinal = RandomNumber(450, 479)
-                                    Case e_Raza.Orco
-                                        CabezaFinal = RandomNumber(550, 579)
-                                End Select
-                        End Select
+                        CabezaFinal = GetRandomHead(.raza, .genero)
                         .Char.head = CabezaFinal
+                        .Char.originalhead = CabezaFinal
                         .OrigChar.head = CabezaFinal
+                        .OrigChar.originalhead = CabezaFinal
                         Call ChangeUserChar(UserIndex, .Char.body, CabezaFinal, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                         'Quitamos del inv el item
                         .Counters.timeFx = 3
@@ -2142,6 +2095,8 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             .flags.invisible = 1
                             .Counters.Invisibilidad = obj.DuracionEfecto
                             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageSetInvisible(.Char.charindex, True, .pos.x, .pos.y))
+                            ' Msg654=Pierdes el efecto del mimetismo.
+                            Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
                             Call WriteContadores(UserIndex)
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                             If obj.Snd1 <> 0 Then
@@ -2193,6 +2148,11 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         End If
                         ' Poción runa
                     Case 14
+                        If .flags.EnReto Then
+                            'Msg1275= No podés regresar desde un reto. Usa /ABANDONAR para admitir la derrota y volver a la ciudad.
+                            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                            Exit Sub
+                        End If
                         If MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
                             ' Msg691=No podés usar la runa estando en la cárcel.
                             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_USAR_RUNA_ESTANDO_CARCEL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -2284,7 +2244,9 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         End Select
                         CabezaActual = .OrigChar.head
                         .Char.head = CabezaFinal
+                        .Char.originalhead = CabezaFinal
                         .OrigChar.head = CabezaFinal
+                        .OrigChar.originalhead = CabezaFinal
                         Call ChangeUserChar(UserIndex, .Char.body, CabezaFinal, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                         'Quitamos del inv el item
                         If CabezaActual <> CabezaFinal Then
@@ -2650,10 +2612,15 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                     Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_CABALGAR_DENTRO_DUNGEON, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                     Exit Sub
                 End If
-                Call DoMontar(UserIndex, obj, Slot)
+                Call DoMontar(UserIndex, obj, Slot, False)
             Case e_OBJType.otDonator
                 Select Case obj.Subtipo
                     Case 1
+                        If .flags.EnReto Then
+                            'Msg1275= No podés regresar desde un reto. Usa /ABANDONAR para admitir la derrota y volver a la ciudad.
+                            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                            Exit Sub
+                        End If
                         If .Counters.Pena <> 0 Then
                             ' Msg691=No podés usar la runa estando en la cárcel.
                             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_USAR_RUNA_ESTANDO_CARCEL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -2712,6 +2679,11 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 Call QuitarUserInvItem(UserIndex, Slot, 1)
                 Call UpdateUserInv(False, UserIndex, Slot)
             Case e_OBJType.otRecallStones
+                If .flags.EnReto Then
+                    'Msg1275= No podés regresar desde un reto. Usa /ABANDONAR para admitir la derrota y volver a la ciudad.
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                    Exit Sub
+                End If
                 If .Counters.Pena <> 0 Then
                     ' Msg691=No podés usar la runa estando en la cárcel.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_USAR_RUNA_ESTANDO_CARCEL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -3090,6 +3062,11 @@ Public Sub ResurrectWithItem(ByVal UserIndex As Integer)
         TargetUser = .flags.TargetUser.ArrayIndex
         If UserList(TargetUser).flags.Muerto = 0 Then
             Call WriteLocaleMsg(UserIndex, MsgInvalidTarget, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If .flags.EnReto Or UserList(targetUser).flags.EnReto Then
+            'Msg807= No podés revivir a nadie durante un reto.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REVIVIR_NADIE_DURANTE_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
             Exit Sub
         End If
         CanHelpResult = UserMod.CanHelpUser(UserIndex, TargetUser)
@@ -4312,3 +4289,40 @@ Public Function TryRepairFishingRod(ByVal UserIndex As Integer, ByVal oldSlot As
 TryRepairFishingRod_Error:
     Call Logging.TraceError(Err.Number, Err.Description, "InvUsuario.TryRepairFishingRod", Erl())
 End Function
+
+Public Sub RestoreMagicItemFlags(ByVal UserIndex As Integer)
+    On Error GoTo RestoreMagicItemFlags_Err
+    With UserList(UserIndex)
+        If .invent.EquippedAmuletAccesoryObjIndex = 0 Then Exit Sub
+        ' Solo efectos de tipo flag: los que suman stats ya quedan persistidos y no se reaplican
+        Select Case ObjData(.invent.EquippedAmuletAccesoryObjIndex).EfectoMagico
+            Case e_MagicItemEffect.eRegenerateHealth
+                .flags.RegeneracionHP = 1
+            Case e_MagicItemEffect.eRegenerateMana
+                .flags.RegeneracionMana = 1
+            Case e_MagicItemEffect.eInmunityToNpcMagic
+                .flags.NoMagiaEfecto = 1
+            Case e_MagicItemEffect.eIncinerate
+                .flags.incinera = 1
+            Case e_MagicItemEffect.eParalize
+                .flags.Paraliza = 1
+            Case e_MagicItemEffect.eProtectedInventory
+                .flags.PendienteDelSacrificio = 1
+            Case e_MagicItemEffect.ePreventMagicWords
+                .flags.NoPalabrasMagicas = 1
+            Case e_MagicItemEffect.ePreventInvisibleDetection
+                .flags.NoDetectable = 1
+            Case e_MagicItemEffect.eIncreaseLearningSkills
+                .flags.PendienteDelExperto = 1
+            Case e_MagicItemEffect.ePoison
+                .flags.Envenena = 1
+            Case e_MagicItemEffect.eRingOfShadows
+                .flags.AnilloOcultismo = 1
+            Case e_MagicItemEffect.eTalkToDead
+                Call SetMask(.flags.StatusMask, e_StatusMask.eTalkToDead)
+        End Select
+    End With
+    Exit Sub
+RestoreMagicItemFlags_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.RestoreMagicItemFlags", Erl)
+End Sub

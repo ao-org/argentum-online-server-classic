@@ -390,32 +390,6 @@ HayLava_Err:
     Call TraceError(Err.Number, Err.Description, "General.HayLava", Erl)
 End Function
 
-Sub ApagarFogatas()
-    'Ladder /ApagarFogatas
-    On Error GoTo ErrHandler
-    Dim obj As t_Obj
-    obj.ObjIndex = FOGATA_APAG
-    obj.amount = 1
-    Dim MapaActual As Long
-    Dim y          As Long
-    Dim x          As Long
-    For MapaActual = 1 To NumMaps
-        For y = YMinMapSize To YMaxMapSize
-            For x = XMinMapSize To XMaxMapSize
-                If MapInfo(MapaActual).lluvia Then
-                    If MapData(x, y, MapaActual).ObjInfo.ObjIndex = FOGATA Then
-                        Call EraseObj(GetMaxInvOBJ(), MapaActual, x, y)
-                        Call MakeObj(obj, MapaActual, x, y)
-                    End If
-                End If
-            Next x
-        Next y
-    Next MapaActual
-    Exit Sub
-ErrHandler:
-    Call LogError("Error producido al apagar las fogatas de " & x & "-" & y & " del mapa: " & MapaActual & "    -" & Err.Description)
-End Sub
-
 Private Sub InicializarConstantes()
     On Error GoTo InicializarConstantes_Err
     LastBackup = Format$(Now, "Short Time")
@@ -547,6 +521,7 @@ Sub Main()
     Call LoadIntervalos
     Call CargarForbidenWords
     Call LoadBlockedWordsDescription
+    Call LoadBlockedWordsGlobalChat
     Call CargaApuestas
     Call CargarSpawnList
     Call LoadMotd
@@ -583,6 +558,8 @@ Sub Main()
     Call LoadBlackSmithElementalRunes
     frmCargando.Label1(2).Caption = "Cargando Objetos de Carpintería"
     Call LoadObjCarpintero
+    frmCargando.Label1(2).Caption = "Cargando Recetas de Cocina"
+    Call LoadObjCocinero
     frmCargando.Label1(2).Caption = "Cargando Objetos de Alquimista"
     Call LoadObjAlquimista
     frmCargando.Label1(2).Caption = "Cargando Objetos de Sastre"
@@ -657,7 +634,7 @@ Sub Main()
     Call ResetUserAutoSaveTimer
     Subasta.SubastaHabilitada = True
     Subasta.HaySubastaActiva = False
-    Call ResetMeteo
+    Call ResetMeteo(False)
     #If DIRECT_PLAY = 0 Then
         Call Protocol_Writes.InitializeAuxiliaryBuffer
     #End If
@@ -840,7 +817,7 @@ End Function
 Public Sub TiempoInvocacion(ByVal UserIndex As Integer)
     On Error GoTo TiempoInvocacion_Err
     Dim i As Integer
-    For i = 1 To MAXMASCOTAS
+    For i = 1 To MAX_SLOTS_MASCOTAS
         If UserList(UserIndex).MascotasIndex(i).ArrayIndex > 0 Then
             If Not IsValidNpcRef(UserList(UserIndex).MascotasIndex(i)) Then
                 Call ClearNpcRef(UserList(UserIndex).MascotasIndex(i))
@@ -871,6 +848,16 @@ Public Sub EfectoFrio(ByVal UserIndex As Integer)
             .Counters.Frio = .Counters.Frio + 1
         Else
             If MapInfo(.pos.Map).terrain = Nieve Then
+                If IsUserInCampfireRange(UserIndex) Then
+                    If Not .flags.CampfireWarmthNotified Then
+                        .flags.CampfireWarmthNotified = True
+                        ' Msg2316=El calor de la fogata te protege del frío.
+                        Call WriteLocaleMsg(UserIndex, MSG_CAMPFIRE_WARMTH_PROTECTS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+                    End If
+                    .Counters.Frio = 0
+                    Exit Sub
+                End If
+                .flags.CampfireWarmthNotified = False
                 'Msg2130=¡Tengo mucho frío!
                 Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_TOO_COLD, UserList(UserIndex).Char.charindex, vbWhite))
                 ' Msg512=¡Estás muriendo de frío, abrígate o morirás!
@@ -967,35 +954,44 @@ End Sub
 '
 Public Sub EfectoMimetismo(ByVal UserIndex As Integer)
     On Error GoTo EfectoMimetismo_Err
-    Dim Barco As t_ObjData
     With UserList(UserIndex)
         If .Counters.Mimetismo < IntervaloInvisible Then
             .Counters.Mimetismo = .Counters.Mimetismo + 1
         Else
-            'restore old char
             ' Msg517=Recuperas tu apariencia normal.
-            Call WriteLocaleMsg(UserIndex, MSG_RECUPERAS_APARIENCIA_NORMAL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
-            If .flags.Navegando Then
-                Call EquiparBarco(UserIndex)
-            Else
-                .Char.body = .CharMimetizado.body
-                .Char.head = .CharMimetizado.head
-                .Char.CascoAnim = .CharMimetizado.CascoAnim
-                .Char.ShieldAnim = .CharMimetizado.ShieldAnim
-                .Char.WeaponAnim = .CharMimetizado.WeaponAnim
-                .Char.CartAnim = .CharMimetizado.CartAnim
-            End If
-            .Counters.Mimetismo = 0
-            .flags.Mimetizado = e_EstadoMimetismo.Desactivado
-            With .Char
-                Call ChangeUserChar(UserIndex, .body, .head, .Heading, .WeaponAnim, .ShieldAnim, .CascoAnim, .CartAnim, .BackpackAnim)
-                Call RefreshCharStatus(UserIndex)
-            End With
+            Call EndMimetism(UserIndex, MSG_RECUPERAS_APARIENCIA_NORMAL)
         End If
     End With
     Exit Sub
 EfectoMimetismo_Err:
     Call TraceError(Err.Number, Err.Description, "General.EfectoMimetismo", Erl)
+End Sub
+
+Public Sub EndMimetism(ByVal UserIndex As Integer, ByVal MessageId As Integer)
+    On Error GoTo EndMimetism_Err
+    With UserList(UserIndex)
+        If .flags.Mimetizado = e_EstadoMimetismo.Desactivado Then Exit Sub
+        Call WriteLocaleMsg(UserIndex, MessageId, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
+        If .flags.Navegando Then
+            Call EquiparBarco(UserIndex)
+        Else
+            .Char.body = .CharMimetizado.body
+            .Char.head = .CharMimetizado.head
+            .Char.CascoAnim = .CharMimetizado.CascoAnim
+            .Char.ShieldAnim = .CharMimetizado.ShieldAnim
+            .Char.WeaponAnim = .CharMimetizado.WeaponAnim
+            .Char.CartAnim = .CharMimetizado.CartAnim
+        End If
+        .Counters.Mimetismo = 0
+        .flags.Mimetizado = e_EstadoMimetismo.Desactivado
+        With .Char
+            Call ChangeUserChar(UserIndex, .body, .head, .Heading, .WeaponAnim, .ShieldAnim, .CascoAnim, .CartAnim, .BackpackAnim)
+        End With
+        Call RefreshCharStatus(UserIndex)
+    End With
+    Exit Sub
+EndMimetism_Err:
+    Call TraceError(Err.Number, Err.Description, "General.EndMimetism", Erl)
 End Sub
 
 Public Sub EfectoInvisibilidad(ByVal UserIndex As Integer)
@@ -1158,7 +1154,9 @@ Public Sub RecStamina(ByVal UserIndex As Integer, ByRef EnviarStats As Boolean, 
                 Exit Sub
             End If
             .Counters.STACounter = 0
-            If .Counters.Trabajando > 0 Or IsSet(.flags.StatusMask, ePreventEnergyRestore) Then Exit Sub  'Trabajando no sube energía. (ToxicWaste)
+            If .Counters.Trabajando > 0 Or IsSet(.flags.StatusMask, ePreventEnergyRestore) Then Exit Sub
+            ' Bajo la lluvia y a la intemperie no se recupera energia
+            If IsUserExposedToRain(UserIndex) Then Exit Sub
             EnviarStats = True
             Select Case .Stats.UserSkills(e_Skill.Supervivencia)
                 Case 0 To 10
@@ -1247,6 +1245,8 @@ Public Sub EfectoVeneno(ByVal UserIndex As Integer)
             ' El veneno saca un porcentaje de vida random.
             Damage = RandomNumber(3, 5)
             Damage = (1 + Damage * .Stats.MaxHp \ 100) ' Redondea para arriba
+            ' Floating damage text in poison color
+            Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageTextOverChar(PonerPuntos(Damage), .Char.charindex, DAMAGE_COLOR_POISON))
             If .ChatCombate = 1 Then
                 ' "El veneno te ha causado ¬1 puntos de daño."
                 Call WriteLocaleMsg(UserIndex, MSG_POISON_DEALT_DAMAGE, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_VENENO, PonerPuntos(Damage))
@@ -1319,9 +1319,11 @@ End Sub
 Public Function HambreYSed(ByVal UserIndex As Integer) As Boolean
     On Error GoTo HambreYSed_Err
     If (UserList(UserIndex).flags.Privilegios And e_PlayerType.User) = 0 Then Exit Function
+    Dim survivalSkill As Integer
+    survivalSkill = UserList(UserIndex).Stats.UserSkills(e_Skill.Supervivencia)
     'Sed
     If UserList(UserIndex).Stats.MinAGU > 0 Then
-        If UserList(UserIndex).Counters.AGUACounter < IntervaloSed Then
+        If UserList(UserIndex).Counters.AGUACounter < GetSurvivalNeedsInterval(IntervaloSed, survivalSkill) Then
             UserList(UserIndex).Counters.AGUACounter = UserList(UserIndex).Counters.AGUACounter + 1
         Else
             UserList(UserIndex).Counters.AGUACounter = 0
@@ -1334,7 +1336,7 @@ Public Function HambreYSed(ByVal UserIndex As Integer) As Boolean
     End If
     'hambre
     If UserList(UserIndex).Stats.MinHam > 0 Then
-        If UserList(UserIndex).Counters.COMCounter < IntervaloHambre Then
+        If UserList(UserIndex).Counters.COMCounter < GetSurvivalNeedsInterval(IntervaloHambre, survivalSkill) Then
             UserList(UserIndex).Counters.COMCounter = UserList(UserIndex).Counters.COMCounter + 1
         Else
             UserList(UserIndex).Counters.COMCounter = 0
@@ -1365,6 +1367,9 @@ Public Sub Sanar(ByVal UserIndex As Integer, ByRef EnviarStats As Boolean, ByVal
         UserList(UserIndex).Counters.HPCounter = UserList(UserIndex).Counters.HPCounter + 1
     Else
         mashit = RandomNumber(Porcentaje(UserList(UserIndex).Stats.MaxHp, 5), Porcentaje(UserList(UserIndex).Stats.MaxHp, 10)) * UserMod.GetSelfHealingBonus(UserList(UserIndex))
+        If UserList(UserIndex).flags.Descansar Then
+            mashit = mashit * GetSurvivalRestHealMultiplier(UserList(UserIndex).Stats.UserSkills(e_Skill.Supervivencia))
+        End If
         UserList(UserIndex).Counters.HPCounter = 0
         Call UserMod.ModifyHealth(UserIndex, mashit)
         ' Msg519=Has sanado.
@@ -1376,6 +1381,26 @@ Public Sub Sanar(ByVal UserIndex As Integer, ByRef EnviarStats As Boolean, ByVal
 Sanar_Err:
     Call TraceError(Err.Number, Err.Description, "General.Sanar", Erl)
 End Sub
+
+Public Function GetSurvivalRestHealMultiplier(ByVal survivalSkill As Integer) As Single
+    On Error GoTo GetSurvivalRestHealMultiplier_Err
+    survivalSkill = Min(max(survivalSkill, 0), MAXSKILLPOINTS)
+    GetSurvivalRestHealMultiplier = 1 + (survivalSkill / MAXSKILLPOINTS) * SURVIVAL_REST_HEAL_MAX_BONUS
+    Exit Function
+GetSurvivalRestHealMultiplier_Err:
+    GetSurvivalRestHealMultiplier = 1
+    Call TraceError(Err.Number, Err.Description, "General.GetSurvivalRestHealMultiplier", Erl)
+End Function
+
+Public Function GetSurvivalNeedsInterval(ByVal baseInterval As Integer, ByVal survivalSkill As Integer) As Integer
+    On Error GoTo GetSurvivalNeedsInterval_Err
+    survivalSkill = Min(max(survivalSkill, 0), MAXSKILLPOINTS)
+    GetSurvivalNeedsInterval = baseInterval * (1 + (survivalSkill / MAXSKILLPOINTS) * SURVIVAL_NEEDS_INTERVAL_MAX_BONUS)
+    Exit Function
+GetSurvivalNeedsInterval_Err:
+    GetSurvivalNeedsInterval = baseInterval
+    Call TraceError(Err.Number, Err.Description, "General.GetSurvivalNeedsInterval", Erl)
+End Function
 
 Public Sub CargaNpcsDat(Optional ByVal ActualizarNPCsExistentes As Boolean = False)
     On Error GoTo CargaNpcsDat_Err
@@ -1479,7 +1504,7 @@ Sub PasarSegundo()
                 End If
                 If .Counters.CuentaRegresiva >= 0 Then
                     If .Counters.CuentaRegresiva > 0 Then
-                        Call WriteConsoleMsg(i, ">>>  " & .Counters.CuentaRegresiva & "  <<<", e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Gris)
+                        Call WriteLocaleMsg(i, MSG_RETO_CUENTA_REGRESIVA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Gris, CStr(.Counters.CuentaRegresiva))
                     Else
                         'Msg1019= >>> YA! <<<
                         Call WriteLocaleMsg(i, MSG_YA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)

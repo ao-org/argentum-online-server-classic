@@ -1178,7 +1178,22 @@ Public Enum e_NpcInfoMask
     Paralized = 64
     Inmovilized = 128
     Fighting = 256
+    Bruised = 512
+    BadlyWounded = 1024
+    Dying = 2048
 End Enum
+
+Public Const NPC_INFO_SKILL_EXACT_HP          As Integer = 75
+Public Const NPC_INFO_SKILL_PERCENT_HP        As Integer = 50
+Public Const NPC_INFO_SKILL_HP_STATUS         As Integer = 25
+Public Const NPC_INFO_SKILL_TIMERS            As Integer = 100
+Public Const NPC_HP_DYING_RATIO               As Single = 0.05
+Public Const NPC_HP_ALMOST_DEAD_RATIO         As Single = 0.1
+Public Const NPC_HP_SERIOUSLY_WOUNDED_RATIO   As Single = 0.25
+Public Const NPC_HP_BADLY_WOUNDED_RATIO       As Single = 0.4
+Public Const NPC_HP_WOUNDED_RATIO             As Single = 0.6
+Public Const NPC_HP_LIGHTLY_WOUNDED_RATIO     As Single = 0.8
+Public Const NPC_COUNTER_TICKS_PER_SECOND     As Single = 6.5
 
 Public Enum e_UsersInfoMask
     Newbie = 1
@@ -1280,6 +1295,16 @@ Public Enum e_TipoHechizo
     uMultiShoot = 9
     uPhysicalSkill = 10
 End Enum
+
+' <<<<<< Hechizos de area >>>>>>
+Public Enum e_AreaAfecta
+    eAreaAfectaUsuarios = 1
+    eAreaAfectaNpcs = 2
+    eAreaAfectaAmbos = 3
+End Enum
+
+Public Const AREA_SPELL_FALLOFF_PER_TILE As Integer = 20  ' % de reduccion por tile de distancia al centro
+Public Const PERCENT_BASE                As Integer = 100
 
 Public Const MAX_MENSAJES_FORO   As Byte = 35
 Public Const MAXUSERHECHIZOS     As Byte = 40
@@ -1388,9 +1413,19 @@ Public Const NUMRAZAS       As Byte = 6
 ''
 ' Valor maximo de cada skill
 Public Const MAXSKILLPOINTS As Byte = 100
+
+Public Const SURVIVAL_REST_HEAL_MAX_BONUS      As Single = 1   ' Bonus maximo de curacion al descansar en fogata (1 = +100% con Supervivencia al maximo)
+Public Const SURVIVAL_NEEDS_INTERVAL_MAX_BONUS As Single = 1   ' Bonus maximo del intervalo de hambre y sed (1 = +100% con Supervivencia al maximo)
+Public Const SURVIVAL_COOK_TIME_MAX_REDUCTION  As Single = 0.5 ' Reduccion maxima del tiempo de coccion (0.5 = mitad con Supervivencia al maximo)
 ''
 ' Cantidad maxima de mascotas
 Public Const MAXMASCOTAS    As Byte = 3
+
+' Slots totales: domadas (1..MAXMASCOTAS) + invocaciones (MAXMASCOTAS + 1..MAX_SLOTS_MASCOTAS)
+Public Const MAX_SLOTS_MASCOTAS   As Byte = 6
+
+' Cantidad maxima de criaturas activas en el mundo (domadas + invocadas)
+Public Const MAX_MASCOTAS_ACTIVAS As Byte = 3
 
 Public Const MAXCOLLECTIBLECARDS As Integer = 1024
 
@@ -1408,6 +1443,11 @@ Public Enum e_Heading
     SOUTH = 3
     WEST = 4
 End Enum
+
+Public Const TAIL_SWEEP_LENGTH As Integer = 2
+Public Const DAMAGE_PERCENT_FULL As Integer = 100
+Public Const TAIL_SWEEP_FIRST_TILE_PERCENT As Integer = 80
+Public Const TAIL_SWEEP_SECOND_TILE_PERCENT As Integer = 50
 
 Public Enum e_Block
     NORTH = &H1
@@ -1495,6 +1535,13 @@ Public Const SND_NIVEL           As Integer = 554
 Public Const SND_IMPACTO         As Byte = 10
 Public Const SND_IMPACTO_APU     As Integer = 2187
 Public Const SND_IMPACTO_CRITICO As Integer = 2186
+
+' Floating damage colors (VB color format: &HBBGGRR)
+Public Const DAMAGE_COLOR_POISON        As Long = &H8C00&
+Public Const DAMAGE_COLOR_CRITICAL      As Long = &H8CFF&
+Public Const DAMAGE_COLOR_BACKSTAB      As Long = vbYellow
+Public Const DAMAGE_COLOR_DRAGON_SLAYER As Long = &HFF46B4
+
 Public Const SND_IMPACTO2        As Byte = 12
 Public Const SND_FLECHA_IMPACTO  As Byte = 229
 Public Const SND_FLECHA_FALLO    As Byte = 228
@@ -1545,7 +1592,7 @@ Public Enum e_OBJType
     'otLibre = 12
     otDrinks = 13
     otWood = 14
-    'otLibre = 15
+    otCampfire = 15
     otShield = 16
     otHelmet = 17
     otWorkingTools = 18
@@ -1587,6 +1634,7 @@ Public Enum e_OBJType
     otElementalRune = 55
     otFactionForgiveness = 56
     otCollectibleCard = 57
+    otRawFood = 58
     otElse = 100
 End Enum
 
@@ -1632,6 +1680,13 @@ Public Enum e_MagicItemEffect
     eRingOfShadows = 20
     eTalkToDead = 21
 End Enum
+
+' Paralisis de amuletos (EfectoMagico = eParalize): valores por defecto si faltan en obj.dat
+Public Const DEFAULT_PARALYZE_CHANCE_PVE As Byte = 25
+Public Const DEFAULT_PARALYZE_TIME_PVE   As Byte = 7
+Public Const DEFAULT_PARALYZE_CHANCE_PVP As Byte = 9
+Public Const DEFAULT_PARALYZE_TIME_PVP   As Byte = 7
+Public Const NPC_AI_TICKS_PER_SECOND     As Single = 6.5   ' Misma conversion que clsTrap (IntervaloNpcAI = 150 ms)
 
 Public Enum e_MagicEffect
     eMagicresistance = 1
@@ -1899,6 +1954,7 @@ Public Type t_EffectOverTime
     PhysicalBonusPveOnly As Boolean
     DefenseBonus As Integer
     ClientEffectTypeId As Integer
+    DamageColor As Long
     Area As Integer
     Aura As String
     ApplyEffectId As Integer
@@ -2156,7 +2212,37 @@ Public Type t_Quest
     PermittedFactions As Integer
     GlobalQuestIndex As Integer
     GlobalQuestThresholdNeeded As Long
+    PosMap As Integer
 End Type
+
+Public Enum e_AutoCombatState
+    e_AutoCombatOff = 0
+    e_AutoCombatArmed = 1
+    e_AutoCombatRepeating = 2
+    e_AutoCombatMeditating = 3
+End Enum
+
+Public Enum e_AutoCombatActionType
+    e_AutoCombatActionNone = 0
+    e_AutoCombatActionMelee = 1
+    e_AutoCombatActionRanged = 2
+    e_AutoCombatActionSpell = 3
+End Enum
+
+Public Enum e_AutoCombatStopReason
+    e_AutoCombatStopByUser = 1
+    e_AutoCombatStopUserDied = 2
+    e_AutoCombatStopMapChanged = 3
+    e_AutoCombatStopTargetDied = 4
+    e_AutoCombatStopOutOfRange = 5
+    e_AutoCombatStopOtherTarget = 6
+    e_AutoCombatStopNoArrows = 7
+    e_AutoCombatStopDamageReceived = 8
+    e_AutoCombatStopMeditationCut = 9
+    e_AutoCombatStopCantMeditate = 10
+    e_AutoCombatStopDisconnected = 11
+End Enum
+
 
 ' ******************* RETOS ************************
 Public Enum e_SolicitudRetoEstado
@@ -2184,12 +2270,20 @@ Public Enum e_EquipoReto
     Derecha
 End Enum
 
+Public Enum e_FaseReto
+    Inactiva
+    EnJuego
+    Finalizando
+    DepositoItems
+End Enum
+
 Public Type t_SalaReto
     PosIzquierda As t_WorldPos
     PosDerecha As t_WorldPos
-    IndexBanquero As Integer
+    Banquero As t_NpcReference
     ' -----------------
     EnUso As Boolean
+    Fase As e_FaseReto
     Ronda As Byte
     Puntaje As Integer
     Apuesta As Long
@@ -2205,7 +2299,9 @@ End Type
 Public Type t_Retos
     TamañoMaximoEquipo As Byte
     ApuestaMinima As Long
+    ApuestaMaxima As Long
     ImpuestoApuesta As Single
+    TiempoDepositoItems As Integer
     DuracionMaxima As Long
     TiempoConteo As Byte
     Salas() As t_SalaReto
@@ -2264,6 +2360,7 @@ Public Type t_ObjData
     LingoteInex As Integer
     Proyectil As Integer
     Municion As Integer
+    InfiniteAmmo As Boolean
     Crucial As Byte
     ' Sistema de armas Dos Manos - SimP - 03/02/2021
     DosManos As Byte
@@ -2436,6 +2533,10 @@ Public Type t_ObjData
     RepairTo As Integer ' ObjIndex of the item granted when this object is repaired.
     CollectibleCardIndex As Integer
     CollectibleCardRarity As Byte
+    ParalyzeChancePVE As Byte    ' % de paralizar NPC al golpear (amuletos EfectoMagico = eParalize)
+    ParalyzeTimePVE As Byte      ' Segundos de paralisis sobre NPC
+    ParalyzeChancePVP As Byte    ' % de paralizar usuarios al golpear
+    ParalyzeTimePVP As Byte      ' Segundos de paralisis sobre usuarios
 End Type
 
 '[Pablo ToxicWaste]
@@ -2601,6 +2702,14 @@ Public Type t_AutomatedAction
     IsActive As Boolean
 End Type
 
+Public Type t_AutoCombat
+    State       As e_AutoCombatState
+    ActionType  As e_AutoCombatActionType
+    TargetNpc   As t_NpcReference
+    SpellSlot   As Byte
+    SpellIndex  As Integer
+End Type
+
 'Flags
 Public Type t_UserFlags
     Nadando As Byte
@@ -2674,6 +2783,15 @@ Public Type t_UserFlags
     Oculto As Byte
     Desnudo As Byte
     Descansar As Boolean
+    CampfireWarmthNotified As Boolean
+    OpenCampfireId         As Long
+    CookingCampfireId      As Long
+    CookingRawObj          As Integer
+    CookingCookedObj       As Integer
+    CookingTotal           As Integer
+    CookingRetrieved       As Integer
+    CookingStartTick       As Long
+    CookingUnitMs          As Long
     Hechizo As Integer
     TomoPocion As Boolean
     TipoPocion As Byte
@@ -3089,8 +3207,8 @@ Public Type t_User
     ComUsu As t_ComercioUsuario
     EmpoCont As Byte
     NroMascotas As Integer
-    MascotasType(1 To MAXMASCOTAS) As Integer
-    MascotasIndex(1 To MAXMASCOTAS) As t_NpcReference
+    MascotasType(1 To MAX_SLOTS_MASCOTAS) As Integer
+    MascotasIndex(1 To MAX_SLOTS_MASCOTAS) As t_NpcReference
     GuildIndex As Integer   'puntero al array global de guilds
     FundandoGuildAlineacion As e_ALINEACION_GUILD     'esto esta aca hasta que se parchee el cliente y se pongan cadenas de datos distintas para cada alineacion
     EscucheClan As Integer
@@ -3112,6 +3230,7 @@ Public Type t_User
     PacketTimers(1 To MAX_PACKET_COUNTERS) As Long
     PacketCounters(1 To MAX_PACKET_COUNTERS) As Long
     AutomatedAction As t_AutomatedAction
+    AutoCombat As t_AutoCombat
 End Type
 
 Public MacroIterations(1 To MAX_PACKET_COUNTERS)      As Long
@@ -3338,6 +3457,7 @@ Public Type t_NpcInfoCache
     Distancia As Integer
     GiveEXPClan As Long
     Veneno As Integer
+    AtaqueCola As Integer
     Domable As Integer
     AttackableByEveryone As Integer
     MapEntryPrice As Long
@@ -3487,6 +3607,7 @@ Public Type t_Npc
     SoundOpen As Integer
     SoundClose As Integer
     Veneno As Byte
+    AtaqueCola As Byte
     pos As t_WorldPos 'Posicion
     Orig As t_WorldPos
     Movement As e_TipoAI
@@ -3712,6 +3833,8 @@ Public FX()                                   As t_FXdata
 Public SpawnList()                            As t_CriaturasEntrenador
 Public ForbidenNames()                        As String
 Public BlockedWordsDescription()              As String
+Public BlockedWordsGlobalChat()               As String
+Public Const BLOCKED_WORDS_GLOBAL_CHAT_FILE As String = "BlockedWordsGlobalChat.txt"
 Public ArmasHerrero()                         As Integer
 Public ArmadurasHerrero()                     As Integer
 Public BlackSmithElementalRunes()             As Integer

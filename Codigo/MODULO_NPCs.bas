@@ -1074,6 +1074,7 @@ Private Sub LoadNpcInfoIntoCache(ByVal NpcNumber As Integer)
         .Distancia = Val(LeerNPCs.GetValue(SectionName, "Distancia"))
         .GiveEXPClan = Val(LeerNPCs.GetValue(SectionName, "GiveEXPClan"))
         .Veneno = Val(LeerNPCs.GetValue(SectionName, "Veneno"))
+        .AtaqueCola = val(LeerNPCs.GetValue(SectionName, "AtaqueCola"))
         .Domable = Val(LeerNPCs.GetValue(SectionName, "Domable"))
         .AttackableByEveryone = Val(LeerNPCs.GetValue(SectionName, "AttackableByEveryone", 0))
         .MapEntryPrice = Val(LeerNPCs.GetValue(SectionName, "MapEntryPrice", 0))
@@ -1460,6 +1461,7 @@ Private Sub InitializeNpcFromInfo(ByVal NpcIndex As Integer, _
         .GiveEXPClan = Info.GiveEXPClan
         .flags.ExpCount = .GiveEXP
         .Veneno = Info.Veneno
+        .AtaqueCola = Info.AtaqueCola
         .flags.Domable = Info.Domable
         .flags.AttackableByEveryone = Info.AttackableByEveryone
         .flags.MapEntryPrice = Info.MapEntryPrice
@@ -1772,7 +1774,7 @@ End Sub
 Public Sub AllFollowAmo(ByVal UserIndex As Integer)
     On Error GoTo AllFollowAmo_Err
     Dim j As Long
-    For j = 1 To MAXMASCOTAS
+    For j = 1 To MAX_SLOTS_MASCOTAS
         If UserList(UserIndex).MascotasIndex(j).ArrayIndex > 0 Then
             If IsValidNpcRef(UserList(UserIndex).MascotasIndex(j)) Then
                 Call FollowAmo(UserList(UserIndex).MascotasIndex(j).ArrayIndex)
@@ -1872,14 +1874,9 @@ ErrHandler:
 End Sub
 
 Sub QuitarMascota(ByVal UserIndex As Integer, ByVal NpcIndex As Integer)
-    '***************************************************
-    'Author: Unknown
-    'Last Modification: -
-    '
-    '***************************************************
     On Error GoTo QuitarMascota_Err
     Dim i As Integer
-    For i = 1 To MAXMASCOTAS
+    For i = 1 To MAX_SLOTS_MASCOTAS
         If UserList(UserIndex).MascotasIndex(i).ArrayIndex = NpcIndex Then
             Call ClearNpcRef(UserList(UserIndex).MascotasIndex(i))
             UserList(UserIndex).MascotasType(i) = 0
@@ -2031,8 +2028,12 @@ Public Function DoDamageOrHeal(ByVal NpcIndex As Integer, _
                                ByVal DamageSourceIndex As Integer, _
                                Optional ByVal DamageColor As Long = vbRed) As e_DamageResult
     On Error GoTo DoDamageOrHeal_Err
-    Dim DamageStr As String
-    Dim Color     As Long
+    Dim DamageStr     As String
+    Dim Color         As Long
+    Dim deathMap      As Integer
+    Dim deathX        As Integer
+    Dim deathY        As Integer
+    Dim showDeathText As Boolean
     If amount > 0 Then
         Color = vbGreen
     Else
@@ -2070,6 +2071,11 @@ Public Function DoDamageOrHeal(ByVal NpcIndex As Integer, _
         End If
         If NPCs.ModifyHealth(NpcIndex, amount) Then
             DoDamageOrHeal = eDead
+            ' Saved now because the NPC is removed below
+            deathMap = .pos.Map
+            deathX = .pos.X
+            deathY = .pos.Y
+            showDeathText = (.npcType <> DummyTarget)
             CustomScenarios.NpcDie (NpcIndex)
             If SourceType = eUser Then
                 Call CustomScenarios.PlayerKillNpc(.pos.Map, NpcIndex, SourceIndex, DamageSourceType, DamageSourceIndex)
@@ -2082,6 +2088,10 @@ Public Function DoDamageOrHeal(ByVal NpcIndex As Integer, _
                 Else
                     Call MuereNpc(NpcIndex, -1)
                 End If
+            End If
+            ' The char is already removed here, so the text goes over the empty tile
+            If showDeathText Then
+                Call modSendData.SendToAreaByPos(deathMap, deathX, deathY, PrepareMessageTextOverTile(DamageStr, deathX, deathY, Color))
             End If
             Exit Function
         End If
@@ -2120,7 +2130,7 @@ Public Function UserCanAttackNpc(ByVal UserIndex As Integer, ByVal NpcIndex As I
         Exit Function
     End If
     'Es una criatura atacable?
-    If NpcList(NpcIndex).Attackable = 0 Or NpcList(NpcIndex).pathFindingInfo.TargetUnreachable Then
+    If NpcList(NpcIndex).Attackable = 0 Then
         UserCanAttackNpc.Result = eInmuneNpc
         Exit Function
     End If
