@@ -2359,6 +2359,7 @@ Public Type t_ObjData
     MineralIndex As Integer
     LingoteInex As Integer
     Proyectil As Integer
+    OnlyNpcs As Boolean
     Municion As Integer
     InfiniteAmmo As Boolean
     Crucial As Byte
