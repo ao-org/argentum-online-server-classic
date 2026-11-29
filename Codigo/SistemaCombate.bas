@@ -2379,6 +2379,7 @@ Public Sub ConsumeAmunition(ByVal UserIndex As Integer)
         Dim AmunitionSlot As Integer
         AmunitionSlot = .EquippedMunitionSlot
         If AmunitionSlot > 0 Then
+            If IsInfiniteAmmo(.Object(AmunitionSlot).ObjIndex) Then Exit Sub
             Call QuitarUserInvItem(UserIndex, AmunitionSlot, 1)
             If .Object(AmunitionSlot).amount > 0 Then
                 'QuitarUserInvItem unequipps the ammo, so we equip it again
@@ -2393,6 +2394,17 @@ Public Sub ConsumeAmunition(ByVal UserIndex As Integer)
         End If
     End With
 End Sub
+
+Public Function IsInfiniteAmmo(ByVal AmmoObjIndex As Integer) As Boolean
+    On Error GoTo IsInfiniteAmmo_Err
+
+    If AmmoObjIndex < LBound(ObjData) Or AmmoObjIndex > UBound(ObjData) Then Exit Function
+    IsInfiniteAmmo = ObjData(AmmoObjIndex).InfiniteAmmo
+    Exit Function
+
+IsInfiniteAmmo_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.IsInfiniteAmmo", Erl)
+End Function
 
 Public Sub CalculateElementalTagsModifiers(ByVal UserIndex As Integer, ByVal NpcIndex As Integer, ByRef DmgAcumulator As Long)
     Dim attackerElementMask As Long

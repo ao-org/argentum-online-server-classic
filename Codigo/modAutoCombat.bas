@@ -272,7 +272,7 @@ Private Function TryAutoRangedAttack(ByVal UserIndex As Integer, ByVal npcIndex 
                     Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(ObjData(.EquippedWeaponObjIndex).CreaWav, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
                 End If
                 If munitionSlot <> 0 Then
-                    If consumeAmmo And Not IsConsumableFreeZone(UserIndex) Then
+                    If consumeAmmo And Not IsConsumableFreeZone(UserIndex) And Not IsInfiniteAmmo(.Object(munitionSlot).ObjIndex) Then
                         Call QuitarUserInvItem(UserIndex, munitionSlot, 1)
                     End If
                     If .Object(munitionSlot).Amount > 0 Then
