@@ -1114,24 +1114,29 @@ SeguirAgresor_Err:
 End Sub
 
 Public Sub SeguirAmo(ByVal NpcIndex As Integer)
-    On Error GoTo ErrorHandler
+    On Error GoTo SeguirAmo_Err
+    Dim ownerIndex As Integer
     With NpcList(NpcIndex)
         If Not IsValidUserRef(.MaestroUser) Or Not .flags.Follow Then Exit Sub
-        ' Si la mascota no tiene objetivo establecido.
-        If Not IsValidUserRef(.TargetUser) And Not IsValidNpcRef(.TargetNPC) Then
-            If EnRangoVision(NpcIndex, .MaestroUser.ArrayIndex) Then
-                If UserList(.MaestroUser.ArrayIndex).flags.Muerto = 0 And UserList(.MaestroUser.ArrayIndex).flags.invisible = 0 And UserList( _
-                        .MaestroUser.ArrayIndex).flags.Oculto = 0 And Distancia(.pos, UserList(.MaestroUser.ArrayIndex).pos) > 3 Then
-                    ' Caminamos cerca del usuario
-                    Call AI_CaminarConRumbo(NpcIndex, UserList(.MaestroUser.ArrayIndex).pos)
-                    Exit Sub
-                End If
-            End If
+        ' Si la mascota tiene un objetivo establecido, no la movemos
+        If IsValidUserRef(.targetUser) Or IsValidNpcRef(.TargetNPC) Then Exit Sub
+        ownerIndex = .MaestroUser.ArrayIndex
+        ' Dueño en otro mapa: el warp de mascotas se encarga de traerla
+        If UserList(ownerIndex).pos.Map <> .pos.Map Then Exit Sub
+        ' Dueño muerto, invisible u oculto: esperamos quietos para no delatar su posicion
+        If UserList(ownerIndex).flags.Muerto <> 0 Or UserList(ownerIndex).flags.invisible <> 0 Or UserList(ownerIndex).flags.Oculto <> 0 Then
+            Call AnimacionIdle(NpcIndex, True)
+            Exit Sub
+        End If
+        ' Seguimos al dueño este o no en el rango de vision de la mascota
+        If Distancia(.pos, UserList(ownerIndex).pos) > PET_FOLLOW_DISTANCE Then
+            Call AI_CaminarConRumbo(NpcIndex, UserList(ownerIndex).pos)
+        Else
             Call AI_CaminarSinRumbo(NpcIndex)
         End If
     End With
     Exit Sub
-ErrorHandler:
+SeguirAmo_Err:
     Call TraceError(Err.Number, Err.Description, "AIv2.SeguirAmo", Erl)
 End Sub
 

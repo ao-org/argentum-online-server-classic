@@ -1428,6 +1428,7 @@ Public Const MAXMASCOTAS    As Byte = 3
 
 ' Slots totales: domadas (1..MAXMASCOTAS) + invocaciones (MAXMASCOTAS + 1..MAX_SLOTS_MASCOTAS)
 Public Const MAX_SLOTS_MASCOTAS   As Byte = 6
+Public Const PET_FOLLOW_DISTANCE As Byte = 3
 
 ' Cantidad maxima de criaturas activas en el mundo (domadas + invocadas)
 Public Const MAX_MASCOTAS_ACTIVAS As Byte = 3
