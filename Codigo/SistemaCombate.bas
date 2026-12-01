@@ -914,7 +914,11 @@ Public Sub NpcAtacaNpc(ByVal Atacante As Integer, ByVal Victima As Integer, Opti
     If Heading <> NpcList(Atacante).Char.Heading Then
         If NpcList(Atacante).flags.Paralizado = 1 Then
             Call ClearNpcRef(NpcList(Atacante).TargetNPC)
-            Call SetMovement(Atacante, e_TipoAI.MueveAlAzar)
+            If IsValidUserRef(NpcList(Atacante).MaestroUser) Then
+                Call FollowAmo(Atacante)
+            Else
+                Call SetMovement(Atacante, e_TipoAI.MueveAlAzar)
+            End If
             Exit Sub
         End If
     End If
