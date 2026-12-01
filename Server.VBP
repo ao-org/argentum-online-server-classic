@@ -197,6 +197,7 @@ Module=modFontManager; Codigo\modFontManager.bas
 Module=ModCastle; Codigo\ModCastle.bas
 Module=modAutoCombat; Codigo\modAutoCombat.bas
 Module=modCampFires; Codigo\modCampFires.bas
+Module=modScenarioPotions; Codigo\modScenarioPotions.bas
 IconForm="frmMain"
 Startup="Sub Main"
 HelpFile=""

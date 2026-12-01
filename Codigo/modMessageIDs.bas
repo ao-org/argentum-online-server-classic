@@ -1553,3 +1553,5 @@ Public Const MSG_CAMPFIRE_NOT_LIT           As Integer = 2343
 Public Const MSG_CAMPFIRE_COOKING_ELSEWHERE As Integer = 2344
 Public Const MSG_RAW_FOOD_MUST_COOK         As Integer = 2345
 Public Const MSG_CAMPFIRE_TOO_CLOSE         As Integer = 2346
+
+Public Const MSG_CAPTURE_REMOVED_ODD_PLAYER As Integer = 2348

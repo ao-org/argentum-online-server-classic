@@ -45,6 +45,9 @@ Const TopMapNumber = 0
 Const CargoMapNumber = 1
 Const CannonSpell = 256
 Const ShieldEffectIndex = 60
+Const NAVAL_SPAWN_Y     As Integer = 50
+Const NAVAL_HOUSE_SHARE As Double = 0.95
+Const MAX_NPC_CLEANUP   As Integer = 500
 
 Private Type t_Waypoint
     PosX As Byte
@@ -90,25 +93,11 @@ Private Type t_CaptinState
     TargetLocations(3) As t_WorldPos
 End Type
 
-Private Type t_RemoveItem
-    ItemId As Integer
-    ItemCount As Integer
-End Type
-
-Private Type t_UserItemInfo
-    RemovedItems(10) As t_RemoveItem
-    RemovedItemCount As Integer
-    UserId As Long
-End Type
-
-Private Type t_UserList
-    UserList(100) As t_UserItemInfo
-    RegisteredUserCount As Integer
-End Type
-
 Dim MapNumbers(0 To 1)   As Integer
 Dim TileBlocks()         As t_TilePos
-Dim SpawnedUserList      As t_UserList
+Dim StoredPotions        As New Dictionary
+Dim m_MatchFinished      As Boolean
+Dim m_Closed             As Boolean
 Dim MaxTime              As Long
 Dim CountdownTimer       As t_Timer
 Dim BroadCastTimer       As t_Timer
@@ -181,7 +170,6 @@ Friend Sub Class_Initialize()
     RespawnManaPotAmount = val(ScenarioIni.GetValue("INIT", "RespawnManaPotAmount"))
     Call LoadTeamWeapoints(1, Team1Waypoints, WpCount, ScenarioIni)
     Call LoadTeamWeapoints(2, Team2Waypoints, WpCount, ScenarioIni)
-    Call LoadForbidenItems(ScenarioIni)
     Call LoadTileBlock(TileBlocks, ScenarioIni)
     UpdateIndex = AddUpdateScenario(Me)
     Call CustomScenarios.SetCustomScenario(MapNumbers(0), Me)
@@ -293,62 +281,12 @@ LoadTeamWeapoints_Err:
     Call TraceError(Err.Number, Err.Description, "NavalBoarding.LoadTeamWeapoints " & team & " and wpCount: " & WpCount, Erl)
 End Sub
 
-Private Sub LoadForbidenItems(ScenearioIni As clsIniManager)
-    Dim forbiddenItemCount As Integer
-    Dim i                  As Integer
-    forbiddenItemCount = val(ScenearioIni.GetValue("FORBIDDEN", "Count"))
-    ReDim ForbbidenItemId(forbiddenItemCount) As Integer
-    For i = 0 To forbiddenItemCount - 1
-        ForbbidenItemId(i) = val(ScenearioIni.GetValue("FORBIDDEN", "ItemId" & i + 1))
-    Next i
-End Sub
-
-Private Sub AddItemToUser(ByVal UserIndex As Integer, ByVal ItemId As Integer, ByVal ItemCount As Integer)
-    With UserList(UserIndex)
-        Dim Slot As Integer
-        For Slot = 1 To UBound(.invent.Object)
-            If .invent.Object(Slot).ObjIndex = 0 Then
-                .invent.Object(Slot).ObjIndex = ItemId
-                .invent.Object(Slot).amount = ItemCount
-                .invent.Object(Slot).ElementalTags = e_ElementalTags.Normal
-                Exit Sub
-            End If
-        Next Slot
-    End With
-End Sub
-
-Private Sub RemoveForbiddenItems(ByVal UserIndex As Integer)
-    Dim i As Integer
-    Dim j As Integer
-    With UserList(UserIndex)
-        For i = 1 To UBound(.invent.Object)
-            If IsForbidden(.invent.Object(i).ObjIndex) Then
-                Call QuitarUserInvItem(UserIndex, i, .invent.Object(i).amount)
-            End If
-        Next i
-        If .flags.ModificoInventario Then
-            Call UpdateUserInv(True, UserIndex, 0)
-        End If
-        For i = 0 To SpawnedUserList.RegisteredUserCount - 1
-            If SpawnedUserList.UserList(i).UserId = .Id Then
-                Exit For
-            End If
-        Next i
-        If i < SpawnedUserList.RegisteredUserCount Then
-            For j = 0 To SpawnedUserList.UserList(i).RemovedItemCount - 1
-                If SpawnedUserList.UserList(i).RemovedItems(j).ItemId > 0 Then
-                    Call AddItemToUser(UserIndex, SpawnedUserList.UserList(i).RemovedItems(j).ItemId, SpawnedUserList.UserList(i).RemovedItems(j).ItemCount)
-                End If
-            Next j
-            SpawnedUserList.UserList(i) = SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount - 1)
-            SpawnedUserList.RegisteredUserCount = SpawnedUserList.RegisteredUserCount - 1
-            Call UpdateUserInv(True, UserIndex, 0)
-        End If
-    End With
-End Sub
-
 Private Sub CloseScenario()
     On Error GoTo CloseScenario_Err:
+    If m_Closed Then
+        Exit Sub
+    End If
+    m_Closed = True
     Call ModLobby.ReturnAllPlayers(LobbyList(LobbyIndex))
     Set LobbyList(LobbyIndex).Scenario = Nothing
     Call ModLobby.UpdateLobbyState(LobbyList(LobbyIndex), e_LobbyState.UnInitilized)
@@ -373,21 +311,6 @@ Private Sub ClearMap()
 ClearMap_Err:
     Call TraceError(Err.Number, Err.Description, "NavalBoarding.ClearMap", Erl)
 End Sub
-
-Private Function IsForbidden(ByVal ItemId As Integer) As Boolean
-    Dim i As Integer
-    If ItemId = 0 Then
-        IsForbidden = False
-        Exit Function
-    End If
-    For i = 0 To UBound(ForbbidenItemId) - 1
-        If ForbbidenItemId(i) = ItemId Then
-            IsForbidden = True
-            Exit Function
-        End If
-    Next i
-    IsForbidden = False
-End Function
 
 Public Sub IBaseScenario_SetLobbyIndex(ByVal value As Integer)
     LobbyIndex = value
@@ -421,46 +344,21 @@ Public Function IBaseScenario_ValidateUser(ByVal UserIndex As Integer) As Intege
 End Function
 
 Public Sub IBaseScenario_WillSummonPlayer(ByVal UserIndex As Integer)
+    On Error GoTo WillSummonPlayer_Err
     Dim SpawnPos As t_WorldPos
-    SpawnPos.Map = MapNumbers(1)
-    If UserList(UserIndex).flags.CurrentTeam = 1 Then
-        SpawnPos.x = Team1SpawnX
-    ElseIf UserList(UserIndex).flags.CurrentTeam = 2 Then
+    SpawnPos.Map = MapNumbers(CargoMapNumber)
+    If UserList(UserIndex).flags.CurrentTeam = 2 Then
         SpawnPos.x = Team2SpawnX
     Else
         SpawnPos.x = Team1SpawnX
     End If
-    SpawnPos.y = 50
-    Dim UserItemInfo As t_UserItemInfo
-    Dim i            As Integer
-    With UserList(UserIndex)
-        For i = 0 To SpawnedUserList.RegisteredUserCount - 1
-            If SpawnedUserList.UserList(i).UserId = .Id Then
-                Exit For
-            End If
-        Next i
-        If i >= SpawnedUserList.RegisteredUserCount Then
-            For i = 1 To UBound(.invent.Object)
-                If IsForbidden(.invent.Object(i).ObjIndex) Then
-                    UserItemInfo.RemovedItems(UserItemInfo.RemovedItemCount).ItemId = .invent.Object(i).ObjIndex
-                    UserItemInfo.RemovedItems(UserItemInfo.RemovedItemCount).ItemCount = .invent.Object(i).amount
-                    UserItemInfo.RemovedItemCount = UserItemInfo.RemovedItemCount + 1
-                    .invent.Object(i).ObjIndex = 0
-                    .invent.Object(i).amount = 0
-                    .invent.Object(i).Equipped = 0
-                    .invent.Object(i).ElementalTags = e_ElementalTags.Normal
-                End If
-            Next i
-            If UserItemInfo.RemovedItemCount > 0 Then
-                SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount) = UserItemInfo
-                SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount).UserId = .Id
-                SpawnedUserList.RegisteredUserCount = SpawnedUserList.RegisteredUserCount + 1
-                Call UpdateUserInv(True, UserIndex, 0)
-            End If
-        End If
-    End With
+    SpawnPos.y = NAVAL_SPAWN_Y
     LobbyList(LobbyIndex).SummonCoordinates = SpawnPos
+    Call modScenarioPotions.StorePlayerPotions(StoredPotions, UserIndex)
     Call RefillPotions(UserIndex)
+    Exit Sub
+WillSummonPlayer_Err:
+    Call TraceError(Err.Number, Err.Description, "NavalBoarding.WillSummonPlayer", Erl)
 End Sub
 
 Public Sub IBaseScenario_UpdateLobbyState(ByVal oldState As e_LobbyState, ByRef NewState As e_LobbyState)
@@ -539,19 +437,29 @@ Public Sub IBaseScenario_Update()
 End Sub
 
 Public Sub IBaseScenario_OnUserDisconnected(ByVal UserIndex As Integer)
+    On Error GoTo OnUserDisconnected_Err
+    Dim Slot As Integer
     With UserList(UserIndex)
         If UserLoot.Exists(UserIndex) Then
-            Dim i, ItemTeam As Integer
-            ItemTeam = UserLoot.Item(UserIndex) \ 1000
-            For i = LBound(.invent.Object) To UBound(.invent.Object)
-                If .invent.Object(i).ObjIndex = TeamCargo(1).CargoItemId Or .invent.Object(i).ObjIndex = TeamCargo(2).CargoItemId Then
-                    Call DropObj(UserIndex, i, .invent.Object(i).amount, .pos.Map, .pos.x, .pos.y)
+            For Slot = LBound(.invent.Object) To UBound(.invent.Object)
+                If GetCargoItemTeam(.invent.Object(Slot).ObjIndex) > 0 Then
+                    Call DropObj(UserIndex, Slot, .invent.Object(Slot).Amount, .pos.Map, .pos.x, .pos.y)
                     Exit For
                 End If
-            Next i
+            Next Slot
         End If
     End With
-    Call RemoveForbiddenItems(UserIndex)
+    'Su indice puede quedar para otro jugador: no debe conservar botin ni reaparecer
+    If UserLoot.Exists(UserIndex) Then
+        Call UserLoot.Remove(UserIndex)
+    End If
+    If PlayerRespawn.Exists(UserIndex) Then
+        Call PlayerRespawn.Remove(UserIndex)
+    End If
+    Call modScenarioPotions.RestorePlayerPotions(StoredPotions, UserIndex)
+    Exit Sub
+OnUserDisconnected_Err:
+    Call TraceError(Err.Number, Err.Description, "NavalBoarding.OnUserDisconnected", Erl)
 End Sub
 
 Public Sub IBaseScenario_OnUserReconnect(ByVal UserIndex As Integer)
@@ -595,29 +503,43 @@ Private Sub Respawn(ByVal player As Integer)
 End Sub
 
 Private Sub MatchCompleted()
-    If Not LobbyList(LobbyIndex).Canceled Then
-        Call GiveRewards
+    On Error GoTo MatchCompleted_Err
+    Dim i            As Integer
+    Dim NpcIndex     As Integer
+    Dim RemovedNpcs  As Integer
+    If m_MatchFinished Then
+        Exit Sub
     End If
-    MapInfo(MapNumbers(0)).Seguro = 1
-    MapInfo(MapNumbers(1)).Seguro = 1
+    m_MatchFinished = True
+    MapInfo(MapNumbers(TopMapNumber)).Seguro = 1
+    MapInfo(MapNumbers(CargoMapNumber)).Seguro = 1
     Call SetTimer(CountdownTimer, 1000)
-    Dim i As Integer
     For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
         If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
-            Call RemoveForbiddenItems(LobbyList(LobbyIndex).Players(i).User.ArrayIndex)
+            Call modScenarioPotions.RestorePlayerPotions(StoredPotions, LobbyList(LobbyIndex).Players(i).User.ArrayIndex)
         End If
     Next i
     LobbyList(LobbyIndex).State = Completed
     ElapsedTime = MaxTime
-    Call CustomScenarios.ClearMap(MapNumbers(0))
-    Call CustomScenarios.ClearMap(MapNumbers(1))
-    MapInfo(MapNumbers(0)).SafeFightMap = False
-    MapInfo(MapNumbers(1)).SafeFightMap = False
-    Dim NpcIndex As Integer
-    Do While ModAreas.ConnGroups(MapNumbers(0)).RegisteredNpc > 0
-        NpcIndex = ModAreas.ConnGroups(MapNumbers(0)).NpcForAi(0)
+    If Not LobbyList(LobbyIndex).Canceled Then
+        Call GiveRewards
+    End If
+    Call CustomScenarios.ClearMap(MapNumbers(TopMapNumber))
+    Call CustomScenarios.ClearMap(MapNumbers(CargoMapNumber))
+    MapInfo(MapNumbers(TopMapNumber)).SafeFightMap = False
+    MapInfo(MapNumbers(CargoMapNumber)).SafeFightMap = False
+    Do While ModAreas.ConnGroups(MapNumbers(TopMapNumber)).RegisteredNpc > 0
+        NpcIndex = ModAreas.ConnGroups(MapNumbers(TopMapNumber)).NpcForAi(0)
         Call QuitarNPC(NpcIndex, eClearHunt)
+        RemovedNpcs = RemovedNpcs + 1
+        If RemovedNpcs > MAX_NPC_CLEANUP Then
+            Call LogInfoServidor("NavalBoarding: se corto la limpieza de NPCs, quedaron " & ModAreas.ConnGroups(MapNumbers(TopMapNumber)).RegisteredNpc)
+            Exit Do
+        End If
     Loop
+    Exit Sub
+MatchCompleted_Err:
+    Call TraceError(Err.Number, Err.Description, "NavalBoarding.MatchCompleted", Erl)
 End Sub
 
 Private Sub BroadcastPendingTime(ByVal frametime As Long)
@@ -752,26 +674,27 @@ Private Function GetClosestWp(ByRef Npc As t_Npc, ByRef Waypoints() As t_Waypoin
 End Function
 
 Public Sub IBaseScenario_GetNextWaypointForNpc(ByVal NpcIndex As Integer, ByRef PosX As Integer, ByRef PosY As Integer)
-    With NpcList(NpcIndex)
-        Dim TargetWp As Byte
-        If .flags.team = 1 Then
-            TargetWp = GetClosestWp(NpcList(NpcIndex), Team1Waypoints)
-            If TargetWp <= 0 Then
-                PosX = NpcList(NpcIndex).pos.x
-                PosY = NpcList(NpcIndex).pos.y
-            End If
+    On Error GoTo GetNextWaypointForNpc_Err
+    Dim TargetWp As Integer
+    'Por defecto se queda donde esta
+    PosX = NpcList(NpcIndex).pos.x
+    PosY = NpcList(NpcIndex).pos.y
+    If NpcList(NpcIndex).flags.team = 1 Then
+        TargetWp = GetClosestWp(NpcList(NpcIndex), Team1Waypoints)
+        If TargetWp > 0 Then
             PosX = Team1Waypoints(TargetWp).PosX
             PosY = Team1Waypoints(TargetWp).PosY
-        ElseIf .flags.team = 2 Then
-            TargetWp = GetClosestWp(NpcList(NpcIndex), Team2Waypoints)
-            If TargetWp <= 0 Then
-                PosX = NpcList(NpcIndex).pos.x
-                PosY = NpcList(NpcIndex).pos.y
-            End If
+        End If
+    ElseIf NpcList(NpcIndex).flags.team = 2 Then
+        TargetWp = GetClosestWp(NpcList(NpcIndex), Team2Waypoints)
+        If TargetWp > 0 Then
             PosX = Team2Waypoints(TargetWp).PosX
             PosY = Team2Waypoints(TargetWp).PosY
         End If
-    End With
+    End If
+    Exit Sub
+GetNextWaypointForNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "NavalBoarding.GetNextWaypointForNpc", Erl)
 End Sub
 
 Public Function GetOposingFaction(ByVal team As Integer) As Integer
@@ -867,7 +790,7 @@ Public Function IInventoryInterface_UserCanDropItemAt(ByVal UserIndex As Integer
                 Exit Function
             End If
         Else
-            If IsForbidden(.invent.Object(Slot).ObjIndex) Then
+            If modScenarioPotions.IsEventPotion(.invent.Object(Slot).ObjIndex) Then
                 Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageLocaleMsg(MsgCantDropCargoAtPos, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
                 Exit Function
             End If
@@ -1059,6 +982,10 @@ Private Function CaptainFire(ByVal CaptainIndex As Integer) As Boolean
                 If UserList(UserIndex).Stats.MinHp > 0 Then
                     PossibleTargets(PossibleTargetCount) = UserIndex
                     PossibleTargetCount = PossibleTargetCount + 1
+                    'El array tiene tamano fijo: con estos candidatos alcanza para elegir los blancos
+                    If PossibleTargetCount > UBound(PossibleTargets) Then
+                        Exit For
+                    End If
                 End If
             End If
         Next i
@@ -1117,6 +1044,7 @@ Sub RefillPotions(ByVal UserIndex As Integer)
                 If .invent.Object(LastSlot).ObjIndex = 0 Then
                     .invent.Object(LastSlot).ObjIndex = ManaPotId
                     .invent.Object(LastSlot).amount = FillBluePots
+                    .invent.NroItems = .invent.NroItems + 1
                     FillBluePots = 0
                     Exit For
                 End If
@@ -1127,6 +1055,7 @@ Sub RefillPotions(ByVal UserIndex As Integer)
                 If .invent.Object(LastSlot).ObjIndex = 0 Then
                     .invent.Object(LastSlot).ObjIndex = HpPotId
                     .invent.Object(LastSlot).amount = FillRedPots
+                    .invent.NroItems = .invent.NroItems + 1
                     FillRedPots = 0
                     Exit For
                 End If
@@ -1137,14 +1066,17 @@ Sub RefillPotions(ByVal UserIndex As Integer)
 End Sub
 
 Sub GiveRewards()
-    Dim Team1    As String
-    Dim Team2    As String
-    Dim Reward   As Long
-    Dim TeamSize As Integer
+    On Error GoTo GiveRewards_Err
+    Dim Team1          As String
+    Dim Team2          As String
+    Dim Reward         As Long
+    Dim WinnerCount    As Integer
+    Dim ConnectedCount As Integer
+    Dim RewardAll      As Boolean
+    Dim i              As Integer
     If LobbyList(LobbyIndex).AvailableInscriptionMoney > 0 Then
-        LobbyList(LobbyIndex).AvailableInscriptionMoney = LobbyList(LobbyIndex).AvailableInscriptionMoney * 0.95
+        LobbyList(LobbyIndex).AvailableInscriptionMoney = LobbyList(LobbyIndex).AvailableInscriptionMoney * NAVAL_HOUSE_SHARE
     End If
-    Dim i As Integer
     For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
         If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
             If LobbyList(LobbyIndex).Players(i).team = 1 Then
@@ -1152,32 +1084,43 @@ Sub GiveRewards()
             ElseIf LobbyList(LobbyIndex).Players(i).team = 2 Then
                 Team2 = Team2 & UserList(LobbyList(LobbyIndex).Players(i).User.ArrayIndex).name & " "
             End If
+            ConnectedCount = ConnectedCount + 1
             If LobbyList(LobbyIndex).Players(i).team = Winner Then
-                TeamSize = TeamSize + 1
+                WinnerCount = WinnerCount + 1
             End If
         End If
     Next i
+    'Empate o equipo ganador sin conectados: el premio se reparte entre todos los conectados
+    RewardAll = (Winner <= 0 Or WinnerCount = 0)
     If LobbyList(LobbyIndex).AvailableInscriptionMoney > 0 Then
-        Reward = LobbyList(LobbyIndex).AvailableInscriptionMoney / TeamSize
-    End If
-    For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
-        If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
-            If LobbyList(LobbyIndex).Players(i).team = Winner Then
-                Call GiveGoldToPlayer(LobbyList(LobbyIndex), i, Reward)
+        If RewardAll Then
+            If ConnectedCount > 0 Then
+                Reward = LobbyList(LobbyIndex).AvailableInscriptionMoney / ConnectedCount
             End If
+        Else
+            Reward = LobbyList(LobbyIndex).AvailableInscriptionMoney / WinnerCount
         End If
-    Next i
-    If Winner = -1 Then
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleEvenBroadcast, Team1 & "¬" & Team2, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-    ElseIf Winner = 1 Then
+    End If
+    If Reward > 0 Then
+        For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
+            If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
+                If RewardAll Or LobbyList(LobbyIndex).Players(i).team = Winner Then
+                    Call GiveGoldToPlayer(LobbyList(LobbyIndex), i, Reward)
+                End If
+            End If
+        Next i
+    End If
+    If Winner = 1 Then
         Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleWinBroadcast, Team1 & "¬" & Team2, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-        If Reward > 0 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleRewardBroadcast, Reward, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-        End If
     ElseIf Winner = 2 Then
         Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleWinBroadcast, Team2 & "¬" & Team1, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-        If Reward > 0 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleRewardBroadcast, Reward, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-        End If
+    Else
+        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleEvenBroadcast, Team1 & "¬" & Team2, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
     End If
+    If Reward > 0 Then
+        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MsgNavalBattleRewardBroadcast, Reward, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+    End If
+    Exit Sub
+GiveRewards_Err:
+    Call TraceError(Err.Number, Err.Description, "NavalBoarding.GiveRewards", Erl)
 End Sub

@@ -1209,11 +1209,15 @@ Private Sub Automatic_Event_Timer()
             LobbySettings.Description = SvrConfig.GetValue("AUTONAVALBATTLE_Description")
     End Select
     LobbySettings.Password = ""
-    CurrentActiveEventType = LobbySettings.ScenearioType
+    'Si ya hay un evento corriendo no se marca el dia como hecho: se reintenta mas tarde
+    If IsEventActive() Then
+        LastAutoEventAttempt = GetTickCountRaw()
+        Exit Sub
+    End If
     If LobbySettings.ScenearioType = e_EventType.CaptureTheFlag Then
-        Call HandleIniciarCaptura(LobbySettings)
+        Call HandleIniciarCaptura(EVENT_NO_USER, LobbySettings)
     Else
-        Call CreatePublicEvent(LobbySettings)
+        Call CreatePublicEvent(EVENT_NO_USER, LobbySettings)
     End If
     AlreadyDidAutoEventToday = True
     LastAutoEventAttempt = GetTickCountRaw()

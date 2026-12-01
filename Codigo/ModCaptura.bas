@@ -35,6 +35,13 @@ Public Const CAPTURA_TIEMPO_ESPERA = 90 'Tiempo que dura la inscripcion
 Public Const CAPTURA_TIEMPO_BANDERA = 7 'Tiempo que tiene que estar el user con la bandera en la base
 Public Const CAPTURA_TIEMPO_MUERTE = 5 'Tiempo que tarda para poder revivir cuando muere
 Public Const CAPTURA_TIEMPO_POR_MUERTE = 2 'Multiplicador de tiempo x veces que murio
+Public Const CAPTURA_MIN_JUGADORES     As Long = 2   'Minimo absoluto de participantes
+Public Const CAPTURA_TIEMPO_EXTENSION  As Integer = 30 'Segundos que se extiende la inscripcion
+Public Const CAPTURA_MAX_REINTENTOS    As Byte = 2   'Cierres de inscripcion antes de cancelar
+Public Const CAPTURA_AVISO_INTERVALO   As Integer = 30 'Cada cuantos segundos se anuncia la cuenta
+Public Const CAPTURA_CUENTA_FINAL      As Integer = 5  'Segundos de cuenta regresiva final
+Public Const CAPTURA_BASE_RANGO_X      As Integer = 8  'Distancia en X a la bandera propia para capturar
+Public Const CAPTURA_BASE_RANGO_Y      As Integer = 5  'Distancia en Y a la bandera propia para capturar
 Public Const MAP_SALA_ESPERA       As Integer = 278
 
 Public Const MAP_TEAM_1            As Integer = 275

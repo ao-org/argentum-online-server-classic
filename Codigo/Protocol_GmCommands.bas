@@ -3897,7 +3897,13 @@ Public Sub HandleStartEvent(ByVal UserIndex As Integer)
     LobbySettings.InscriptionFee = reader.ReadInt32
     LobbySettings.Description = reader.ReadString8
     LobbySettings.Password = reader.ReadString8
-    CurrentActiveEventType = LobbySettings.ScenearioType
+    If eventType = 0 Then
+        If (UserList(UserIndex).flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios)) = 0 Then
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
+            Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
+            Exit Sub
+        End If
+    End If
     Call initEventLobby(UserIndex, eventType, LobbySettings)
     Exit Sub
 ErrHandler:
@@ -3911,22 +3917,21 @@ Public Sub HandleCancelarEvento(ByVal UserIndex As Integer)
         Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         Exit Sub
     End If
-    If CurrentActiveEventType = CaptureTheFlag Then
-        If InstanciaCaptura Is Nothing Then
-            'Msg1003= Eventos Â» No hay ninguna instancia en curso para ese evento.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_EVENTOS_HAY_NINGUNA_INSTANCIA_CURSO_ESE_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
-        Else
-            Call InstanciaCaptura.finalizarCaptura
-        End If
-    Else
-        If GlobalLobbyIndex >= 0 Then
-            Call CancelLobby(LobbyList(GlobalLobbyIndex))
-            If LobbyList(GlobalLobbyIndex).Scenario Is Nothing Then Call ReleaseLobby(GlobalLobbyIndex)
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_SIDO_CANCELADO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1738=EventosÂ» El evento ha sido cancelado.
-        Else
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_NO_ENCONTRO_NINGUN_EVENTO_ACTIVO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1739=No se encontrÃ³ ningÃºn evento activo.
-        End If
+    If Not InstanciaCaptura Is Nothing Then
+        Call InstanciaCaptura.CancelByAdmin
+        Set InstanciaCaptura = Nothing
+        Call LogGM(GetUserRealName(UserIndex), "Cancelo el evento Captura la bandera.")
+        Exit Sub
     End If
+    If Not IsEventActive() Then
+        'Msg1739=No se encontró ningún evento activo.
+        Call WriteLocaleMsg(UserIndex, MSG_NO_ENCONTRO_NINGUN_EVENTO_ACTIVO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
+    Call CancelLobby(LobbyList(GlobalLobbyIndex))
+    If LobbyList(GlobalLobbyIndex).Scenario Is Nothing Then Call ReleaseLobby(GlobalLobbyIndex)
+    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_SIDO_CANCELADO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1738=Eventos» El evento ha sido cancelado.
+    Call LogGM(GetUserRealName(UserIndex), "Cancelo el evento publico del lobby " & GlobalLobbyIndex & ".")
     Exit Sub
 ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleCancelarCaptura", Erl)
@@ -4011,34 +4016,32 @@ HandleFeatureToggle_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleFeatureToggle", Erl)
 End Sub
 
-'HarThaoS: Iniciar captura de bandera
-Public Sub HandleIniciarCaptura(EventSettings As t_NewScenearioSettings)
+Public Sub HandleIniciarCaptura(ByVal UserIndex As Integer, EventSettings As t_NewScenearioSettings)
     On Error GoTo ErrHandler
     If Not InstanciaCaptura Is Nothing Then
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_CAPTURE_EVENT_ALREADY_ACTIVE, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+        Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_EVENT_ALREADY_ACTIVE)
         Exit Sub
-    Else
-        'El precio no puede ser negativo
-        If EventSettings.InscriptionFee < 0 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_CAPTURE_INVALID_INSCRIPTION_FEE, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-            Exit Sub
-        End If
-        'Permito un mÃ¡ximo de 48 participantes
-        If EventSettings.MaxPlayers > 48 Then 'Leer de una variable de configuraciÃ³n
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_CAPTURE_MAX_PLAYERS_EXCEEDED, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-            Exit Sub
-        End If
-        If EventSettings.MinLevel < 1 Or EventSettings.MinLevel > 47 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_CAPTURE_INVALID_MIN_LEVEL, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-            Exit Sub
-        End If
-        If EventSettings.MinLevel > EventSettings.MaxLevel Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_CAPTURE_MIN_LEVEL_GREATER_THAN_MAX, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-            Exit Sub
-        End If
-        Set InstanciaCaptura = New clsCaptura
-        Call InstanciaCaptura.inicializar(EventSettings.MaxPlayers, EventSettings.RoundNumber, EventSettings.MinLevel, EventSettings.MaxLevel, EventSettings.InscriptionFee)
     End If
+    'El precio no puede ser negativo
+    If EventSettings.InscriptionFee < 0 Then
+        Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_INVALID_INSCRIPTION_FEE)
+        Exit Sub
+    End If
+    If EventSettings.MaxPlayers > MAX_EVENT_PLAYERS Then
+        Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_MAX_PLAYERS_EXCEEDED)
+        Exit Sub
+    End If
+    If EventSettings.MinLevel < 1 Or EventSettings.MinLevel > MAX_EVENT_LEVEL Then
+        Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_INVALID_MIN_LEVEL)
+        Exit Sub
+    End If
+    If EventSettings.MinLevel > EventSettings.MaxLevel Then
+        Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_MIN_LEVEL_GREATER_THAN_MAX)
+        Exit Sub
+    End If
+    Set InstanciaCaptura = New clsCaptura
+    Call InstanciaCaptura.inicializar(EventSettings.MaxPlayers, EventSettings.MinPlayers, EventSettings.RoundNumber, EventSettings.MinLevel, EventSettings.MaxLevel, EventSettings.InscriptionFee)
+    CurrentActiveEventType = e_EventType.CaptureTheFlag
     Exit Sub
 ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleIniciarCaptura", Erl)

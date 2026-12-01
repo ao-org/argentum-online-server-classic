@@ -6267,17 +6267,18 @@ Public Sub HandleParticipar(ByVal UserIndex As Integer)
     Password = reader.ReadString8
     With UserList(UserIndex)
         If RoomId = -1 Then
-            If CurrentActiveEventType = CaptureTheFlag Then
-                If Not InstanciaCaptura Is Nothing Then
-                    Call InstanciaCaptura.inscribirse(UserIndex)
-                    Exit Sub
-                End If
-            ElseIf Torneo.HayTorneoaActivo Then
+            If Not InstanciaCaptura Is Nothing Then
+                Call InstanciaCaptura.inscribirse(UserIndex)
+                Exit Sub
+            End If
+            If Torneo.HayTorneoaActivo Then
                 Call ParticiparTorneo(UserIndex)
                 Exit Sub
-            Else
-                RoomId = GlobalLobbyIndex
             End If
+            RoomId = GlobalLobbyIndex
+        End If
+        If RoomId < 0 Or RoomId > UBound(LobbyList) Then
+            Exit Sub
         End If
         If LobbyList(RoomId).State = AcceptingPlayers Then
             If LobbyList(RoomId).IsPublic Then
