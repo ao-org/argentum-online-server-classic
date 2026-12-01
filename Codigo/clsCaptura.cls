@@ -43,6 +43,7 @@ Private cantidad_rondas   As Byte
 Private nivel_minimo      As Byte
 Private nivel_maximo      As Byte
 Private max_participantes As Byte
+Private min_participantes As Byte
 Private tiempo_espera     As Integer
 Private tiempo_ronda      As Integer
 Private precio            As Long
@@ -102,21 +103,22 @@ Public Sub eliminarParticipante(ByRef player As clsCapturaParticipante)
 End Sub
 
 Public Sub PasarSegundo()
+    On Error GoTo PasarSegundo_Err
     Dim participante As clsCapturaParticipante
     If Estado = Inscripcion Then
         tiempo_espera = tiempo_espera - 1
-        If tiempo_espera Mod 30 = 0 And tiempo_espera > 5 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_SEGUNDOS_CIERRAN_INSCRIPCIONES_EVENTO_CAPTURA_BANDERA, tiempo_espera, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1707=Eventos» En ¬1 segundos se cierran las inscripciones para el evento captura de bandera, escribe /PARTICIPAR para anotarte.
-        ElseIf tiempo_espera <= 5 And tiempo_espera > 0 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_CERRAMOS_INSCRIPCIONES, tiempo_espera, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1708=Eventos» Cerramos inscripciones en ¬1.
+        If tiempo_espera Mod CAPTURA_AVISO_INTERVALO = 0 And tiempo_espera > CAPTURA_CUENTA_FINAL Then
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_SEGUNDOS_CIERRAN_INSCRIPCIONES_EVENTO_CAPTURA_BANDERA, tiempo_espera, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1707
+        ElseIf tiempo_espera <= CAPTURA_CUENTA_FINAL And tiempo_espera > 0 Then
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_CERRAMOS_INSCRIPCIONES, tiempo_espera, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1708
         ElseIf tiempo_espera = 0 Then
-            If participantes.count < max_participantes / 2 Then
+            If participantes.count < min_participantes Then
                 reintentos = reintentos + 1
-                If reintentos >= 2 Then
+                If reintentos >= CAPTURA_MAX_REINTENTOS Then
                     Call finalizarCaptura(e_CancelarCaptura.FaltaJugadoresInscripcion)
                 Else
-                    tiempo_espera = 30
-                    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EXTENDIERON_INSCRIPCIONES_FALTA_PARTICIPANTES, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1709=Eventos» Se extendieron las inscripciones por falta de participantes.
+                    tiempo_espera = CAPTURA_TIEMPO_EXTENSION
+                    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EXTENDIERON_INSCRIPCIONES_FALTA_PARTICIPANTES, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1709
                 End If
             Else
                 Call iniciarCaptura
@@ -124,13 +126,12 @@ Public Sub PasarSegundo()
         End If
     ElseIf Estado = IniciaRonda Then
         tiempo_ronda = tiempo_ronda - 1
-        If tiempo_ronda Mod 30 = 0 And tiempo_ronda > 5 Then
-            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_SEGUNDOS_COMIENZA_RONDA, tiempo_ronda & "¬" & ronda_actual, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1710=Eventos» En ¬1 segundos comienza la ronda ¬2.
-        ElseIf tiempo_ronda <= 5 And tiempo_ronda > 0 Then
-            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_RONDA_COMIENZA, tiempo_ronda, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1711=Eventos» La ronda comienza en ¬1.
+        If tiempo_ronda Mod CAPTURA_AVISO_INTERVALO = 0 And tiempo_ronda > CAPTURA_CUENTA_FINAL Then
+            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_SEGUNDOS_COMIENZA_RONDA, tiempo_ronda & "¬" & ronda_actual, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1710
+        ElseIf tiempo_ronda <= CAPTURA_CUENTA_FINAL And tiempo_ronda > 0 Then
+            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_RONDA_COMIENZA, tiempo_ronda, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1711
         ElseIf tiempo_ronda = 0 Then
-            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_YAAA, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1712=Eventos» ¡¡¡Yaaa!!!
-            'Cambias triggers de los mapas para dejar pasar a los usuarios.
+            Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_YAAA, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1712
             For Each participante In participantes
                 If participante.IsValid Then
                     Call enviarUsuarioBase(participante.PlayerIndex)
@@ -145,23 +146,26 @@ Public Sub PasarSegundo()
             If participante.IsValid Then
                 With UserList(participante.PlayerIndex)
                     team = .flags.CurrentTeam
-                    If .pos.Map = mapaEquipo(team) Then 'Si estoy en mi mapa
-                        If Abs(.pos.x - xEquipo(team)) <= 8 And Abs(.pos.y - yEquipo(team)) <= 5 Then ' .Pos.x Distance(.Pos.X, .Pos.Y, xEquipo(Team), yEquipo(Team)) <= 8 Then 'Y estoy 5 pasos del centro
-                            If TieneObjetos(objEquipo(IIf(team = 1, 2, 1)), 1, participante.PlayerIndex) Then 'Y tengo la bandera enemgia
-                                contadorBandera(team) = contadorBandera(team) + 1
-                                estaEnBandera(team) = True
-                                If contadorBandera(team) >= CAPTURA_TIEMPO_BANDERA Then
-                                    Call finalizarRonda(team)
-                                Else
+                    If team = 1 Or team = 2 Then
+                        If .pos.Map = mapaEquipo(team) Then 'Si estoy en mi mapa
+                            If Abs(.pos.x - xEquipo(team)) <= CAPTURA_BASE_RANGO_X And Abs(.pos.y - yEquipo(team)) <= CAPTURA_BASE_RANGO_Y Then 'Y estoy cerca de mi base
+                                If TieneObjetos(objEquipo(IIf(team = 1, 2, 1)), 1, participante.PlayerIndex) Then 'Y tengo la bandera enemiga
+                                    contadorBandera(team) = contadorBandera(team) + 1
+                                    estaEnBandera(team) = True
+                                    If contadorBandera(team) >= CAPTURA_TIEMPO_BANDERA Then
+                                        'finalizarRonda reinicia la ronda o termina el evento: no seguir recorriendo
+                                        Call finalizarRonda(team)
+                                        Exit Sub
+                                    End If
                                     Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_ATENCION_EQUIPO_TIENE_BANDERA_ENEMIGA_BASE, .name & "¬" & colorEquipo(team) & "¬" & (CAPTURA_TIEMPO_BANDERA _
-                                            - contadorBandera(team)), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1713=Eventos» ¡Atención! ¬1 del equipo ¬2 tiene la bandera enemiga en su base, si aguanta ¬3 segundos más ganará la ronda.
+                                            - contadorBandera(team)), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1713
                                 End If
                             End If
-                        End If
-                    ElseIf .flags.jugando_captura_timer > 0 Then
-                        .flags.jugando_captura_timer = .flags.jugando_captura_timer - 1
-                        If .flags.jugando_captura_timer = 0 And participante.IsValid Then
-                            Call enviarUsuarioBase(participante.PlayerIndex)
+                        ElseIf .flags.jugando_captura_timer > 0 Then
+                            .flags.jugando_captura_timer = .flags.jugando_captura_timer - 1
+                            If .flags.jugando_captura_timer = 0 Then
+                                Call enviarUsuarioBase(participante.PlayerIndex)
+                            End If
                         End If
                     End If
                 End With
@@ -174,8 +178,10 @@ Public Sub PasarSegundo()
             contadorBandera(2) = 0
         End If
     End If
+    Exit Sub
+PasarSegundo_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.PasarSegundo", Erl)
 End Sub
-
 Private Function sortParticipantes() As Collection
     Dim i     As Integer
     Dim e     As Integer
@@ -203,17 +209,22 @@ Private Function sortParticipantes() As Collection
 End Function
 
 Private Sub iniciarCaptura()
-    tiempo_espera = 0
-    'Ordenar equipos
-    Dim team         As Byte
-    Dim counter      As Byte
-    Dim participante As clsCapturaParticipante
-    'Si no hay suficientes participantes al momento de inscripción, cancelamos el evento
-    If participantes.count Mod 2 <> 0 Then
-        Call finalizarCaptura(e_CancelarCaptura.FaltaJugadoresInscripcion)
-    End If
-    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_INICIADO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1714=Eventos» El evento captura la bandera ha iniciado.
+    On Error GoTo iniciarCaptura_Err
+    Dim team                As Byte
+    Dim counter             As Byte
+    Dim participante        As clsCapturaParticipante
     Dim sortedParticipantes As Collection
+    tiempo_espera = 0
+    Call RemoveInvalidPlayers
+    'Si quedo un numero impar, sale el ultimo anotado con su oro devuelto
+    If participantes.count Mod 2 <> 0 Then
+        Call RemoveLastPlayerWithRefund
+    End If
+    If participantes.count < min_participantes Then
+        Call finalizarCaptura(e_CancelarCaptura.FaltaJugadoresInscripcion)
+        Exit Sub
+    End If
+    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_INICIADO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1714
     Set sortedParticipantes = sortParticipantes()
     team = 1
     counter = 1
@@ -225,7 +236,7 @@ Private Sub iniciarCaptura()
             UserList(participante.PlayerIndex).flags.tiene_bandera = 0
             Call SendData(SendTarget.ToAll, participante.PlayerIndex, PrepareMessageUpdateFlag(UserList(participante.PlayerIndex).flags.tiene_bandera, UserList( _
                     participante.PlayerIndex).Char.charindex))
-            Call WriteLocaleMsg(participante.PlayerIndex, MSG_TOCADO_PARTICIPAR_EQUIPO_DEBERAS_PROTEGER_COMPANEROS_EQUIPO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, colorEquipo(participante.team)) ' Msg1845=Te ha tocado participar en el equipo ¬1. Deberás proteger a tus compañeros de equipo y capturar la bandera del equipo contrario para ganar.
+            Call WriteLocaleMsg(participante.PlayerIndex, MSG_TOCADO_PARTICIPAR_EQUIPO_DEBERAS_PROTEGER_COMPANEROS_EQUIPO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, colorEquipo(participante.team)) ' Msg1845
             counter = counter + 1
             If counter = 2 Then
                 team = IIf(team = 1, 2, 1)
@@ -234,6 +245,57 @@ Private Sub iniciarCaptura()
         End If
     Next participante
     Call iniciarRonda
+    Exit Sub
+iniciarCaptura_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.iniciarCaptura", Erl)
+End Sub
+
+Private Sub RemoveInvalidPlayers()
+    On Error GoTo RemoveInvalidPlayers_Err
+    Dim i As Integer
+    'De atras para adelante porque se quitan elementos de la coleccion
+    For i = participantes.count To 1 Step -1
+        If Not participantes.item(i).IsValid Then
+            Call participantes.Remove(i)
+        End If
+    Next i
+    Exit Sub
+RemoveInvalidPlayers_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.RemoveInvalidPlayers", Erl)
+End Sub
+
+Private Sub RemoveLastPlayerWithRefund()
+    On Error GoTo RemoveLastPlayerWithRefund_Err
+    Dim participante As clsCapturaParticipante
+    Set participante = participantes.item(participantes.count)
+    Call RefundPlayer(participante.PlayerIndex)
+    Call WriteLocaleMsg(participante.PlayerIndex, MSG_CAPTURE_REMOVED_ODD_PLAYER, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+    Call eliminarParticipante(participante)
+    Exit Sub
+RemoveLastPlayerWithRefund_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.RemoveLastPlayerWithRefund", Erl)
+End Sub
+
+Private Sub RefundPlayer(ByVal UserIndex As Integer)
+    On Error GoTo RefundPlayer_Err
+    UserList(UserIndex).Stats.GLD = UserList(UserIndex).Stats.GLD + precio
+    Call WriteUpdateGold(UserIndex)
+    Exit Sub
+RefundPlayer_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.RefundPlayer", Erl)
+End Sub
+
+Private Sub RefundAllPlayers()
+    On Error GoTo RefundAllPlayers_Err
+    Dim participante As clsCapturaParticipante
+    For Each participante In participantes
+        If participante.IsValid Then
+            Call RefundPlayer(participante.PlayerIndex)
+        End If
+    Next participante
+    Exit Sub
+RefundAllPlayers_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.RefundAllPlayers", Erl)
 End Sub
 
 Public Sub muereUsuario(ByVal UserIndex As Integer)
@@ -392,7 +454,9 @@ Private Sub iniciarRonda()
             Call enviarUsuarioSala(participante.PlayerIndex)
         End If
     Next participante
-    'Ponemos las banderas de nuevo
+    'Limpiamos banderas que hayan quedado tiradas y las ponemos de nuevo en su base
+    Call ClearMap(MAP_TEAM_1)
+    Call ClearMap(MAP_TEAM_2)
     Call restaurarBandera(1)
     Call restaurarBandera(2)
 End Sub
@@ -410,42 +474,59 @@ Private Sub restaurarBandera(ByVal team As Byte)
     End If
 End Sub
 
-Public Sub finalizarCaptura(Optional team As Integer = e_CancelarCaptura.CanceladoAbruto)
+Private Sub finalizarCaptura(ByVal team As Integer)
+    On Error GoTo finalizarCaptura_Err
     Dim participante As clsCapturaParticipante
+    Dim recompensa   As Long
+    Dim i            As Integer
     Estado = Finalizado
-    If team = e_CancelarCaptura.FaltaJugadoresInscripcion Then
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_CANCELADO_EVENTO_CAPTURA_BANDERA_FALTA_PARTICIPANTES, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1684=Eventos» Se ha cancelado el evento de captura la bandera por falta de participantes.
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_SIDO_CANCELADO_DEVUELTO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1685=Eventos» El evento de captura la bandera ha sido cancelado. Se te ha devuelto el precio de inscripción.
-        For Each participante In participantes
-            If participante.IsValid Then
-                UserList(participante.PlayerIndex).Stats.GLD = UserList(participante.PlayerIndex).Stats.GLD + precio
-                Call WriteUpdateGold(participante.PlayerIndex)
-            End If
-        Next participante
-    ElseIf team = 0 Then 'Hubo empate
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_TERMINADO_EMPATE, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1686=Eventos» ¡El evento de captura la bandera ha terminado en empate!
+    If team = e_CancelarCaptura.FaltaJugadoresInscripcion Or team = e_CancelarCaptura.CanceladoAbruto Then
+        If team = e_CancelarCaptura.FaltaJugadoresInscripcion Then
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_CANCELADO_EVENTO_CAPTURA_BANDERA_FALTA_PARTICIPANTES, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1684
+        Else
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_SIDO_CANCELADO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1738
+        End If
+        Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_SIDO_CANCELADO_DEVUELTO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1685
+        Call RefundAllPlayers
     Else
-        ' La recompensa para cada ganador será su inscripción de vuelta + el precio de inscripción de un perdedor
-        Dim recompensa As Long
-        recompensa = precio * 2  ' Tu inscripción + la inscripción de un perdedor
-        ' Entregamos premio al equipo ganador
+        'La recompensa para cada ganador es su inscripcion de vuelta + la inscripcion de un perdedor
+        recompensa = precio * 2
         For Each participante In participantes
             If participante.IsValid Then
                 If participante.team = team Then
                     UserList(participante.PlayerIndex).Stats.GLD = UserList(participante.PlayerIndex).Stats.GLD + recompensa
                     Call WriteUpdateGold(participante.PlayerIndex)
-                    Call WriteLocaleMsg(participante.PlayerIndex, MSG_HAS_RECUPERADO_INSCRIPCION_GANADO_MONEDAS_ORO_ADICIONALES, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(precio)) ' Msg1847=¡Has recuperado tu inscripción y ganado ¬1 monedas de oro adicionales por ganar el evento!
+                    Call WriteLocaleMsg(participante.PlayerIndex, MSG_HAS_RECUPERADO_INSCRIPCION_GANADO_MONEDAS_ORO_ADICIONALES, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(precio)) ' Msg1847
                 End If
             End If
         Next participante
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_TERMINADO_GANADOR_EQUIPO, colorEquipo(team), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1687=Eventos> ¡El evento de captura la bandera ha terminado! Ganador el equipo ¬1.
+        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EVENTO_CAPTURA_BANDERA_TERMINADO_GANADOR_EQUIPO, colorEquipo(team), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1687
     End If
-    For Each participante In participantes
-        Call eliminarParticipante(participante)
-    Next participante
-    'Destruyo la instancia
-    Set InstanciaCaptura = Nothing
+    'De atras para adelante: eliminarParticipante quita elementos de la coleccion
+    For i = participantes.count To 1 Step -1
+        Call eliminarParticipante(participantes.item(i))
+    Next i
+    Call ClearMap(MAP_TEAM_1)
+    Call ClearMap(MAP_TEAM_2)
+    Exit Sub
+finalizarCaptura_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.finalizarCaptura", Erl)
 End Sub
+
+Public Sub CancelByAdmin()
+    On Error GoTo CancelByAdmin_Err
+    If Estado = Finalizado Then
+        Exit Sub
+    End If
+    Call finalizarCaptura(e_CancelarCaptura.CanceladoAbruto)
+    Exit Sub
+CancelByAdmin_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.CancelByAdmin", Erl)
+End Sub
+
+Public Function IsFinished() As Boolean
+    IsFinished = (Estado = Finalizado)
+End Function
 
 Public Sub finalizarRonda(ByVal team As Byte)
     Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_EQUIPO_GANADO_RONDA, colorEquipo(team) & "¬" & ronda_actual, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1725=Eventos» ¡El equipo ¬1 ha ganado la ronda ¬2!
@@ -463,17 +544,35 @@ Public Sub finalizarRonda(ByVal team As Byte)
     End If
 End Sub
 
-Public Function inicializar(ByVal MaxParticipantes As Long, ByVal CantidadRondas As Byte, ByVal NivelMinimo As Byte, ByVal NivelMaximo, ByVal precio_ As Long) As Boolean
+Public Sub inicializar(ByVal MaxParticipantes As Long, ByVal MinParticipantes As Long, ByVal CantidadRondas As Byte, ByVal NivelMinimo As Byte, ByVal NivelMaximo As Byte, ByVal precio_ As Long)
+    On Error GoTo inicializar_Err
+    If MaxParticipantes < CAPTURA_MIN_JUGADORES Then
+        MaxParticipantes = CAPTURA_MIN_JUGADORES
+    End If
+    'Los equipos son parejos: el cupo maximo tiene que ser par
+    If MaxParticipantes Mod 2 <> 0 Then
+        MaxParticipantes = MaxParticipantes - 1
+    End If
+    If MinParticipantes < CAPTURA_MIN_JUGADORES Then
+        MinParticipantes = CAPTURA_MIN_JUGADORES
+    End If
+    If MinParticipantes > MaxParticipantes Then
+        MinParticipantes = MaxParticipantes
+    End If
     'Agregar random en comando para que no lo macreen rr-magax
-    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_INICIADO_CAPTURA_BANDERA_PARTICIPANTES_PRECIO_INSCRIPCION, MaxParticipantes & "¬" & PonerPuntos(precio_) & "¬" & NivelMinimo & "¬" & NivelMaximo, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1688=Eventos» Se ha iniciado un Captura de la bandera de ¬1 participantes, el precio de inscripción es de ¬2, el nivel mínimo para ingresar es ¬3 y el máximo es ¬4, para participar envía /PARTICIPAR Las inscripciones se cerrarán en 3 minutos.
+    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_INICIADO_CAPTURA_BANDERA_PARTICIPANTES_PRECIO_INSCRIPCION, MaxParticipantes & "¬" & PonerPuntos(precio_) & "¬" & NivelMinimo & "¬" & NivelMaximo, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1688
     max_participantes = MaxParticipantes
+    min_participantes = MinParticipantes
     cantidad_rondas = CantidadRondas
     nivel_minimo = NivelMinimo
     nivel_maximo = NivelMaximo
     tiempo_espera = CAPTURA_TIEMPO_ESPERA
     precio = precio_
     Estado = Inscripcion
-End Function
+    Exit Sub
+inicializar_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.inicializar", Erl)
+End Sub
 
 Public Sub inscribirse(ByVal UserIndex As Integer)
     'Validaciones al inscribirse

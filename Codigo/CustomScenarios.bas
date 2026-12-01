@@ -339,15 +339,18 @@ ClearMap_Err:
 End Sub
 
 Public Function IsEventActive() As Boolean
-    If CurrentActiveEventType = CaptureTheFlag Then
-        IsEventActive = Not InstanciaCaptura Is Nothing
-    Else
-        If GlobalLobbyIndex >= 0 Then
-            IsEventActive = LobbyList(GlobalLobbyIndex).State > e_LobbyState.UnInitilized And LobbyList(GlobalLobbyIndex).State < InProgress
-        Else
-            IsEventActive = False
-        End If
+    On Error GoTo IsEventActive_Err
+    If Not InstanciaCaptura Is Nothing Then
+        IsEventActive = True
+        Exit Function
     End If
+    If GlobalLobbyIndex < 0 Then
+        Exit Function
+    End If
+    IsEventActive = LobbyList(GlobalLobbyIndex).State >= e_LobbyState.Initialized And LobbyList(GlobalLobbyIndex).State <= e_LobbyState.InProgress
+    Exit Function
+IsEventActive_Err:
+    Call TraceError(Err.Number, Err.Description, "CustomScenarios.IsEventActive", Erl)
 End Function
 
 Public Sub UserDisconnected(ByVal UserIndex As Integer)

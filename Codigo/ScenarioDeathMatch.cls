@@ -49,23 +49,15 @@ Private Type t_SpawnItems
     timer As t_Timer
 End Type
 
-Private Type t_RemoveItem
-    ItemId As Integer
-    ItemCount As Integer
-End Type
+Private Const ARENA_CENTER        As Integer = 50
+Private Const ARENA_MAX_HALF_SIZE As Integer = 45
+Private Const SCORE_KILL          As Integer = 3
+Private Const SCORE_ASSIST        As Integer = 1
+Private Const SCORE_DEATH         As Integer = -1
 
-Private Type t_UserItemInfo
-    RemovedItems(10) As t_RemoveItem
-    RemovedItemCount As Integer
-    UserId As Long
-End Type
-
-Private Type t_UserList
-    UserList(100) As t_UserItemInfo
-    RegisteredUserCount As Integer
-End Type
-
-Dim SpawnedUserList            As t_UserList
+'Pociones sacadas al entrar. Clave "UserId:Slot" -> Array(ObjIndex, Amount). Clave "UserId" marca que ya se guardaron
+Dim StoredPotions              As New Dictionary
+Dim m_MatchFinished            As Boolean
 Dim MapNumber                  As Integer
 Dim TargetScore                As Integer
 Dim MaxTime                    As Long
@@ -73,7 +65,6 @@ Dim PlayerRespawnTime          As Long
 Dim CountdownTimer             As t_Timer
 Dim BroadCastTimer             As t_Timer
 Dim ScoreBroadcastTimer        As t_Timer
-Dim ForbbidenItemId()          As Integer
 Dim UpdateIndex                As Integer
 Dim Board                      As New ScoreBoard
 Dim LastFrameTime              As Long
@@ -121,7 +112,6 @@ Private Sub Class_Initialize()
     RingLimiterBLItemID = val(ScenarioIni.GetValue("INIT", "RingLimiterBLItemID"))
     MinArenaSize = val(ScenarioIni.GetValue("INIT", "MinArenaSize"))
     TargetScore = val(ScenarioIni.GetValue("INIT", "TargetScore"))
-    Call LoadForbidenItems(ScenarioIni)
     UpdateIndex = AddUpdateScenario(Me)
     Call CustomScenarios.SetCustomScenario(MapNumber, Me)
     Call LoadItemsToSpawn(ScenarioIni)
@@ -146,66 +136,116 @@ Private Sub LoadItemsToSpawn(ScenearioIni As clsIniManager)
     Next i
 End Sub
 
-Private Sub LoadForbidenItems(ScenearioIni As clsIniManager)
-    Dim forbiddenItemCount As Integer
-    Dim i                  As Integer
-    forbiddenItemCount = val(ScenearioIni.GetValue("FORBIDDEN", "Count"))
-    ReDim ForbbidenItemId(forbiddenItemCount) As Integer
-    For i = 0 To forbiddenItemCount - 1
-        ForbbidenItemId(i) = val(ScenearioIni.GetValue("FORBIDDEN", "ItemId" & i + 1))
-    Next i
+Private Function IsEventPotion(ByVal ObjIndex As Integer) As Boolean
+    On Error GoTo IsEventPotion_Err
+    If ObjIndex <= 0 Then
+        Exit Function
+    End If
+    If ObjData(ObjIndex).OBJType <> e_OBJType.otPotions Then
+        Exit Function
+    End If
+    Select Case ObjData(ObjIndex).TipoPocion
+        Case e_PotionType.ModifiesHp, e_PotionType.ModifiesMp, e_PotionType.ModifiesAgility, e_PotionType.ModifiesStrength
+            IsEventPotion = True
+    End Select
+    Exit Function
+IsEventPotion_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.IsEventPotion", Erl)
+End Function
+
+Private Function FindEmptyInventorySlot(ByVal UserIndex As Integer) As Integer
+    On Error GoTo FindEmptyInventorySlot_Err
+    Dim Slot As Integer
+    For Slot = 1 To UBound(UserList(UserIndex).invent.Object)
+        If UserList(UserIndex).invent.Object(Slot).ObjIndex = 0 Then
+            FindEmptyInventorySlot = Slot
+            Exit Function
+        End If
+    Next Slot
+    Exit Function
+FindEmptyInventorySlot_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.FindEmptyInventorySlot", Erl)
+End Function
+
+Private Sub StorePlayerPotions(ByVal UserIndex As Integer)
+    On Error GoTo StorePlayerPotions_Err
+    Dim Slot As Integer
+    With UserList(UserIndex)
+        'Si ya se guardaron (reingreso o reconexion) no se vuelve a hacer
+        If StoredPotions.Exists(CStr(.Id)) Then
+            Exit Sub
+        End If
+        For Slot = 1 To UBound(.invent.Object)
+            If IsEventPotion(.invent.Object(Slot).ObjIndex) Then
+                Call StoredPotions.Add(CStr(.Id) & ":" & Slot, Array(.invent.Object(Slot).ObjIndex, .invent.Object(Slot).Amount))
+                Call QuitarUserInvItem(UserIndex, Slot, .invent.Object(Slot).Amount)
+            End If
+        Next Slot
+        Call StoredPotions.Add(CStr(.Id), True)
+        Call UpdateUserInv(True, UserIndex, 0)
+    End With
+    Exit Sub
+StorePlayerPotions_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.StorePlayerPotions", Erl)
+End Sub
+
+Private Sub RestorePlayerPotions(ByVal UserIndex As Integer)
+    On Error GoTo RestorePlayerPotions_Err
+    Dim Slot       As Integer
+    Dim TargetSlot As Integer
+    Dim StoredKey  As String
+    Dim StoredItem As Variant
+    With UserList(UserIndex)
+        If Not StoredPotions.Exists(CStr(.Id)) Then
+            Exit Sub
+        End If
+        'Primero se borran las pociones juntadas durante el evento
+        For Slot = 1 To UBound(.invent.Object)
+            If IsEventPotion(.invent.Object(Slot).ObjIndex) Then
+                Call QuitarUserInvItem(UserIndex, Slot, .invent.Object(Slot).Amount)
+            End If
+        Next Slot
+        'Despues se devuelven las originales, a su mismo slot si esta libre
+        For Slot = 1 To UBound(.invent.Object)
+            StoredKey = CStr(.Id) & ":" & Slot
+            If StoredPotions.Exists(StoredKey) Then
+                StoredItem = StoredPotions.item(StoredKey)
+                TargetSlot = Slot
+                If .invent.Object(TargetSlot).ObjIndex <> 0 Then
+                    TargetSlot = FindEmptyInventorySlot(UserIndex)
+                End If
+                If TargetSlot > 0 Then
+                    .invent.Object(TargetSlot).ObjIndex = StoredItem(0)
+                    .invent.Object(TargetSlot).Amount = StoredItem(1)
+                    .invent.NroItems = .invent.NroItems + 1
+                Else
+                    Call LogInfoServidor("DeathMatch: sin lugar para devolver a " & .Name & " el obj " & StoredItem(0) & " x" & StoredItem(1))
+                End If
+                Call StoredPotions.Remove(StoredKey)
+            End If
+        Next Slot
+        Call StoredPotions.Remove(CStr(.Id))
+        Call UpdateUserInv(True, UserIndex, 0)
+    End With
+    Exit Sub
+RestorePlayerPotions_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.RestorePlayerPotions", Erl)
 End Sub
 
 Private Sub UpdateFightAreaForPlayerCount()
+    On Error GoTo UpdateFightAreaForPlayerCount_Err
     Dim Size As Integer
     Size = MinArenaSize + LobbyList(LobbyIndex).RegisteredPlayers * PlayerAreaIncreaseModifier
-    FightAreaTopLeft.x = 50 - Size
-    FightAreaTopLeft.y = 50 - Size
-    FightAreaBottomRight.x = 50 + Size
-    FightAreaBottomRight.y = 50 + Size
-End Sub
-
-Private Sub AddItemToUser(ByVal UserIndex As Integer, ByVal ItemId As Integer, ByVal ItemCount As Integer)
-    With UserList(UserIndex)
-        Dim Slot As Integer
-        For Slot = 1 To UBound(.invent.Object)
-            If .invent.Object(Slot).ObjIndex = 0 Then
-                .invent.Object(Slot).ObjIndex = ItemId
-                .invent.Object(Slot).amount = ItemCount
-                Exit Sub
-            End If
-        Next Slot
-    End With
-End Sub
-
-Private Sub RemoveForbiddenItems(ByVal UserIndex As Integer)
-    Dim i As Integer
-    Dim j As Integer
-    With UserList(UserIndex)
-        For i = 1 To UBound(.invent.Object)
-            If IsForbidden(.invent.Object(i).ObjIndex) Then
-                Call QuitarUserInvItem(UserIndex, i, .invent.Object(i).amount)
-            End If
-        Next i
-        If .flags.ModificoInventario Then
-            Call UpdateUserInv(True, UserIndex, 0)
-        End If
-        For i = 0 To SpawnedUserList.RegisteredUserCount - 1
-            If SpawnedUserList.UserList(i).UserId = .Id Then
-                Exit For
-            End If
-        Next i
-        If i < SpawnedUserList.RegisteredUserCount Then
-            For j = 0 To SpawnedUserList.UserList(i).RemovedItemCount - 1
-                If SpawnedUserList.UserList(i).RemovedItems(j).ItemId > 0 Then
-                    Call AddItemToUser(UserIndex, SpawnedUserList.UserList(i).RemovedItems(j).ItemId, SpawnedUserList.UserList(i).RemovedItems(j).ItemCount)
-                End If
-            Next j
-            SpawnedUserList.UserList(i) = SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount - 1)
-            SpawnedUserList.RegisteredUserCount = SpawnedUserList.RegisteredUserCount - 1
-            Call UpdateUserInv(True, UserIndex, 0)
-        End If
-    End With
+    If Size > ARENA_MAX_HALF_SIZE Then
+        Size = ARENA_MAX_HALF_SIZE
+    End If
+    FightAreaTopLeft.x = ARENA_CENTER - Size
+    FightAreaTopLeft.y = ARENA_CENTER - Size
+    FightAreaBottomRight.x = ARENA_CENTER + Size
+    FightAreaBottomRight.y = ARENA_CENTER + Size
+    Exit Sub
+UpdateFightAreaForPlayerCount_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.UpdateFightAreaForPlayerCount", Erl)
 End Sub
 
 Private Sub LimitFightArea()
@@ -299,21 +339,6 @@ ClearMap_Err:
     Call TraceError(Err.Number, Err.Description, "ScenarioHunt.ClearMap", Erl)
 End Sub
 
-Private Function IsForbidden(ByVal ItemId As Integer) As Boolean
-    Dim i As Integer
-    If ItemId = 0 Then
-        IsForbidden = False
-        Exit Function
-    End If
-    For i = 0 To UBound(ForbbidenItemId) - 1
-        If ForbbidenItemId(i) = ItemId Then
-            IsForbidden = True
-            Exit Function
-        End If
-    Next i
-    IsForbidden = False
-End Function
-
 Public Sub IBaseScenario_SetLobbyIndex(ByVal value As Integer)
     LobbyIndex = value
     Call ConfigMapLobby
@@ -347,39 +372,17 @@ Public Function IBaseScenario_ValidateUser(ByVal UserIndex As Integer) As Intege
 End Function
 
 Public Sub IBaseScenario_WillSummonPlayer(ByVal UserIndex As Integer)
+    On Error GoTo WillSummonPlayer_Err
     Dim SpawnPos As t_WorldPos
     SpawnPos.Map = MapNumber
-    SpawnPos.x = RandomNumber(50 - MinArenaSize, 50 - MinArenaSize)
-    SpawnPos.y = RandomNumber(50 - MinArenaSize, 50 - MinArenaSize)
+    SpawnPos.x = RandomNumber(ARENA_CENTER - MinArenaSize, ARENA_CENTER + MinArenaSize)
+    SpawnPos.y = RandomNumber(ARENA_CENTER - MinArenaSize, ARENA_CENTER + MinArenaSize)
     LobbyList(LobbyIndex).SummonCoordinates = SpawnPos
     Call Board.AddPlayer(UserIndex)
-    Dim UserItemInfo As t_UserItemInfo
-    Dim i            As Integer
-    With UserList(UserIndex)
-        For i = 0 To SpawnedUserList.RegisteredUserCount - 1
-            If SpawnedUserList.UserList(i).UserId = .Id Then
-                Exit For
-            End If
-        Next i
-        If i >= SpawnedUserList.RegisteredUserCount Then
-            For i = 1 To UBound(.invent.Object)
-                If IsForbidden(.invent.Object(i).ObjIndex) Then
-                    UserItemInfo.RemovedItems(UserItemInfo.RemovedItemCount).ItemId = .invent.Object(i).ObjIndex
-                    UserItemInfo.RemovedItems(UserItemInfo.RemovedItemCount).ItemCount = .invent.Object(i).amount
-                    UserItemInfo.RemovedItemCount = UserItemInfo.RemovedItemCount + 1
-                    .invent.Object(i).ObjIndex = 0
-                    .invent.Object(i).amount = 0
-                    .invent.Object(i).Equipped = 0
-                End If
-            Next i
-            If UserItemInfo.RemovedItemCount > 0 Then
-                SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount) = UserItemInfo
-                SpawnedUserList.UserList(SpawnedUserList.RegisteredUserCount).UserId = .Id
-                SpawnedUserList.RegisteredUserCount = SpawnedUserList.RegisteredUserCount + 1
-                Call UpdateUserInv(True, UserIndex, 0)
-            End If
-        End If
-    End With
+    Call modScenarioPotions.StorePlayerPotions(StoredPotions, UserIndex)
+    Exit Sub
+WillSummonPlayer_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.WillSummonPlayer", Erl)
 End Sub
 
 Public Sub IBaseScenario_UpdateLobbyState(ByVal oldState As e_LobbyState, ByRef NewState As e_LobbyState)
@@ -401,21 +404,34 @@ Public Sub IBaseScenario_NPcKillPlayer(ByVal NpcIndex As Integer, ByVal UserInde
 End Sub
 
 Public Sub IBaseScenario_PlayerKillPlayer(ByVal killerIndex As Integer, ByVal deadIndex As Integer, ByVal SourceType As e_DamageSourceType, ByVal SourceIndex As Integer)
-    Call Board.UpdatePlayerScore(deadIndex, -1)
-    If killerIndex <> deadIndex Then
-        If Board.UpdatePlayerScore(killerIndex, 3) >= TargetScore Then
-            Call SendData(SendTarget.toMap, MapNumber, PrepareMessageLocaleMsg(MSG_TENEMOS_GANADOR_1889, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1889=¡Tenemos un ganador!
-            Call MatchCompleted
-        End If
-        If TicksElapsed(UserList(deadIndex).flags.LastAttackedByUserTime, GlobalFrameTime) < AssistDamageValidTime Then
-            If IsValidUserRef(UserList(deadIndex).flags.LastAttacker) And UserList(deadIndex).flags.LastAttacker.ArrayIndex <> killerIndex Then
-                If Board.UpdatePlayerScore(UserList(deadIndex).flags.LastAttacker.ArrayIndex, 1) >= TargetScore Then
-                    Call SendData(SendTarget.toMap, MapNumber, PrepareMessageLocaleMsg(MSG_TENEMOS_GANADOR_1889, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1889=¡Tenemos un ganador!
-                    Call MatchCompleted
-                End If
-            End If
-        End If
+    On Error GoTo PlayerKillPlayer_Err
+    Dim AssistIndex As Integer
+    Call Board.UpdatePlayerScore(deadIndex, SCORE_DEATH)
+    If killerIndex = deadIndex Then
+        Exit Sub
     End If
+    If Board.UpdatePlayerScore(killerIndex, SCORE_KILL) >= TargetScore Then
+        Call SendData(SendTarget.ToMap, MapNumber, PrepareMessageLocaleMsg(MSG_TENEMOS_GANADOR_1889, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1889=¡Tenemos un ganador!
+        Call MatchCompleted
+        Exit Sub
+    End If
+    If TicksElapsed(UserList(deadIndex).flags.LastAttackedByUserTime, GlobalFrameTime) >= AssistDamageValidTime Then
+        Exit Sub
+    End If
+    If Not IsValidUserRef(UserList(deadIndex).flags.LastAttacker) Then
+        Exit Sub
+    End If
+    AssistIndex = UserList(deadIndex).flags.LastAttacker.ArrayIndex
+    If AssistIndex = killerIndex Then
+        Exit Sub
+    End If
+    If Board.UpdatePlayerScore(AssistIndex, SCORE_ASSIST) >= TargetScore Then
+        Call SendData(SendTarget.ToMap, MapNumber, PrepareMessageLocaleMsg(MSG_TENEMOS_GANADOR_1889, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1889=¡Tenemos un ganador!
+        Call MatchCompleted
+    End If
+    Exit Sub
+PlayerKillPlayer_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.PlayerKillPlayer", Erl)
 End Sub
 
 Public Sub IBaseScenario_Update()
@@ -468,8 +484,16 @@ Public Sub IBaseScenario_Update()
 End Sub
 
 Public Sub IBaseScenario_OnUserDisconnected(ByVal UserIndex As Integer)
+    On Error GoTo OnUserDisconnected_Err
     Call Board.DisconnectUser(UserIndex, UserList(UserIndex).Id)
-    Call RemoveForbiddenItems(UserIndex)
+    Call modScenarioPotions.RestorePlayerPotions(StoredPotions, UserIndex)
+    'Su indice puede quedar para otro jugador: no debe reaparecer
+    If PlayerRespawn.Exists(UserIndex) Then
+        Call PlayerRespawn.Remove(UserIndex)
+    End If
+    Exit Sub
+OnUserDisconnected_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.OnUserDisconnected", Erl)
 End Sub
 
 Public Sub IBaseScenario_OnUserReconnect(ByVal UserIndex As Integer)
@@ -499,7 +523,7 @@ Private Sub StartGame()
     Dim InitialStacks As Integer
     For i = 0 To UBound(ItemsToSpawn) - 1
         InitialStacks = ItemsToSpawn(i).InitialStacks * LobbyList(LobbyIndex).RegisteredPlayers
-        For j = 0 To InitialStacks
+        For j = 1 To InitialStacks
             Call SpawnItem(ItemsToSpawn(i).ItemId, ItemsToSpawn(i).ItemCount)
         Next j
     Next i
@@ -520,12 +544,17 @@ Private Sub Respawn(ByVal player As Integer)
 End Sub
 
 Private Sub MatchCompleted()
+    On Error GoTo MatchCompleted_Err
+    Dim i As Integer
+    If m_MatchFinished Then
+        Exit Sub
+    End If
+    m_MatchFinished = True
     MapInfo(MapNumber).Seguro = 1
     Call SetTimer(CountdownTimer, 1000)
-    Dim i As Integer
     For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
         If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
-            Call RemoveForbiddenItems(LobbyList(LobbyIndex).Players(i).User.ArrayIndex)
+            Call modScenarioPotions.RestorePlayerPotions(StoredPotions, LobbyList(LobbyIndex).Players(i).User.ArrayIndex)
         End If
     Next i
     LobbyList(LobbyIndex).State = Completed
@@ -537,6 +566,9 @@ Private Sub MatchCompleted()
     Call CustomScenarios.ClearMap(MapNumber)
     MapInfo(MapNumber).Seguro = 1
     MapInfo(MapNumber).SafeFightMap = False
+    Exit Sub
+MatchCompleted_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.MatchCompleted", Erl)
 End Sub
 
 Private Sub BroadcastPendingTime(ByVal frametime As Long)
@@ -585,18 +617,21 @@ Private Sub RespawnPlayers()
 End Sub
 
 Private Sub RespawnItems(ByVal frametime As Long)
-    Dim i, j As Integer
-    Dim SpawnCount    As Integer
+    On Error GoTo RespawnItems_Err
+    Dim i             As Integer
+    Dim j             As Integer
     Dim StackToCreate As Integer
-    StackToCreate = (ItemsToSpawn(i).StackCount * LobbyList(LobbyIndex).RegisteredPlayers) - 1
     For i = 0 To UBound(ItemsToSpawn) - 1
         If UpdateTime(ItemsToSpawn(i).timer, frametime) Then
-            For j = 0 To StackToCreate
-                SpawnCount = ItemsToSpawn(i).ItemCount
-                Call SpawnItem(ItemsToSpawn(i).ItemId, SpawnCount)
+            StackToCreate = ItemsToSpawn(i).StackCount * LobbyList(LobbyIndex).RegisteredPlayers
+            For j = 1 To StackToCreate
+                Call SpawnItem(ItemsToSpawn(i).ItemId, ItemsToSpawn(i).ItemCount)
             Next j
         End If
     Next i
+    Exit Sub
+RespawnItems_Err:
+    Call TraceError(Err.Number, Err.Description, "DeathMatch.RespawnItems", Erl)
 End Sub
 
 Private Sub SpawnItem(ByVal ItemId As Integer, ByVal StackSize As Integer)
@@ -663,6 +698,7 @@ Sub GiveRewards()
     Dim RewardStr       As String
     Dim i               As Integer
     Dim j               As Integer
+    Dim LastRankPosition As Integer
     If (LobbyList(LobbyIndex).TeamSize = 0) Then
         LobbyList(LobbyIndex).TeamSize = 1 'cero division check
     End If
@@ -678,12 +714,17 @@ Sub GiveRewards()
     If LobbyList(LobbyIndex).TeamSize > 1 Then
         ReDim Teams(0 To LobbyList(LobbyIndex).RegisteredPlayers / LobbyList(LobbyIndex).TeamSize) As String
         Ranking = Board.GetTeamRanking(LobbyList(LobbyIndex))
+        'La posicion 0 es relleno: se premian hasta 3 equipos, o menos si no hay tantos
+        LastRankPosition = UBound(Ranking)
+        If LastRankPosition > 3 Then
+            LastRankPosition = 3
+        End If
         For i = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1
             If IsValidUserRef(LobbyList(LobbyIndex).Players(i).User) Then
                 Teams(LobbyList(LobbyIndex).Players(i).team) = Teams(LobbyList(LobbyIndex).Players(i).team) & UserList(LobbyList(LobbyIndex).Players(i).User.ArrayIndex).name & " "
             End If
         Next i
-        For i = 1 To 3
+        For i = 1 To LastRankPosition
             If LobbyList(LobbyIndex).AvailableInscriptionMoney > 0 Then
                 Reward = Rewards(i) / LobbyList(LobbyIndex).TeamSize
                 For j = 0 To LobbyList(LobbyIndex).RegisteredPlayers - 1

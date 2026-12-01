@@ -1443,6 +1443,10 @@ Sub PasarSegundo()
     End If
     If Not InstanciaCaptura Is Nothing Then
         Call InstanciaCaptura.PasarSegundo
+        'La instancia se libera desde afuera: destruirla dentro de sus propios metodos es inseguro
+        If InstanciaCaptura.IsFinished() Then
+            Set InstanciaCaptura = Nothing
+        End If
     End If
     segundos = segundos + 1
     For i = 1 To LastUser

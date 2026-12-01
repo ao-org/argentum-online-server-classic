@@ -990,49 +990,81 @@ Public Function GetOpenLobbyList(ByRef IdList() As Integer) As Integer
     GetOpenLobbyList = OpenCount
 End Function
 
-Public Function ValidateLobbySettings(ByRef LobbySettings As t_NewScenearioSettings)
-    If LobbySettings.MinLevel < 1 Or LobbySettings.MaxLevel > 47 Then
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_LOBBY_INVALID_LEVEL_RANGE, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+Public Sub NotifyEventSetupError(ByVal UserIndex As Integer, ByVal MessageId As Integer)
+    On Error GoTo NotifyEventSetupError_Err
+    If UserIndex = EVENT_NO_USER Then
+        Call LogInfoServidor("Evento automatico no creado, mensaje " & MessageId)
+        Exit Sub
+    End If
+    Call WriteLocaleMsg(UserIndex, MessageId, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+    Exit Sub
+NotifyEventSetupError_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.NotifyEventSetupError", Erl)
+End Sub
+
+Public Function ValidateLobbySettings(ByVal UserIndex As Integer, ByRef LobbySettings As t_NewScenearioSettings) As Boolean
+    On Error GoTo ValidateLobbySettings_Err
+    If LobbySettings.MinLevel < 1 Or LobbySettings.MaxLevel > MAX_EVENT_LEVEL Then
+        Call NotifyEventSetupError(UserIndex, MSG_LOBBY_INVALID_LEVEL_RANGE)
         Exit Function
     End If
     If LobbySettings.MinLevel > LobbySettings.MaxLevel Then
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_LOBBY_MIN_LEVEL_GREATER_THAN_MAX, "", e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+        Call NotifyEventSetupError(UserIndex, MSG_LOBBY_MIN_LEVEL_GREATER_THAN_MAX)
         Exit Function
     End If
     ValidateLobbySettings = True
+    Exit Function
+ValidateLobbySettings_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.ValidateLobbySettings", Erl)
 End Function
 
-Public Sub CreatePublicEvent(ByRef LobbySettings As t_NewScenearioSettings)
-    If Not ValidateLobbySettings(LobbySettings) Then
+Public Sub CreatePublicEvent(ByVal UserIndex As Integer, ByRef LobbySettings As t_NewScenearioSettings)
+    On Error GoTo CreatePublicEvent_Err
+    If Not ValidateLobbySettings(UserIndex, LobbySettings) Then
         Exit Sub
     End If
     GlobalLobbyIndex = GetAvailableLobby()
     If GlobalLobbyIndex < 0 Then
-        LogInfoServidor "CreatePublicEvent GlobalLobbyIndex < 0"
+        Call LogInfoServidor("CreatePublicEvent GlobalLobbyIndex < 0")
         Exit Sub
     End If
     Call InitializeLobby(LobbyList(GlobalLobbyIndex))
     Call ModLobby.SetupLobby(LobbyList(GlobalLobbyIndex), LobbySettings)
     Call CustomScenarios.PrepareNewEvent(LobbySettings.ScenearioType, GlobalLobbyIndex)
     Call OpenLobby(LobbyList(GlobalLobbyIndex), True)
+    CurrentActiveEventType = LobbySettings.ScenearioType
+    Exit Sub
+CreatePublicEvent_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.CreatePublicEvent", Erl)
 End Sub
 
 Public Sub initEventLobby(ByVal UserIndex As Integer, ByVal eventType As Integer, LobbySettings As t_NewScenearioSettings)
+    On Error GoTo initEventLobby_Err
+    If IsEventActive() Then
+        Call WriteLocaleMsg(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
     If eventType = 0 Then
-        CurrentActiveEventType = LobbySettings.ScenearioType
         Select Case LobbySettings.ScenearioType
             Case e_EventType.CaptureTheFlag
-                Call HandleIniciarCaptura(LobbySettings)
+                Call HandleIniciarCaptura(UserIndex, LobbySettings)
             Case Else
-                Call CreatePublicEvent(LobbySettings)
+                Call CreatePublicEvent(UserIndex, LobbySettings)
         End Select
-    Else
-        With UserList(UserIndex)
-            If IsValidNpcRef(.flags.TargetNPC) Then
-                If NpcList(.flags.TargetNPC.ArrayIndex).npcType = e_NPCType.EventMaster And .flags.Muerto = 0 Then
-                    Call CreatePublicEvent(LobbySettings)
-                End If
-            End If
-        End With
+        Exit Sub
     End If
+    'La captura de bandera no usa lobbies: no se puede crear desde el NPC
+    If LobbySettings.ScenearioType = e_EventType.CaptureTheFlag Then
+        Exit Sub
+    End If
+    With UserList(UserIndex)
+        If IsValidNpcRef(.flags.TargetNPC) Then
+            If NpcList(.flags.TargetNPC.ArrayIndex).npcType = e_NPCType.EventMaster And .flags.Muerto = 0 Then
+                Call CreatePublicEvent(UserIndex, LobbySettings)
+            End If
+        End If
+    End With
+    Exit Sub
+initEventLobby_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.initEventLobby", Erl)
 End Sub
