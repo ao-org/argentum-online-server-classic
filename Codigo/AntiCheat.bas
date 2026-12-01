@@ -101,12 +101,12 @@ Public Sub InitializeAntiCheat()
         Callbacks.ActionRequired = FARPROC(AddressOf ClientActionRequired)
         InitResult = InitializeAC(Callbacks)
         If InitResult <> eOk Then
-            Call MsgBox("El juego se inicio sin activar el anti cheat, debe activarlo para poder conectarse a los servidores.")
+            Call LogThis(0, "Anticheat: InitializeAC failed with result " & InitResult, vbLogEventTypeError)
         End If
     End If
     Exit Sub
 InitializeAC_Err:
-    Call TraceError(Err.Number, Err.Description, "AOAC.InitializeAC", Erl)
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.InitializeAntiCheat", Erl)
 End Sub
 
 Public Sub OnNewPlayerConnect(ByVal UserIndex As Integer)
@@ -142,6 +142,7 @@ KickUnregisteredPlayers_Err:
 End Sub
 
 Public Sub AntiCheatUpdate()
+    On Error GoTo AntiCheatUpdate_Err
     If EnableAnticheat Then
         Call Update
         #If DIRECT_PLAY = 0 Then
@@ -149,20 +150,31 @@ Public Sub AntiCheatUpdate()
             Call KickUnregisteredPlayers
         #End If
     End If
+    Exit Sub
+AntiCheatUpdate_Err:
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.AntiCheatUpdate", Erl)
 End Sub
 
 Public Sub UnloadAntiCheat()
+    On Error GoTo UnloadAntiCheat_Err
     If EnableAnticheat Then
         Call UnloadAC
     End If
+    Exit Sub
+UnloadAntiCheat_Err:
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.UnloadAntiCheat", Erl)
 End Sub
 
 Public Sub SendToClientCB(ByRef TargetUser As t_UserReference, ByVal data As Long, ByVal DataSize As Long)
+    On Error GoTo SendToClientCB_Err
     If EnableAnticheat Then
         If IsValidUserRef(TargetUser) Then
             Call WriteAntiCheatMessage(TargetUser.ArrayIndex, data, DataSize)
         End If
     End If
+    Exit Sub
+SendToClientCB_Err:
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.SendToClientCB", Erl)
 End Sub
 
 Public Sub HandleAntiCheatServerMessage(ByVal UserIndex As Integer, ByRef data() As Byte)
@@ -170,7 +182,7 @@ Public Sub HandleAntiCheatServerMessage(ByVal UserIndex As Integer, ByRef data()
     If EnableAnticheat Then
         Dim UserRef As t_UserReference
         Call SetUserRef(UserRef, UserIndex)
-        Call HandleRemoteMessage(UserRef, data(0), UBound(data))
+        Call HandleRemoteMessage(UserRef, data(0), UBound(data) + 1)
     End If
     Exit Sub
 HandleAntiCheatServerMessage_Err:
@@ -178,15 +190,17 @@ HandleAntiCheatServerMessage_Err:
 End Sub
 
 Public Sub LogMessageCB(ByRef Message As SINGLESTRINGPARAM, ByVal LogLevel As Long)
+    On Error GoTo LogMessageCB_Err
     Dim MessageStr As String
     If Message.Len > 0 Then
         MessageStr = GetStringFromPtr(Message.Ptr, Message.Len)
     End If
-    If LogLevel Then
-    End If
     If LogLevel < EOS_LOG_Warning Then
         Call LogThis(0, "Anticheat: " & MessageStr, vbLogEventTypeError)
     End If
+    Exit Sub
+LogMessageCB_Err:
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.LogMessageCB", Erl)
 End Sub
 
 Public Sub RegisterRemoteUserIdCb(ByRef UserRef As t_UserReference, ByRef Id As SINGLESTRINGPARAM)
@@ -218,7 +232,11 @@ ClientActionRequired_Err:
 End Sub
 
 Public Sub OnPlayerDisconnect(ByVal UserIndex As Integer)
+    On Error GoTo OnPlayerDisconnect_Err
     If EnableAnticheat Then
         Call UnRegisterClient(UserIndex)
     End If
+    Exit Sub
+OnPlayerDisconnect_Err:
+    Call TraceError(Err.Number, Err.Description, "AntiCheat.OnPlayerDisconnect", Erl)
 End Sub
