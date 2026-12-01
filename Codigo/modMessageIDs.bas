@@ -1555,3 +1555,4 @@ Public Const MSG_RAW_FOOD_MUST_COOK         As Integer = 2345
 Public Const MSG_CAMPFIRE_TOO_CLOSE         As Integer = 2346
 
 Public Const MSG_CAPTURE_REMOVED_ODD_PLAYER As Integer = 2348
+Public Const MSG_CANNOT_HEAL_HOSTILE_NPC    As Integer = 2349
