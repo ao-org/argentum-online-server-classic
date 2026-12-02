@@ -1021,6 +1021,10 @@ Public Function UserSupportsHooHouseDoorActions(ByVal UserIndex As Integer) As B
         UserSupportsHooCapability(UserIndex, HOO_CAP_HOUSE_DOOR_ACTIONS_V1)
 End Function
 
+Public Function UserSupportsStreamerBadges(ByVal UserIndex As Integer) As Boolean
+    UserSupportsStreamerBadges = UserSupportsHooCapability(UserIndex, HOO_CAP_STREAMER_BADGES_V1)
+End Function
+
 Public Function ResolveHooTargetedSpellNpc(ByVal TargetCharacterIndex As Integer) As Integer
     If TargetCharacterIndex < LBound(CharList) Or TargetCharacterIndex > UBound(CharList) Then Exit Function
     Dim NpcIndex As Integer
@@ -1255,6 +1259,7 @@ Public Function AcceptedHooCapabilityMask(ByVal ProtocolVersion As Byte, ByVal R
     If IsFeatureEnabled(HOO_FEATURE_HOUSE_DOOR_ACTIONS_V1) Then
         SupportedMask = SupportedMask Or HOO_CAP_HOUSE_DOOR_ACTIONS_V1
     End If
+    SupportedMask = SupportedMask Or HOO_CAP_STREAMER_BADGES_V1
     AcceptedHooCapabilityMask = RequestedMask And SupportedMask
 End Function
 
@@ -1278,6 +1283,9 @@ Private Sub HandleHooClientCapabilities(ByVal UserIndex As Integer)
         " protocol=" & CStr(ProtocolVersion) & _
         " requested=" & CStr(RequestedMask) & _
         " accepted=" & CStr(AcceptedMask))
+    If UserSupportsStreamerBadges(UserIndex) Then
+        Call SendCurrentStreamerBadges(UserIndex)
+    End If
     Call MaybeSendRemortState(UserIndex)
     Exit Sub
 HandleHooClientCapabilities_Err:

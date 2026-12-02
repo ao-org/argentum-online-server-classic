@@ -496,8 +496,11 @@ Private Sub UpdateOnlineStreamerBadges(ByVal AccountID As Long, ByVal StreamerFl
             UserList(userIndex).StreamerFlagsLoaded = True
 
             If UserList(userIndex).Char.charindex > 0 Then
-                Call modSendData.SendData(SendTarget.ToIndex, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
-                Call modSendData.SendData(SendTarget.ToPCAreaButIndex, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
+                If UserSupportsStreamerBadges(userIndex) Then
+                    Call modSendData.SendData(SendTarget.ToIndex, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
+                    Call modSendData.SendData(SendTarget.ToStreamerBadgeAreaButIndex, userIndex, PrepareMessageStreamerBadge( _
+                            UserList(userIndex).Char.charindex, StreamerFlags))
+                End If
             End If
         End If
     Next userIndex
@@ -511,6 +514,46 @@ UpdateOnlineStreamerBadges_Err:
     errorDescription = Err.Description
     Call TraceError(errorNumber, errorDescription, "ModStreamer.UpdateOnlineStreamerBadges", Erl)
     Call Err.Raise(errorNumber, "ModStreamer.UpdateOnlineStreamerBadges", errorDescription)
+End Sub
+
+Public Sub SendCurrentStreamerBadges(ByVal UserIndex As Integer)
+    On Error GoTo SendCurrentStreamerBadges_Err
+
+    Dim sourceIndex As Integer
+    Dim map As Integer
+
+    If Not UserSupportsStreamerBadges(UserIndex) Then Exit Sub
+    If Not UserList(UserIndex).flags.UserLogged Then Exit Sub
+
+    map = UserList(UserIndex).pos.Map
+    If Not MapaValido(map) Then Exit Sub
+
+    For sourceIndex = 1 To LastUser
+        If UserList(sourceIndex).flags.UserLogged And UserList(sourceIndex).Char.charindex > 0 Then
+            If UserList(sourceIndex).pos.Map = map Then
+                If (UserList(UserIndex).AreasInfo.AreaReciveX And UserList(sourceIndex).AreasInfo.AreaPerteneceX) <> 0 And _
+                        (UserList(UserIndex).AreasInfo.AreaReciveY And UserList(sourceIndex).AreasInfo.AreaPerteneceY) <> 0 Then
+                    If UserList(sourceIndex).flags.AdminInvisible = 0 Or CanUserSeeAdminInvisible(UserIndex, sourceIndex) Then
+                        Call EnsureStreamerBadgeFlagsLoaded(sourceIndex)
+                        If UserList(sourceIndex).StreamerFlags <> 0 Then
+                            Call modSendData.SendData(SendTarget.ToIndex, UserIndex, PrepareMessageStreamerBadge( _
+                                    UserList(sourceIndex).Char.charindex, UserList(sourceIndex).StreamerFlags))
+                        End If
+                    End If
+                End If
+            End If
+        End If
+    Next sourceIndex
+
+    Exit Sub
+
+SendCurrentStreamerBadges_Err:
+    Dim errorNumber As Long
+    Dim errorDescription As String
+    errorNumber = Err.Number
+    errorDescription = Err.Description
+    Call TraceError(errorNumber, errorDescription, "ModStreamer.SendCurrentStreamerBadges", Erl)
+    Call Err.Raise(errorNumber, "ModStreamer.SendCurrentStreamerBadges", errorDescription)
 End Sub
 
 Private Function GetAccountStreamerFlags(ByVal AccountID As Long) As Byte

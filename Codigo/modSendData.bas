@@ -63,6 +63,7 @@ Public Enum SendTarget
     ToJugadoresCaptura
     ToGroup
     ToGroupButIndex
+    ToStreamerBadgeAreaButIndex
 End Enum
 
 Private Function SendTargetToString(ByVal sndRoute As SendTarget) As String
@@ -103,6 +104,7 @@ Private Function SendTargetToString(ByVal sndRoute As SendTarget) As String
         Case SendTarget.ToJugadoresCaptura: SendTargetToString = "ToJugadoresCaptura"
         Case SendTarget.ToGroup: SendTargetToString = "ToGroup"
         Case SendTarget.ToGroupButIndex: SendTargetToString = "ToGroupButIndex"
+        Case SendTarget.ToStreamerBadgeAreaButIndex: SendTargetToString = "ToStreamerBadgeAreaButIndex"
         Case Else: SendTargetToString = "Unknown"
     End Select
 End Function
@@ -317,6 +319,8 @@ Public Sub SendData(ByVal sndRoute As SendTarget, ByVal sndIndex As Integer, Opt
             Call SendToGroup(sndIndex, Buffer)
         Case SendTarget.ToGroupButIndex
             Call SendToGroupButIndex(sndIndex, Buffer)
+        Case SendTarget.ToStreamerBadgeAreaButIndex
+            Call SendToStreamerBadgeAreaButIndex(sndIndex, Buffer, ValidateInvi)
     End Select
 SendData_Err:
     If Not Buffer Is Nothing Then
@@ -582,6 +586,55 @@ SendToSuperioresArea_Err:
 SendToUserAreaButindex_Err:
         Call TraceError(Err.Number, Err.Description, "modSendData.SendToUserAreaButindex", Erl)
     End Sub
+
+    #If DIRECT_PLAY = 0 Then
+        Private Sub SendToStreamerBadgeAreaButIndex(ByVal UserIndex As Integer, ByVal Buffer As Network.Writer, Optional ByVal ValidateInvi As Boolean = False)
+        #Else
+            Private Sub SendToStreamerBadgeAreaButIndex(ByVal UserIndex As Integer, ByVal Buffer As clsNetWriter, Optional ByVal ValidateInvi As Boolean = False)
+            #End If
+            On Error GoTo SendToStreamerBadgeAreaButIndex_Err
+
+            Dim LoopC As Long
+            Dim tempIndex As Integer
+            Dim Map As Integer
+            Dim AreaX As Integer
+            Dim AreaY As Integer
+            Dim enviaDatos As Boolean
+
+            If UserIndex = 0 Then Exit Sub
+            Map = UserList(UserIndex).pos.Map
+            AreaX = UserList(UserIndex).AreasInfo.AreaPerteneceX
+            AreaY = UserList(UserIndex).AreasInfo.AreaPerteneceY
+            If Not MapaValido(Map) Then Exit Sub
+
+            For LoopC = 1 To ConnGroups(Map).CountEntrys
+                tempIndex = ConnGroups(Map).UserEntrys(LoopC)
+                If tempIndex <> UserIndex And UserSupportsStreamerBadges(tempIndex) Then
+                    If UserList(tempIndex).AreasInfo.AreaReciveX And AreaX Then
+                        If UserList(tempIndex).AreasInfo.AreaReciveY And AreaY Then
+                            If UserList(tempIndex).ConnectionDetails.ConnIDValida Then
+                                enviaDatos = True
+                                If UserList(UserIndex).flags.AdminInvisible = 1 Then
+                                    enviaDatos = CanUserSeeAdminInvisible(tempIndex, UserIndex)
+                                ElseIf Not EsGM(tempIndex) And ValidateInvi Then
+                                    If UserList(UserIndex).flags.invisible + UserList(UserIndex).flags.Oculto > 0 Then
+                                        If Distancia(UserList(UserIndex).pos, UserList(tempIndex).pos) > DISTANCIA_ENVIO_DATOS And _
+                                                UserList(UserIndex).Counters.timeFx + UserList(UserIndex).Counters.timeChat = 0 Then
+                                            enviaDatos = False
+                                        End If
+                                    End If
+                                End If
+                                If enviaDatos Then Call modNetwork.Send(tempIndex, Buffer)
+                            End If
+                        End If
+                    End If
+                End If
+            Next LoopC
+            Exit Sub
+
+    SendToStreamerBadgeAreaButIndex_Err:
+            Call TraceError(Err.Number, Err.Description, "modSendData.SendToStreamerBadgeAreaButIndex", Erl)
+        End Sub
 
 #If DIRECT_PLAY = 0 Then
     Private Function CanSendToUser(ByRef SourceUser As t_User, _
