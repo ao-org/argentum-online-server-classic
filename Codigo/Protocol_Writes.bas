@@ -1024,11 +1024,11 @@ Public Sub WriteCharacterCreate(ByVal UserIndex As Integer, _
                                 ByVal DM_Aura As String, _
                                 ByVal RM_Aura As String, _
                                 ByVal Otra_Aura As String, _
-                                ByVal Escudo_Aura As String, ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, Optional ByVal Idle As Boolean = False, Optional ByVal Navegando As Boolean = False, Optional ByVal tipoUsuario As e_TipoUsuario = 0, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0)
+                                ByVal Escudo_Aura As String, ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, Optional ByVal Idle As Boolean = False, Optional ByVal Navegando As Boolean = False, Optional ByVal tipoUsuario As e_TipoUsuario = 0, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0, Optional ByVal StreamerFlags As Byte = 0)
     On Error GoTo WriteCharacterCreate_Err
     Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageCharacterCreate(body, head, Heading, charindex, x, y, weapon, shield, Cart, BackPack, FX, FXLoops, helmet, name, _
             Status, privileges, ParticulaFx, Head_Aura, Arma_Aura, Body_Aura, DM_Aura, RM_Aura, Otra_Aura, Escudo_Aura, speeding, EsNPC, appear, group_index, clan_index, _
-                        clan_nivel, UserMinHp, UserMaxHp, UserMinMAN, UserMaxMAN, Simbolo, Idle, Navegando, tipoUsuario, TeamCaptura, TieneBandera, NpcNum, ClanAlineacion))
+                        clan_nivel, UserMinHp, UserMaxHp, UserMinMAN, UserMaxMAN, Simbolo, Idle, Navegando, tipoUsuario, TeamCaptura, TieneBandera, NpcNum, ClanAlineacion, StreamerFlags))
     Exit Sub
 WriteCharacterCreate_Err:
     Call Writer.Clear
@@ -1042,16 +1042,6 @@ Public Sub WriteCharacterUpdateFlag(ByVal UserIndex As Integer, ByVal Flag As By
 WriteCharacterUpdateFlag_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteCharacterUpdateFlag", Erl)
-End Sub
-
-Public Sub WriteCharacterStreamerBadge(ByVal SendIndex As Integer, ByVal charindex As Integer, ByVal StreamerFlags As Byte)
-    On Error GoTo WriteCharacterStreamerBadge_Err
-    Call modSendData.SendData(ToIndex, SendIndex, PrepareMessageStreamerBadge(charindex, StreamerFlags))
-    Exit Sub
-
-WriteCharacterStreamerBadge_Err:
-    Call Writer.Clear
-    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteCharacterStreamerBadge", Erl)
 End Sub
 
 Public Sub WriteForceCharMove(ByVal UserIndex As Integer, ByVal Direccion As e_Heading)
@@ -4204,7 +4194,7 @@ Public Function PrepareMessageCharacterCreate(ByVal body As Integer, _
                                               ByVal RM_Aura As String, _
                                               ByVal Otra_Aura As String, _
                                               ByVal Escudo_Aura As String, _
-                                              ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, ByVal Idle As Boolean, ByVal Navegando As Boolean, ByVal tipoUsuario As e_TipoUsuario, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0)
+                                              ByVal speeding As Single, ByVal EsNPC As Byte, ByVal appear As Byte, ByVal group_index As Integer, ByVal clan_index As Integer, ByVal clan_nivel As Byte, ByVal UserMinHp As Long, ByVal UserMaxHp As Long, ByVal UserMinMAN As Long, ByVal UserMaxMAN As Long, ByVal Simbolo As Byte, ByVal Idle As Boolean, ByVal Navegando As Boolean, ByVal tipoUsuario As e_TipoUsuario, Optional ByVal TeamCaptura As Byte = 0, Optional ByVal TieneBandera As Byte = 0, Optional ByVal NpcNum As Integer = 0, Optional ByVal ClanAlineacion As Byte = 0, Optional ByVal StreamerFlags As Byte = 0)
     On Error GoTo PrepareMessageCharacterCreate_Err
     Call Writer.WriteInt16(ServerPacketID.eCharacterCreate)
     Call Writer.WriteInt16(charindex)
@@ -4252,6 +4242,7 @@ Public Function PrepareMessageCharacterCreate(ByVal body As Integer, _
     Call Writer.WriteInt8(TieneBandera)
     Call Writer.WriteInt16(NpcNum)
     Call Writer.WriteInt8(ClanAlineacion)
+    Call Writer.WriteInt8(StreamerFlags)
     Exit Function
 PrepareMessageCharacterCreate_Err:
     Call Writer.Clear

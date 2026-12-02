@@ -141,6 +141,15 @@ Private Sub ShowStreamerStatus(ByVal UserIndex As Integer)
     On Error GoTo ShowStreamerStatus_Err
 
     Dim RS As ADODB.Recordset
+    Dim accountId As Long
+    Dim streamerFlags As Byte
+
+    accountId = UserList(UserIndex).AccountID
+    If accountId > 0 Then
+        streamerFlags = GetAccountStreamerFlags(accountId)
+        Call UpdateOnlineStreamerBadges(accountId, streamerFlags)
+    End If
+
     Set RS = Query("SELECT platform, channel_name, is_verified, requested_at < CAST(STRFTIME('%s','now') AS INTEGER) - ? AS is_expired FROM account_streamer_link WHERE account_id = ? ORDER BY platform;", STREAMER_REQUEST_TTL_SECONDS, UserList(UserIndex).AccountID)
     If RS Is Nothing Then
         Call WriteConsoleMsg(UserIndex, "No se pudo consultar el estado de tus canales.", e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
