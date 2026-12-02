@@ -496,7 +496,8 @@ Private Sub UpdateOnlineStreamerBadges(ByVal AccountID As Long, ByVal StreamerFl
             UserList(userIndex).StreamerFlagsLoaded = True
 
             If UserList(userIndex).Char.charindex > 0 Then
-                Call modSendData.SendData(SendTarget.ToPCArea, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
+                Call modSendData.SendData(SendTarget.ToIndex, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
+                Call modSendData.SendData(SendTarget.ToPCAreaButIndex, userIndex, PrepareMessageStreamerBadge(UserList(userIndex).Char.charindex, StreamerFlags))
             End If
         End If
     Next userIndex
