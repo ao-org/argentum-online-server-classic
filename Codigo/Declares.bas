@@ -3161,6 +3161,9 @@ Public Type t_HooClientCapabilities
     CapabilityMask As Long
 End Type
 
+Public Const STREAMER_BADGE_TWITCH As Byte = 1
+Public Const STREAMER_BADGE_KICK As Byte = 2
+
 'Tipo de los Usuarios
 Public Type t_User
     name As String
@@ -3176,6 +3179,10 @@ Public Type t_User
     AccountCollectibleCardBitArray(1 To 128) As Byte
     AccountCollectibleCardQuantities(1 To 1024) As Byte
     AccountID As Long
+    StreamerFlags As Byte
+    StreamerFlagsAccountID As Long
+    StreamerFlagsLoaded As Boolean
+    StreamerCommandLastAt As Single
     Grupo As Tgrupo
     showName As Boolean 'Permite que los GMs oculten su nick con el comando /SHOWNAME
     Char As t_Char 'Define la apariencia

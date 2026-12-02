@@ -232,6 +232,7 @@ Public Enum ServerPacketID
     eAutoCombatState
     eCampfireState
     eCampfireExtinguished
+    eStreamerBadge
     eMaxPacket
     [PacketCount]
 End Enum
@@ -564,6 +565,7 @@ Public Enum ClientPacketID
     eCampfireAddCoal
     eCampfireExtinguish
     eCampfireCancelCook
+    eStreamerCommand
     eMaxPacket
     [PacketCount]
 End Enum

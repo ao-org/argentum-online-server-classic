@@ -75,6 +75,7 @@ Module=ModInvasion; Codigo\ModInvasion.bas
 Module=AI; Codigo\AI_NPC.bas
 Module=Database_Queries; Codigo\Database_Queries.bas
 Module=Protocol_Writes; Codigo\Protocol_Writes.bas
+Module=ModStreamer; Codigo\ModStreamer.bas
 Class=clsIniManager; Codigo\clsIniManager.cls
 Module=Penas; Codigo\Penas.bas
 Class=clsCrafteo; Codigo\clsCrafteo.cls

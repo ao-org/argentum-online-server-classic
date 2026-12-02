@@ -949,6 +949,8 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
             Call HandleHooHouseDoorAction(UserIndex)
         Case ClientPacketID.eToggleAutoCombat
             Call HandleToggleAutoCombat(UserIndex)
+        Case ClientPacketID.eStreamerCommand
+            Call HandleStreamerCommand(UserIndex, reader.ReadString8())
             #If PYMMO = 0 Then
             Case ClientPacketID.eCreateAccount
                 Call HandleCreateAccount(ConnectionID)
@@ -1403,6 +1405,7 @@ End Sub
         End If
         Set Result = Query("SELECT id FROM account WHERE email=?", username)
         UserList(UserIndex).AccountID = Result!Id
+        UserList(UserIndex).StreamerFlagsLoaded = False
         Dim Personajes() As t_PersonajeCuenta
         Call WriteAccountCharacterList(UserIndex, Personajes, 0)
         Exit Sub
@@ -1436,6 +1439,7 @@ Private Sub HandleLoginAccount(ByVal ConnectionID As Long)
         Exit Sub
     End If
     UserList(UserIndex).AccountID = Result!Id
+    UserList(UserIndex).StreamerFlagsLoaded = False
     Dim Personajes(1 To 10) As t_PersonajeCuenta
     Dim count               As Long
     count = GetPersonajesCuentaDatabase(Result!Id, Personajes)
@@ -1743,6 +1747,7 @@ Private Sub HandleLoginNewChar(ByVal ConnectionID As Long)
         sName = Stress_NextName()
 
         UserList(UI).AccountID = -9999               ' sentinel for ephemerals
+        UserList(UI).StreamerFlagsLoaded = False
         UserList(UI).encrypted_session_token = encrypted_session_token
         UserList(UI).decrypted_session_token = "STRESS"
         UserList(UI).public_key = String$(16, "S")   ' harmless filler
@@ -1818,6 +1823,7 @@ Private Sub HandleLoginNewChar(ByVal ConnectionID As Long)
         End If
     End If
     UserList(UserIndex).AccountID = -1
+    UserList(UserIndex).StreamerFlagsLoaded = False
     If Not EntrarCuenta(UserIndex, CuentaEmail) Then
         Call CloseSocket(UserIndex)
         Exit Sub

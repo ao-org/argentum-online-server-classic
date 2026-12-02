@@ -820,6 +820,8 @@ Sub ResetBasicUserInfo(ByVal UserIndex As Integer)
         .Cuenta = vbNullString
         .Id = -1
         .AccountID = -1
+        .StreamerFlagsLoaded = False
+        .StreamerCommandLastAt = 0
         .Desc = vbNullString
         .DescRM = vbNullString
         .pos.Map = 0

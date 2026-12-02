@@ -776,6 +776,7 @@ Public Function EnterAccountDatabase(ByVal UserIndex As Integer, ByVal CuentaEma
         Exit Function
     End If
     UserList(UserIndex).AccountID = RS!Id
+    UserList(UserIndex).StreamerFlagsLoaded = False
     UserList(UserIndex).Cuenta = CuentaEmail
     UserList(UserIndex).Email = CuentaEmail
     EnterAccountDatabase = True

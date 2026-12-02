@@ -1044,6 +1044,16 @@ WriteCharacterUpdateFlag_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteCharacterUpdateFlag", Erl)
 End Sub
 
+Public Sub WriteCharacterStreamerBadge(ByVal SendIndex As Integer, ByVal charindex As Integer, ByVal StreamerFlags As Byte)
+    On Error GoTo WriteCharacterStreamerBadge_Err
+    Call modSendData.SendData(ToIndex, SendIndex, PrepareMessageStreamerBadge(charindex, StreamerFlags))
+    Exit Sub
+
+WriteCharacterStreamerBadge_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteCharacterStreamerBadge", Erl)
+End Sub
+
 Public Sub WriteForceCharMove(ByVal UserIndex As Integer, ByVal Direccion As e_Heading)
     On Error GoTo WriteForceCharMove_Err
     Call modSendData.SendData(ToIndex, UserIndex, PrepareMessageForceCharMove(Direccion))
@@ -4246,6 +4256,18 @@ Public Function PrepareMessageCharacterCreate(ByVal body As Integer, _
 PrepareMessageCharacterCreate_Err:
     Call Writer.Clear
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageCharacterCreate", Erl)
+End Function
+
+Public Function PrepareMessageStreamerBadge(ByVal charindex As Integer, ByVal StreamerFlags As Byte) As String
+    On Error GoTo PrepareMessageStreamerBadge_Err
+    Call Writer.WriteInt16(ServerPacketID.eStreamerBadge)
+    Call Writer.WriteInt16(charindex)
+    Call Writer.WriteInt8(StreamerFlags)
+    Exit Function
+
+PrepareMessageStreamerBadge_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageStreamerBadge", Erl)
 End Function
 
 ''
