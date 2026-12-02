@@ -402,6 +402,7 @@ Private Function test_suite_remort_capability_state() As Boolean
     Call RunTest("remort eligibility is read-only", test_remort_eligibility_is_read_only())
     Call RunTest("remort capability bit and reset", test_remort_capability_bit_and_reset())
     Call RunTest("streamer badge capability is negotiated", test_streamer_badge_capability())
+    Call RunTest("streamer channel URLs preserve description fields", test_streamer_channel_urls())
     Call RunTest("remort packet is appended", CInt(ServerPacketID.eRemortState) = CInt(ServerPacketID.eShowPickUpObj) + 1)
     Call RunTest("remort operation packet IDs are appended", CInt(ServerPacketID.eRemortResult) = CInt(ServerPacketID.eRemortState) + 1 And CInt(ClientPacketID.eRequestRemort) = CInt(ClientPacketID.eHooClientCapabilities) + 1)
     Call RunTest("targeted spell packet IDs are appended", CInt(ServerPacketID.eHooTargetedSpellCastResult) = CInt(ServerPacketID.eRemortResult) + 1 And CInt(ClientPacketID.eHooTargetedSpellCast) = CInt(ClientPacketID.eRequestRemort) + 1)
@@ -423,6 +424,13 @@ Private Function test_streamer_badge_capability() As Boolean
             HOO_CAP_STREAMER_BADGES_V1 = &H10& And _
             AcceptedHooCapabilityMask(HOO_CAP_PROTOCOL_VERSION, HOO_CAP_STREAMER_BADGES_V1) = HOO_CAP_STREAMER_BADGES_V1 And _
             AcceptedHooCapabilityMask(HOO_CAP_PROTOCOL_VERSION + 1, HOO_CAP_STREAMER_BADGES_V1) = 0
+End Function
+
+Private Function test_streamer_channel_urls() As Boolean
+    test_streamer_channel_urls = _
+            ModStreamer.GetStreamerChannelUrl(1, "canal") = "https://twitch.tv/canal" And _
+            ModStreamer.GetStreamerChannelUrl(2, "canal") = "https://kick.com/canal" And _
+            ModStreamer.GetStreamerChannelUrl(1, "canal-en-vivo") = "https://twitch.tv/canal%2Den%2Dvivo"
 End Function
 
 Private Function test_house_door_packet_ids_and_capability() As Boolean

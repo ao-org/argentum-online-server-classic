@@ -1850,6 +1850,8 @@ Public Function PrepareUserStatusEffectMsgsForPlayers(ByVal targetUserIndex As I
                                                       ByRef fontType As e_FontTypeNames) As String
     On Error GoTo PrepareUserStatusEffectMsgsForPlayers_Err
     Dim extraStrings As String
+    Dim targetDescription As String
+    Dim streamerDescription As String
     With UserList(targetUserIndex)
         extraStrings = extraStrings & .name & "-"
         If Len(.Alias) > 0 Then
@@ -1857,8 +1859,13 @@ Public Function PrepareUserStatusEffectMsgsForPlayers(ByVal targetUserIndex As I
         Else
             extraStrings = extraStrings & "-"
         End If
-        If Len(.Desc) > 0 Then
-            extraStrings = extraStrings & .Desc & "-"
+        targetDescription = .Desc
+        If .StreamerFlags <> 0 Then
+            streamerDescription = ModStreamer.GetAccountStreamerDescription(.AccountID)
+            If LenB(streamerDescription) > 0 Then targetDescription = streamerDescription
+        End If
+        If Len(targetDescription) > 0 Then
+            extraStrings = extraStrings & targetDescription & "-"
         Else
             extraStrings = extraStrings & "-"
         End If

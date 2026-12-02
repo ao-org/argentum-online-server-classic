@@ -129,6 +129,43 @@ EnsureStreamerBadgeFlagsLoaded_Err:
     Call Err.Raise(errorNumber, "ModStreamer.EnsureStreamerBadgeFlagsLoaded", errorDescription)
 End Sub
 
+Public Function GetAccountStreamerDescription(ByVal AccountID As Long) As String
+    On Error GoTo GetAccountStreamerDescription_Err
+
+    Dim RS As ADODB.Recordset
+    Dim channelUrl As String
+
+    If AccountID <= 0 Then Exit Function
+
+    Set RS = Query("SELECT platform, channel_name FROM account_streamer_link WHERE account_id = ? AND is_verified = 1 ORDER BY platform;", AccountID)
+    If RS Is Nothing Then
+        Call Err.Raise(vbObjectError + 2102, "ModStreamer.GetAccountStreamerDescription", "Unable to load verified streamer channels.")
+    End If
+
+    Do While Not RS.EOF
+        channelUrl = GetStreamerChannelUrl(CByte(RS!platform), CStr(RS!channel_name))
+        If LenB(channelUrl) > 0 Then
+            If LenB(GetAccountStreamerDescription) > 0 Then GetAccountStreamerDescription = GetAccountStreamerDescription & " | "
+            GetAccountStreamerDescription = GetAccountStreamerDescription & channelUrl
+        End If
+        Call RS.MoveNext
+    Loop
+
+    Call RS.Close
+    Exit Function
+
+GetAccountStreamerDescription_Err:
+    Dim errorNumber As Long
+    Dim errorDescription As String
+    errorNumber = Err.Number
+    errorDescription = Err.Description
+    If Not RS Is Nothing Then
+        If RS.State <> adStateClosed Then Call RS.Close
+    End If
+    Call TraceError(errorNumber, errorDescription, "ModStreamer.GetAccountStreamerDescription", Erl)
+    Call Err.Raise(errorNumber, "ModStreamer.GetAccountStreamerDescription", errorDescription)
+End Function
+
 Private Sub ShowStreamerHelp(ByVal UserIndex As Integer)
     Call WriteConsoleMsg(UserIndex, "Vincula canales verificados con /streamer twitch <canal> o /streamer kick <canal>.", e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
     Call WriteConsoleMsg(UserIndex, "Consulta /streamer estado; cancela con /streamer cancelar <plataforma> o desvincula con /streamer quitar <plataforma>.", e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
@@ -642,6 +679,30 @@ Private Function GetStreamerPlatformName(ByVal PlatformID As Byte) As String
         Case Else
             GetStreamerPlatformName = "desconocida"
     End Select
+End Function
+
+Public Function GetStreamerChannelUrl(ByVal PlatformID As Byte, ByVal ChannelName As String) As String
+    On Error GoTo GetStreamerChannelUrl_Err
+
+    Dim encodedChannelName As String
+    encodedChannelName = Replace(ChannelName, "-", "%2D")
+
+    Select Case PlatformID
+        Case STREAMER_PLATFORM_TWITCH
+            GetStreamerChannelUrl = "https://twitch.tv/" & encodedChannelName
+        Case STREAMER_PLATFORM_KICK
+            GetStreamerChannelUrl = "https://kick.com/" & encodedChannelName
+    End Select
+
+    Exit Function
+
+GetStreamerChannelUrl_Err:
+    Dim errorNumber As Long
+    Dim errorDescription As String
+    errorNumber = Err.Number
+    errorDescription = Err.Description
+    Call TraceError(errorNumber, errorDescription, "ModStreamer.GetStreamerChannelUrl", Erl)
+    Call Err.Raise(errorNumber, "ModStreamer.GetStreamerChannelUrl", errorDescription)
 End Function
 
 Private Function IsValidStreamerChannel(ByVal ChannelName As String) As Boolean
