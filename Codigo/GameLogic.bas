@@ -341,6 +341,9 @@ Public Sub DoTileEvents(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal 
             If MapData(x, y, Map).trigger = AUTORESU Then
                 Call ResucitarOCurar(UserIndex)
             End If
+            If MapData(x, y, Map).trigger = e_Trigger.DUELO_SANGRE Then
+                Call HandleBloodDuelTile(UserIndex)
+            End If
             If MapData(x, y, Map).ObjInfo.ObjIndex > 0 Then
                 EsTeleport = ObjData(MapData(x, y, Map).ObjInfo.ObjIndex).OBJType = e_OBJType.otTeleport
             End If

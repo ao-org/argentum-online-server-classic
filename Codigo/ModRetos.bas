@@ -42,6 +42,29 @@ Public Retos          As t_Retos
 ' Clave: índice del oferente. Valor: su nombre, para validar que el slot siga siendo suyo al salir de la cola
 Private ListaDeEspera As New Dictionary
 
+Private Const BLOOD_DUEL_SLOT_COUNT        As Byte = 2
+Private Const BLOOD_DUEL_WAIT_SECONDS      As Long = 5
+Private Const MILLISECONDS_PER_SECOND      As Long = 1000
+Private Const BLOOD_DUEL_NO_POTION_LIMIT   As Integer = -1
+Private Const TICK_COUNT_MASK              As Long = &H7FFFFFFF
+
+Private Type t_BloodDuel
+    Map                                As Integer
+    SlotX(1 To BLOOD_DUEL_SLOT_COUNT)  As Byte
+    SlotY(1 To BLOOD_DUEL_SLOT_COUNT)  As Byte
+    winnerPos                          As t_WorldPos
+    loserPos                           As t_WorldPos
+    Slots(1 To BLOOD_DUEL_SLOT_COUNT)  As t_UserReference
+    StartTick                          As Long
+    Counting                           As Boolean
+    LastJoinedSlot                     As Byte
+    RejectedUser(1 To BLOOD_DUEL_SLOT_COUNT) As Integer
+End Type
+
+Private BloodDuels()   As t_BloodDuel
+Private BloodDuelCount As Integer
+Private BloodDuelFee   As Long
+
 Public Sub CargarInfoRetos()
     On Error GoTo CargarInfoRetos_Err
     Dim File As clsIniManager
@@ -80,6 +103,7 @@ Public Sub CargarInfoRetos()
             End With
         Next
     End With
+    Call LoadBloodDuels(File)
     Set File = Nothing
     Exit Sub
 CargarInfoRetos_Err:
@@ -374,6 +398,8 @@ Private Sub IniciarReto(ByVal Oferente As Integer, ByVal Sala As Integer)
         .Apuesta = Apuesta
         .TiempoRestante = Retos.DuracionMaxima
         .CaenItems = UserList(Oferente).flags.SolicitudReto.CaenItems
+        .EsDueloSangre = False
+        .DueloSangreIndex = 0
         Dim tUser As t_UserReference
         For i = 0 To UBound(.Jugadores)
             tUser = .Jugadores(i)
@@ -468,7 +494,7 @@ Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoR
             .Puntaje = .Puntaje - 1
         End If
         ' Si terminó la última ronda o algún equipo ya tiene las victorias necesarias
-        If .Ronda >= RONDAS_MAXIMAS Or Abs(.Puntaje) >= VICTORIAS_PARA_GANAR Then
+        If .EsDueloSangre Or .Ronda >= RONDAS_MAXIMAS Or Abs(.Puntaje) >= VICTORIAS_PARA_GANAR Then
             Call FinalizarReto(Sala, False)
             Exit Sub
         End If
@@ -504,6 +530,10 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
     Dim todosAptos        As Boolean
     Dim liberarSala       As Boolean
     Dim ganador           As e_EquipoReto
+    If Retos.Salas(Sala).EsDueloSangre Then
+        Call FinishBloodDuel(Sala)
+        Exit Sub
+    End If
     With Retos.Salas(Sala)
         ' Un reto se finaliza una sola vez: evita pagar el pozo de nuevo
         If .Fase <> e_FaseReto.EnJuego Then Exit Sub
@@ -1275,3 +1305,386 @@ Private Function AreAllChallengersEloEligible(ByVal Sala As Integer) As Boolean
 AreAllChallengersEloEligible_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.AreAllChallengersEloEligible", Erl)
 End Function
+
+Private Sub LoadBloodDuels(ByVal File As clsIniManager)
+    On Error GoTo LoadBloodDuels_Err
+    Dim DuelIndex   As Integer
+    Dim duelCount   As Integer
+    Dim sectionName As String
+    BloodDuelCount = 0
+    BloodDuelFee = val(File.GetValue("DuelosSangre", "Costo"))
+    If BloodDuelFee < 0 Then BloodDuelFee = 0
+    duelCount = val(File.GetValue("DuelosSangre", "Cantidad"))
+    If duelCount <= 0 Then Exit Sub
+    ReDim BloodDuels(1 To duelCount)
+    For DuelIndex = 1 To duelCount
+        sectionName = "DueloSangre" & DuelIndex
+        With BloodDuels(DuelIndex)
+            .Map = val(File.GetValue(sectionName, "Mapa"))
+            .SlotX(1) = val(File.GetValue(sectionName, "Sangre1X"))
+            .SlotY(1) = val(File.GetValue(sectionName, "Sangre1Y"))
+            .SlotX(2) = val(File.GetValue(sectionName, "Sangre2X"))
+            .SlotY(2) = val(File.GetValue(sectionName, "Sangre2Y"))
+            .winnerPos.Map = val(File.GetValue(sectionName, "GanadorMapa"))
+            .winnerPos.x = val(File.GetValue(sectionName, "GanadorX"))
+            .winnerPos.y = val(File.GetValue(sectionName, "GanadorY"))
+            .loserPos.Map = val(File.GetValue(sectionName, "PerdedorMapa"))
+            .loserPos.x = val(File.GetValue(sectionName, "PerdedorX"))
+            .loserPos.y = val(File.GetValue(sectionName, "PerdedorY"))
+        End With
+        Call ValidateBloodDuelConfig(DuelIndex)
+    Next
+    BloodDuelCount = duelCount
+    Exit Sub
+LoadBloodDuels_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.LoadBloodDuels", Erl)
+End Sub
+
+Private Sub ValidateBloodDuelConfig(ByVal DuelIndex As Integer)
+    On Error GoTo ValidateBloodDuelConfig_Err
+    Dim SlotIndex As Byte
+    With BloodDuels(DuelIndex)
+        For SlotIndex = 1 To BLOOD_DUEL_SLOT_COUNT
+            If Not InMapBounds(.Map, .SlotX(SlotIndex), .SlotY(SlotIndex)) Then
+                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & SlotIndex & " fuera del mapa")
+            ElseIf MapData(.SlotX(SlotIndex), .SlotY(SlotIndex), .Map).trigger <> e_Trigger.DUELO_SANGRE Then
+                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & SlotIndex & " no tiene el trigger DUELO_SANGRE")
+            End If
+        Next
+        If Not InMapBounds(.winnerPos.Map, .winnerPos.x, .winnerPos.y) Then
+            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de ganador invalida")
+        End If
+        If Not InMapBounds(.loserPos.Map, .loserPos.x, .loserPos.y) Then
+            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de perdedor invalida")
+        End If
+    End With
+    Exit Sub
+ValidateBloodDuelConfig_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ValidateBloodDuelConfig", Erl)
+End Sub
+
+Private Function FindBloodDuelAt(ByVal Map As Integer, ByVal x As Integer, ByVal y As Integer, ByRef SlotIndex As Byte) As Integer
+    On Error GoTo FindBloodDuelAt_Err
+    Dim DuelIndex As Integer
+    Dim slotCheck As Byte
+    SlotIndex = 0
+    For DuelIndex = 1 To BloodDuelCount
+        With BloodDuels(DuelIndex)
+            If .Map = Map Then
+                For slotCheck = 1 To BLOOD_DUEL_SLOT_COUNT
+                    If .SlotX(slotCheck) = x And .SlotY(slotCheck) = y Then
+                        SlotIndex = slotCheck
+                        FindBloodDuelAt = DuelIndex
+                        Exit Function
+                    End If
+                Next
+            End If
+        End With
+    Next
+    Exit Function
+FindBloodDuelAt_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.FindBloodDuelAt", Erl)
+End Function
+
+Public Sub HandleBloodDuelTile(ByVal UserIndex As Integer)
+    On Error GoTo HandleBloodDuelTile_Err
+    Dim DuelIndex       As Integer
+    Dim SlotIndex       As Byte
+    Dim otherSlotIndex  As Byte
+    Dim otherReady      As Boolean
+    Dim currentTick     As Long
+    Dim waitSecondsStr  As String
+    Dim FirstUserIndex  As Integer
+    Dim SecondUserIndex As Integer
+    With UserList(UserIndex)
+        DuelIndex = FindBloodDuelAt(.pos.Map, .pos.x, .pos.y, SlotIndex)
+    End With
+    ' Trigger 42 que no figura en Retos.dat: se ignora
+    If DuelIndex = 0 Then Exit Sub
+    If Not CanStandForBloodDuel(UserIndex) Then Exit Sub
+    If Not HasBloodDuelFee(UserIndex) Then
+        Call RejectBloodDuelForFee(DuelIndex, SlotIndex, UserIndex)
+        Exit Sub
+    End If
+    otherSlotIndex = BLOOD_DUEL_SLOT_COUNT + 1 - SlotIndex
+    otherReady = IsBloodDuelSlotReady(DuelIndex, otherSlotIndex)
+    With BloodDuels(DuelIndex)
+        ' El rival dejó la sangre (caminando, muerto, teletransportado o desconectado)
+        If Not otherReady Then
+            If .Counting Then
+                Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_RIVAL_LEFT, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+                If IsValidUserRef(.Slots(otherSlotIndex)) Then
+                    Call WriteLocaleMsg(.Slots(otherSlotIndex).ArrayIndex, MSG_BLOOD_DUEL_YOU_LEFT, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+                End If
+                .Counting = False
+            End If
+            Call SetUserRef(.Slots(otherSlotIndex), 0)
+        End If
+        ' Toma del slot (una sola vez por llegada)
+        If Not IsValidUserRef(.Slots(SlotIndex)) Or .Slots(SlotIndex).ArrayIndex <> UserIndex Then
+            Call SetUserRef(.Slots(SlotIndex), UserIndex)
+            .LastJoinedSlot = SlotIndex
+            .RejectedUser(SlotIndex) = 0
+            .Counting = False
+            If Not otherReady Then
+                Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_WAITING_RIVAL, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+            End If
+        End If
+        If Not otherReady Then Exit Sub
+        currentTick = GetTickCountRaw() And TICK_COUNT_MASK
+        ' Se completó la pareja: arranca el conteo y se avisa a cada uno según quién llegó último
+        If Not .Counting Then
+            .StartTick = currentTick
+            .Counting = True
+            waitSecondsStr = CStr(BLOOD_DUEL_WAIT_SECONDS)
+            Call WriteLocaleMsg(.Slots(.LastJoinedSlot).ArrayIndex, MSG_BLOOD_DUEL_ARE_YOU_READY, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, waitSecondsStr)
+            Call WriteLocaleMsg(.Slots(BLOOD_DUEL_SLOT_COUNT + 1 - .LastJoinedSlot).ArrayIndex, MSG_BLOOD_DUEL_RIVAL_READY, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, waitSecondsStr)
+            Exit Sub
+        End If
+        ' Vuelta del contador de ticks: se reinicia la referencia
+        If currentTick < .StartTick Then
+            .StartTick = currentTick
+            Exit Sub
+        End If
+        If currentTick - .StartTick < BLOOD_DUEL_WAIT_SECONDS * MILLISECONDS_PER_SECOND Then Exit Sub
+        .Counting = False
+        FirstUserIndex = .Slots(1).ArrayIndex
+        SecondUserIndex = .Slots(2).ArrayIndex
+    End With
+    Call StartBloodDuel(DuelIndex, FirstUserIndex, SecondUserIndex)
+    Exit Sub
+HandleBloodDuelTile_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.HandleBloodDuelTile", Erl)
+End Sub
+
+Public Function IsBloodDuelRoom(ByVal Sala As Integer) As Boolean
+    On Error GoTo IsBloodDuelRoom_Err
+    If Sala <= 0 Or Sala > Retos.TotalSalas Then Exit Function
+    IsBloodDuelRoom = Retos.Salas(Sala).EsDueloSangre
+    Exit Function
+IsBloodDuelRoom_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsBloodDuelRoom", Erl)
+End Function
+
+Private Function CanStandForBloodDuel(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo CanStandForBloodDuel_Err
+    If UserList(UserIndex).flags.Muerto <> 0 Then Exit Function
+    If EsGM(UserIndex) Then Exit Function
+    If Not PuedeReto(UserIndex) Then Exit Function
+    CanStandForBloodDuel = True
+    Exit Function
+CanStandForBloodDuel_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.CanStandForBloodDuel", Erl)
+End Function
+
+Private Function IsBloodDuelSlotReady(ByVal DuelIndex As Integer, ByVal SlotIndex As Byte) As Boolean
+    On Error GoTo IsBloodDuelSlotReady_Err
+    Dim slotUserIndex As Integer
+    With BloodDuels(DuelIndex)
+        If Not IsValidUserRef(.Slots(SlotIndex)) Then Exit Function
+        slotUserIndex = .Slots(SlotIndex).ArrayIndex
+        If UserList(slotUserIndex).pos.Map <> .Map Then Exit Function
+        If UserList(slotUserIndex).pos.x <> .SlotX(SlotIndex) Then Exit Function
+        If UserList(slotUserIndex).pos.y <> .SlotY(SlotIndex) Then Exit Function
+    End With
+    If Not CanStandForBloodDuel(slotUserIndex) Then Exit Function
+    If Not HasBloodDuelFee(slotUserIndex) Then Exit Function
+    IsBloodDuelSlotReady = True
+    Exit Function
+IsBloodDuelSlotReady_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsBloodDuelSlotReady", Erl)
+End Function
+
+Private Function FindFreeChallengeRoom() As Integer
+    On Error GoTo FindFreeChallengeRoom_Err
+    Dim Sala As Integer
+    If Retos.SalasLibres <= 0 Then Exit Function
+    For Sala = 1 To Retos.TotalSalas
+        If Not Retos.Salas(Sala).EnUso Then
+            FindFreeChallengeRoom = Sala
+            Exit Function
+        End If
+    Next
+    Exit Function
+FindFreeChallengeRoom_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.FindFreeChallengeRoom", Erl)
+End Function
+
+Private Sub StartBloodDuel(ByVal DuelIndex As Integer, ByVal FirstUserIndex As Integer, ByVal SecondUserIndex As Integer)
+    On Error GoTo StartBloodDuel_Err
+    Dim Sala          As Integer
+    Dim indiceJugador As Integer
+    ' Sin sala libre no arranca: siguen parados y el conteo vuelve a correr
+    If Not HasBloodDuelFee(FirstUserIndex) Or Not HasBloodDuelFee(SecondUserIndex) Then Exit Sub
+    Sala = FindFreeChallengeRoom()
+    If Sala = 0 Then Exit Sub
+    With Retos.Salas(Sala)
+        .TamañoEquipoIzq = 1
+        .TamañoEquipoDer = 1
+        ReDim .Jugadores(0 To 1)
+        Call SetUserRef(.Jugadores(0), FirstUserIndex)
+        Call SetUserRef(.Jugadores(1), SecondUserIndex)
+        .EnUso = True
+        .Fase = e_FaseReto.EnJuego
+        .TiempoItems = 0
+        .Puntaje = 0
+        .Ronda = 1
+        .Apuesta = 0
+        .PocionesMaximas = BLOOD_DUEL_NO_POTION_LIMIT
+        .tiempoRestante = Retos.DuracionMaxima
+        .CaenItems = False
+        .EsDueloSangre = True
+        .DueloSangreIndex = DuelIndex
+        For indiceJugador = 0 To UBound(.Jugadores)
+            Call PrepareBloodDuelPlayer(.Jugadores(indiceJugador).ArrayIndex, indiceJugador, Sala)
+            Call ChargeBloodDuelFee(.Jugadores(indiceJugador).ArrayIndex)
+        Next
+    End With
+    Retos.SalasLibres = Retos.SalasLibres - 1
+    Call SetUserRef(BloodDuels(DuelIndex).Slots(1), 0)
+    Call SetUserRef(BloodDuels(DuelIndex).Slots(2), 0)
+    Call iniciarRonda(Sala)
+    Exit Sub
+StartBloodDuel_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.StartBloodDuel", Erl)
+End Sub
+
+Private Sub PrepareBloodDuelPlayer(ByVal UserIndex As Integer, ByVal PlayerSlot As Integer, ByVal Sala As Integer)
+    On Error GoTo PrepareBloodDuelPlayer_Err
+    With UserList(UserIndex)
+        ' Si tenía una solicitud de reto pendiente, se cancela
+        If .flags.SolicitudReto.Estado <> e_SolicitudRetoEstado.Libre Then
+            Call CancelarSolicitudReto(UserIndex, MSG_RETO_CANCELO_SOLICITUD, .Name)
+        ElseIf IsValidUserRef(.flags.AceptoReto) Then
+            Call CancelarSolicitudReto(.flags.AceptoReto.ArrayIndex, MSG_RETO_CANCELO_ADMISION, .Name)
+        End If
+        If .flags.Montado <> 0 Then
+            Call DoMontar(UserIndex, ObjData(.invent.EquippedSaddleObjIndex), .invent.EquippedSaddleSlot, True)
+        End If
+        If .flags.Nadando <> 0 Or .flags.Navegando <> 0 Then
+            Call DoNavega(UserIndex, ObjData(.invent.EquippedShipObjIndex), .invent.EquippedShipSlot)
+        End If
+        If .Counters.TimerBarra > 0 Then
+            Call CancelPendingAction(UserIndex)
+        End If
+        .flags.EnReto = True
+        .flags.EquipoReto = IIf(PlayerSlot Mod 2, e_EquipoReto.Derecha, e_EquipoReto.Izquierda)
+        .flags.SalaReto = Sala
+        .flags.LastPos = .pos
+    End With
+    Call WriteLocaleMsg(UserIndex, MSG_COMENZADO_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+    Exit Sub
+PrepareBloodDuelPlayer_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.PrepareBloodDuelPlayer", Erl)
+End Sub
+
+Private Sub FinishBloodDuel(ByVal Sala As Integer)
+    On Error GoTo FinishBloodDuel_Err
+    Dim indiceJugador  As Integer
+    Dim tUser          As t_UserReference
+    Dim ganador        As e_EquipoReto
+    Dim esEmpate       As Boolean
+    Dim DuelIndex      As Integer
+    Dim hasDuelConfig  As Boolean
+    Dim winnerPos      As t_WorldPos
+    Dim loserPos       As t_WorldPos
+    With Retos.Salas(Sala)
+        If .Fase <> e_FaseReto.EnJuego Then Exit Sub
+        .Fase = e_FaseReto.Finalizando
+        DuelIndex = .DueloSangreIndex
+        ' Si se recargó Retos.dat durante el duelo, se vuelve a la posición anterior
+        hasDuelConfig = (DuelIndex >= 1 And DuelIndex <= BloodDuelCount)
+        If hasDuelConfig Then
+            winnerPos = BloodDuels(DuelIndex).winnerPos
+            loserPos = BloodDuels(DuelIndex).loserPos
+        End If
+        ' Empate solo si se agota el tiempo: ambos vuelven vivos a la posición del ganador
+        esEmpate = (.Puntaje = 0)
+        ganador = ObtenerGanador(Sala)
+        For indiceJugador = 0 To UBound(.Jugadores)
+            tUser = .Jugadores(indiceJugador)
+            If IsValidUserRef(tUser) Then
+                If esEmpate Or UserList(tUser.ArrayIndex).flags.EquipoReto = ganador Then
+                    Call RevivirYLimpiar(tUser.ArrayIndex)
+                    Call SacarDeReto(tUser.ArrayIndex)
+                    If hasDuelConfig Then
+                        Call WarpToLegalPos(tUser.ArrayIndex, winnerPos.Map, winnerPos.x, winnerPos.y, True)
+                    Else
+                        Call DevolverPosAnterior(tUser.ArrayIndex)
+                    End If
+                Else
+                    ' El perdedor no se revive: vuelve muerto cerca de la iglesia
+                    Call WriteStopped(tUser.ArrayIndex, False)
+                    Call SacarDeReto(tUser.ArrayIndex)
+                    If hasDuelConfig Then
+                        Call WarpToLegalPos(tUser.ArrayIndex, loserPos.Map, loserPos.x, loserPos.y, True)
+                    Else
+                        Call DevolverPosAnterior(tUser.ArrayIndex)
+                    End If
+                End If
+            End If
+        Next
+        .EsDueloSangre = False
+        .DueloSangreIndex = 0
+    End With
+    Call SalaLiberada(Sala)
+    Exit Sub
+FinishBloodDuel_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.FinishBloodDuel", Erl)
+    If Retos.Salas(Sala).Fase = e_FaseReto.Finalizando Then
+        Retos.Salas(Sala).EsDueloSangre = False
+        Retos.Salas(Sala).DueloSangreIndex = 0
+        Call SalaLiberada(Sala)
+    End If
+End Sub
+
+Public Function IsInBloodDuel(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IsInBloodDuel_Err
+    With UserList(UserIndex).flags
+        If Not .EnReto Then Exit Function
+        IsInBloodDuel = IsBloodDuelRoom(.SalaReto)
+    End With
+    Exit Function
+IsInBloodDuel_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsInBloodDuel", Erl)
+End Function
+
+Private Function HasBloodDuelFee(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo HasBloodDuelFee_Err
+    HasBloodDuelFee = (UserList(UserIndex).Stats.GLD >= BloodDuelFee)
+    Exit Function
+HasBloodDuelFee_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.HasBloodDuelFee", Erl)
+End Function
+
+Private Sub RejectBloodDuelForFee(ByVal DuelIndex As Integer, ByVal SlotIndex As Byte, ByVal UserIndex As Integer)
+    On Error GoTo RejectBloodDuelForFee_Err
+    With BloodDuels(DuelIndex)
+        ' Se avisa una sola vez por llegada, no en cada tick
+        If .RejectedUser(SlotIndex) <> UserIndex Then
+            Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(BloodDuelFee))
+            .RejectedUser(SlotIndex) = UserIndex
+        End If
+        ' Si tenía la sangre tomada (gastó el oro estando parado), la pierde
+        If IsValidUserRef(.Slots(SlotIndex)) Then
+            If .Slots(SlotIndex).ArrayIndex = UserIndex Then
+                Call SetUserRef(.Slots(SlotIndex), 0)
+                .Counting = False
+            End If
+        End If
+    End With
+    Exit Sub
+RejectBloodDuelForFee_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.RejectBloodDuelForFee", Erl)
+End Sub
+
+Private Sub ChargeBloodDuelFee(ByVal UserIndex As Integer)
+    On Error GoTo ChargeBloodDuelFee_Err
+    If BloodDuelFee <= 0 Then Exit Sub
+    UserList(UserIndex).Stats.GLD = UserList(UserIndex).Stats.GLD - BloodDuelFee
+    Call WriteUpdateGold(UserIndex)
+    Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_FEE_PAID, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(BloodDuelFee))
+    Exit Sub
+ChargeBloodDuelFee_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ChargeBloodDuelFee", Erl)
+End Sub

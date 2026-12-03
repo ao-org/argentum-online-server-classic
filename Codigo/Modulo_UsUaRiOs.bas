@@ -780,16 +780,23 @@ End Function
 Sub ActStats(ByVal VictimIndex As Integer, ByVal attackerIndex As Integer)
     On Error GoTo ActStats_Err
     Dim DaExp       As Integer
-    Dim EraCriminal As Byte
+    Dim EraCriminal     As Byte
+    Dim isBloodDuelKill As Boolean
+    ' Se consulta antes de UserDie: al morir la víctima el duelo termina y el atacante sale del reto
+    isBloodDuelKill = IsInBloodDuel(attackerIndex)
     DaExp = CInt(UserList(VictimIndex).Stats.ELV * 2)
-    If UserList(attackerIndex).Stats.ELV < STAT_MAXELV Then
+    ' En el duelo de sangre no se gana experiencia
+    If isBloodDuelKill Then DaExp = 0
+    If DaExp > 0 And UserList(attackerIndex).Stats.ELV < STAT_MAXELV Then
         UserList(attackerIndex).Stats.Exp = UserList(attackerIndex).Stats.Exp + DaExp
         If UserList(attackerIndex).Stats.Exp > MAXEXP Then UserList(attackerIndex).Stats.Exp = MAXEXP
         Call WriteUpdateExp(attackerIndex)
         Call CheckUserLevel(attackerIndex)
     End If
     Call WriteLocaleMsg(attackerIndex, MSG_HAS_MATADO_A, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, GetUserDisplayName(VictimIndex))
-    Call WriteLocaleMsg(attackerIndex, MSG_GANADO_PUNTOS_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_PROGRESSION, e_FontTypeNames.FONTTYPE_EXP, DaExp)
+    If DaExp > 0 Then
+        Call WriteLocaleMsg(attackerIndex, MSG_GANADO_PUNTOS_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_PROGRESSION, e_FontTypeNames.FONTTYPE_EXP, DaExp)
+    End If
     Call WriteLocaleMsg(VictimIndex, MSG_TE_HA_MATADO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, GetUserDisplayName(attackerIndex))
     If Not PeleaSegura(VictimIndex, attackerIndex) Then
         EraCriminal = Status(attackerIndex)
@@ -800,7 +807,7 @@ Sub ActStats(ByVal VictimIndex As Integer, ByVal attackerIndex As Integer)
         End If
     End If
     Call UserMod.UserDie(VictimIndex)
-    If TriggerZonaPelea(attackerIndex, attackerIndex) <> TRIGGER6_PERMITE Then
+    If Not isBloodDuelKill And TriggerZonaPelea(attackerIndex, attackerIndex) <> TRIGGER6_PERMITE Then
         If UserList(attackerIndex).Stats.UsuariosMatados < MAXUSERMATADOS Then
             UserList(attackerIndex).Stats.UsuariosMatados = UserList(attackerIndex).Stats.UsuariosMatados + 1
         End If
@@ -1826,7 +1833,7 @@ Sub UserDie(ByVal UserIndex As Integer)
             .Char.FX = 0
             .Char.loops = 0
         End If
-        If TriggerZonaPelea(UserIndex, UserIndex) <> TRIGGER6_PERMITE Then
+        If TriggerZonaPelea(UserIndex, UserIndex) <> TRIGGER6_PERMITE And Not IsInBloodDuel(UserIndex) Then
             .flags.VecesQueMoriste = .flags.VecesQueMoriste + 1
         End If
         ' << Restauramos los atributos >>
@@ -1931,6 +1938,7 @@ End Sub
 Sub ContarMuerte(ByVal Muerto As Integer, ByVal Atacante As Integer)
     On Error GoTo ContarMuerte_Err
     If EsNewbie(Muerto) Then Exit Sub
+    If IsInBloodDuel(Atacante) Then Exit Sub
     If PeleaSegura(Atacante, Muerto) Then Exit Sub
     'Si se llevan más de 10 niveles no le cuento la muerte.
     If CInt(UserList(Atacante).Stats.ELV) - CInt(UserList(Muerto).Stats.ELV) > 10 Then Exit Sub
