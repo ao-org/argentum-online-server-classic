@@ -1556,3 +1556,8 @@ Public Const MSG_CAMPFIRE_TOO_CLOSE         As Integer = 2346
 
 Public Const MSG_CAPTURE_REMOVED_ODD_PLAYER As Integer = 2348
 Public Const MSG_CANNOT_HEAL_HOSTILE_NPC    As Integer = 2349
+
+Public Const MSG_MAO_INVALID_STATE          As Integer = 2357
+Public Const MSG_MAO_TOO_FAR_FROM_NPC       As Integer = 2358
+Public Const MSG_MAO_CHARACTER_PUBLISHED    As Integer = 2359
+Public Const MSG_MAO_PRICE_TOO_HIGH         As Integer = 2360
