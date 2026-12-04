@@ -217,6 +217,7 @@ Private Sub RestorePlayerPotions(ByVal UserIndex As Integer)
                 If TargetSlot > 0 Then
                     .invent.Object(TargetSlot).ObjIndex = StoredItem(0)
                     .invent.Object(TargetSlot).Amount = StoredItem(1)
+                    .invent.Object(TargetSlot).elementalTags = 0
                     .invent.NroItems = .invent.NroItems + 1
                 Else
                     Call LogInfoServidor("DeathMatch: sin lugar para devolver a " & .Name & " el obj " & StoredItem(0) & " x" & StoredItem(1))
