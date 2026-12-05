@@ -33,6 +33,14 @@ Public Const OBJ_FISH_BANK                 As Integer = 1992
 Public Const OBJ_SQUID_BANK                As Integer = 1990
 Public Const OBJ_SHRIMP_BANK               As Integer = 1991
 Public Const OBJ_FISH_AREA                 As Integer = 3740
+Public Const FISHING_POOL_MIN_COORD          As Integer = 12
+Public Const FISHING_POOL_MAX_COORD          As Integer = 88
+Public Const FISHING_POOL_MAX_SPAWN_ATTEMPTS As Integer = 500
+Public Const SPECIAL_FISH_MIN_DURATION_MS    As Long = 3000
+Public Const SPECIAL_FISH_MAX_DURATION_MS    As Long = 25000
+Public Const FISHING_MIN_CATCH_AMOUNT        As Long = 1
+Public Const FISHING_PERCENT_BASE            As Long = 100
+
 
 Public Sub InitializeFishingBonuses()
     If FishingBonusesInitialized Then Exit Sub
@@ -131,17 +139,11 @@ Public Sub PerformFishing(ByVal UserIndex As Integer)
                 Call ResetUserAutomatedActions(UserIndex)
                 Exit Sub
         End Select
-        ' Calculate bonuses and rewards
-        Dim fishingLevel    As Long
-        Dim levelBonus      As Double
-        Dim fishingRodBonus As Double
-        Dim totalBonus      As Double
-        fishingLevel = ClampFishingLevel(.Stats.ELV)
-        levelBonus = 1 + FishingLevelBonus(fishingLevel)
-        fishingRodBonus = PoderCanas(ObjData(WorkingTool.ObjIndex).Power) / 10
-        totalBonus = fishingRodBonus * levelBonus * SvrConfig.GetValue("RecoleccionMult")
+        ' Calculate yield multiplier (global gathering rate and safe zone reduction)
+        Dim yieldMultiplier As Double
+        yieldMultiplier = GetGatheringMultiplier()
         If MapInfo(.pos.Map).Seguro <> 0 Then
-            totalBonus = totalBonus * PorcentajePescaSegura / 100
+            yieldMultiplier = yieldMultiplier * PorcentajePescaSegura / FISHING_PERCENT_BASE
         End If
         ' Attempt to catch fish
         Dim fishingChance As Integer
@@ -170,13 +172,10 @@ Public Sub PerformFishing(ByVal UserIndex As Integer)
         Else
             fishingCatch.amount = 1
         End If
+        fishingCatch.Amount = ApplyFishingYieldMultiplier(fishingCatch.Amount, yieldMultiplier)
         ' Handle unique map fish replacement
         If IsUniqueMapFish(fishingCatch.ObjIndex) And .pos.Map <> SvrConfig.GetValue("FISHING_MAP_SPECIAL_FISH1_ID") Then
             fishingCatch.ObjIndex = SvrConfig.GetValue("FISHING_SPECIALFISH1_REMPLAZO_ID")
-            If MapInfo(.pos.Map).Seguro = 0 Then
-                Dim NpcIndex As Integer
-                NpcIndex = SpawnNpc(SvrConfig.GetValue("NPC_WATCHMAN_ID"), .pos, True, False)
-            End If
         End If
         ' Check if this is a special fish (minigame)
         Dim isSpecialFish As Boolean
@@ -192,6 +191,7 @@ Public Sub PerformFishing(ByVal UserIndex As Integer)
         End If
         If isSpecialFish Then
             .flags.PescandoEspecial = True
+            .flags.PescaEspecialStartTime = GetTickCountRaw()
             .Stats.NumObj_PezEspecial = fishingCatch.ObjIndex
             Call WritePelearConPezEspecial(UserIndex)
             Call ResetUserAutomatedActions(UserIndex)
@@ -207,20 +207,21 @@ Public Sub PerformFishing(ByVal UserIndex As Integer)
             fishingPoolId = SvrConfig.GetValue("FISHING_POOL_ID")
             If fishingPoolId > 0 And IsValidMapPosition(.pos.Map, TargetX, TargetY) Then
                 If fishingPoolId = MapData(TargetX, TargetY, .pos.Map).ObjInfo.ObjIndex Then
-                    If fishingCatch.amount > MapData(TargetX, TargetY, .pos.Map).ObjInfo.amount Then
+                    If fishingCatch.Amount >= MapData(TargetX, TargetY, .pos.Map).ObjInfo.Amount Then
                         fishingCatch.amount = MapData(TargetX, TargetY, .pos.Map).ObjInfo.amount
                         Call CreateFishingPool(.pos.Map)
                         Call EraseObj(MapData(TargetX, TargetY, .pos.Map).ObjInfo.amount, .pos.Map, TargetX, TargetY)
                         Call WriteLocaleMsg(UserIndex, MSG_NO_MORE_FISH_HERE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                         .AutomatedAction.IsActive = False
                         .Counters.Trabajando = 0
+                    Else
+                        MapData(TargetX, TargetY, .pos.Map).ObjInfo.Amount = MapData(TargetX, TargetY, .pos.Map).ObjInfo.Amount - fishingCatch.Amount
                     End If
-                    MapData(TargetX, TargetY, .pos.Map).ObjInfo.amount = MapData(TargetX, TargetY, .pos.Map).ObjInfo.amount - fishingCatch.amount
                 End If
             End If
         End If
         ' Show particle effect and give fish to player
-        If fishingCatch.ObjIndex = 0 Then
+        If fishingCatch.ObjIndex = 0 Or fishingCatch.Amount <= 0 Then
             GoTo SkillImprovement
         End If
         Call SendData(ToIndex, UserIndex, PrepareMessageParticleFX(.Char.charindex, 253, 25, False, ObjData(fishingCatch.ObjIndex).GrhIndex))
@@ -314,6 +315,29 @@ Private Function GetFishingChance(ByVal FishingSkill As Integer) As Integer
     End Select
 End Function
 
+Private Function ApplyFishingYieldMultiplier(ByVal baseAmount As Long, ByVal yieldMultiplier As Double) As Long
+    On Error GoTo ApplyFishingYieldMultiplier_Err
+    Dim scaledAmount As Double
+    Dim wholeAmount  As Long
+    Dim extraChance  As Long
+    scaledAmount = baseAmount * yieldMultiplier
+    wholeAmount = Int(scaledAmount)
+    extraChance = CLng((scaledAmount - wholeAmount) * FISHING_PERCENT_BASE)
+    If extraChance > 0 Then
+        If RandomNumber(1, FISHING_PERCENT_BASE) <= extraChance Then
+            wholeAmount = wholeAmount + 1
+        End If
+    End If
+    If wholeAmount < FISHING_MIN_CATCH_AMOUNT Then
+        wholeAmount = FISHING_MIN_CATCH_AMOUNT
+    End If
+    ApplyFishingYieldMultiplier = wholeAmount
+    Exit Function
+ApplyFishingYieldMultiplier_Err:
+    Call TraceError(Err.Number, Err.Description, "modFishing.ApplyFishingYieldMultiplier", Erl)
+    ApplyFishingYieldMultiplier = baseAmount
+End Function
+
 Private Function HasSpecialFishDefinitions() As Boolean
     On Error GoTo HandleError
     HasSpecialFishDefinitions = (UBound(PecesEspeciales) >= 1)
@@ -380,6 +404,9 @@ Public Function CanUserFish(ByVal UserIndex As Integer, ByVal TargetX As Integer
     With UserList(UserIndex)
         Debug.Assert TargetX <> 0
         Debug.Assert TargetY <> 0
+        If .flags.PescandoEspecial Then
+            Exit Function
+        End If
         If .invent.EquippedWorkingToolObjIndex = 0 Then
             Exit Function
         End If
