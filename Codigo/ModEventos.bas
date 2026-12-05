@@ -23,9 +23,7 @@ Attribute VB_Name = "ModEventos"
 '    You can contact the original creator of ORE at aaron@baronsoft.com
 '    for more information about ORE please visit http://www.baronsoft.com/
 '
-'
-'
-'
+
 Public HoraEvento           As Byte
 Public TiempoRestanteEvento As Byte
 Public EventoActivo         As Boolean
@@ -41,7 +39,8 @@ End Type
 Public ExpMultOld         As Integer
 Public OroMultOld         As Integer
 Public DropMultOld        As Integer
-Public RecoleccionMultOld As Double
+Public GatheringEventMultiplier As Double
+Public Const GATHERING_EVENT_NEUTRAL_MULTIPLIER As Double = 1
 Public PublicidadEvento   As String
 Enum TipoEvento
     Invasion
@@ -63,7 +62,7 @@ Public Sub CheckEvento(ByVal Hora As Byte)
             aviso = aviso & " Experiencia multiplicada por " & Evento(Hora).multiplicacion & " - Duración del evento: " & Evento(Hora).Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Experiencia multiplicada por " & Evento(Hora).multiplicacion
         Case 3
-            RecoleccionMult = RecoleccionMult * Evento(Hora).multiplicacion
+            GatheringEventMultiplier = Evento(Hora).multiplicacion
             aviso = aviso & " Recoleccion multiplicada por " & Evento(Hora).multiplicacion & " - Duración del evento: " & Evento(Hora).Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Recoleccion multiplicada por " & Evento(Hora).multiplicacion
         Case 4
@@ -78,14 +77,14 @@ Public Sub CheckEvento(ByVal Hora As Byte)
         Case 6
             ExpMult = ExpMult * Evento(Hora).multiplicacion
             OroMult = OroMult * Evento(Hora).multiplicacion
-            RecoleccionMult = RecoleccionMult * Evento(Hora).multiplicacion
+            GatheringEventMultiplier = Evento(Hora).multiplicacion
             aviso = aviso & " Oro, experiencia y recoleccion multiplicados por " & Evento(Hora).multiplicacion & " - Duración del evento: " & Evento(Hora).Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Oro, experiencia y recoleccion multiplicados por " & Evento(Hora).multiplicacion
         Case 7
             ExpMult = ExpMult * Evento(Hora).multiplicacion
             OroMult = OroMult * Evento(Hora).multiplicacion
             DropMult = DropMult / Evento(Hora).multiplicacion
-            RecoleccionMult = RecoleccionMult * Evento(Hora).multiplicacion
+            GatheringEventMultiplier = Evento(Hora).multiplicacion
             aviso = aviso & " Oro, experiencia, recoleccion y dropeo multiplicados por " & Evento(Hora).multiplicacion & " - Duración del evento: " & Evento(Hora).Duracion & _
                     " minutos."
             PublicidadEvento = PublicidadEvento & " Oro, experiencia, recoleccion y dropeo multiplicados por " & Evento(Hora).multiplicacion
@@ -117,7 +116,7 @@ Public Sub FinalizarEvento()
         Case 2
             ExpMult = ExpMultOld
         Case 3
-            RecoleccionMult = RecoleccionMultOld
+            GatheringEventMultiplier = GATHERING_EVENT_NEUTRAL_MULTIPLIER
         Case 4
             DropMult = DropMultOld
         Case 5
@@ -126,12 +125,12 @@ Public Sub FinalizarEvento()
         Case 6
             ExpMult = ExpMultOld
             OroMult = OroMultOld
-            RecoleccionMult = RecoleccionMultOld
+            GatheringEventMultiplier = GATHERING_EVENT_NEUTRAL_MULTIPLIER
         Case 7
             ExpMult = ExpMultOld
             OroMult = OroMultOld
             DropMult = DropMultOld
-            RecoleccionMult = RecoleccionMultOld
+            GatheringEventMultiplier = GATHERING_EVENT_NEUTRAL_MULTIPLIER
         Case Else
             Exit Sub
     End Select
@@ -185,7 +184,7 @@ Public Sub CargarEventos()
     ExpMultOld = ExpMult
     OroMultOld = OroMult
     DropMultOld = DropMult
-    RecoleccionMultOld = RecoleccionMult
+    GatheringEventMultiplier = GATHERING_EVENT_NEUTRAL_MULTIPLIER
     Exit Sub
 CargarEventos_Err:
     Call TraceError(Err.Number, Err.Description, "ModEventos.CargarEventos", Erl)
@@ -237,7 +236,7 @@ Public Sub ForzarEvento(ByVal Tipo As Byte, ByVal Duracion As Byte, ByVal multi 
             aviso = aviso & " Experiencia multiplicada por " & multi & " - Duración del evento: " & Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Experiencia multiplicada por " & multi
         Case 3
-            RecoleccionMult = RecoleccionMult * multi
+            GatheringEventMultiplier = multi
             aviso = aviso & " Recoleccion multiplicada por " & multi & " - Duración del evento: " & Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Recoleccion multiplicada por " & multi
         Case 4
@@ -252,14 +251,14 @@ Public Sub ForzarEvento(ByVal Tipo As Byte, ByVal Duracion As Byte, ByVal multi 
         Case 6
             ExpMult = ExpMult * multi
             OroMult = OroMult * multi
-            RecoleccionMult = RecoleccionMult * multi
+            GatheringEventMultiplier = multi
             aviso = aviso & " Oro, experiencia y recoleccion multiplicados por " & multi & " - Duración del evento: " & Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Oro, experiencia y recoleccion multiplicados por " & multi
         Case 7
             ExpMult = ExpMult * multi
             OroMult = OroMult * multi
             DropMult = DropMult / multi
-            RecoleccionMult = RecoleccionMult * multi
+            GatheringEventMultiplier = multi
             aviso = aviso & " Oro, experiencia, recoleccion y dropeo multiplicados por " & multi & " - Duración del evento: " & Duracion & " minutos."
             PublicidadEvento = PublicidadEvento & " Oro, experiencia, recoleccion y dropeo multiplicados por " & multi
         Case Else
@@ -279,6 +278,20 @@ Public Sub ForzarEvento(ByVal Tipo As Byte, ByVal Duracion As Byte, ByVal multi 
 ForzarEvento_Err:
     Call TraceError(Err.Number, Err.Description, "ModEventos.ForzarEvento", Erl)
 End Sub
+
+Public Function GetGatheringMultiplier() As Double
+    On Error GoTo GetGatheringMultiplier_Err
+    Dim eventMultiplier As Double
+    eventMultiplier = GatheringEventMultiplier
+    If eventMultiplier <= 0 Then
+        eventMultiplier = GATHERING_EVENT_NEUTRAL_MULTIPLIER
+    End If
+    GetGatheringMultiplier = SvrConfig.GetValue("RecoleccionMult") * eventMultiplier
+    Exit Function
+GetGatheringMultiplier_Err:
+    Call TraceError(Err.Number, Err.Description, "ModEventos.GetGatheringMultiplier", Erl)
+    GetGatheringMultiplier = SvrConfig.GetValue("RecoleccionMult")
+End Function
 
 Public Sub IniciarEvento(ByVal Tipo As TipoEvento, ByVal data As Variant)
     Select Case Tipo
