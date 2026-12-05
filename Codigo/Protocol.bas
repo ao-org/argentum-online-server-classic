@@ -2936,21 +2936,22 @@ End Sub
 ' @param    UserIndex The index of the user sending the message.
 Private Sub HandleCraftCarpenter(ByVal UserIndex As Integer)
     On Error GoTo HandleCraftCarpenter_Err
-    Dim Item As Integer
-    Item = reader.ReadInt16()
+    Dim Item     As Integer
     Dim Cantidad As Long
+    Item = reader.ReadInt16()
     Cantidad = reader.ReadInt32()
-    If Item = 0 Then Exit Sub
-    'Valido que haya puesto una cantidad > 0
-    If Cantidad > 0 Then
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
-        UserList(UserIndex).Trabajo.TargetSkill = e_Skill.Carpinteria
-        UserList(UserIndex).Trabajo.Cantidad = Cantidad
-        UserList(UserIndex).Trabajo.Item = Item
-        Call WriteMacroTrabajoToggle(UserIndex, True)
-    Else
-    End If
-    '106         Call CarpinteroConstruirItem(UserIndex, Item, Cantidad)
+    If Item < 1 Or Item > UBound(ObjData) Then Exit Sub
+    If Cantidad < 1 Then Exit Sub
+    If Not PuedeConstruirCarpintero(Item) Then Exit Sub
+    If Not CanUserCraft(UserIndex) Then Exit Sub
+    Cantidad = Min(Cantidad, CARPENTRY_MAX_ORDER_AMOUNT)
+    With UserList(UserIndex)
+        .Counters.Trabajando = .Counters.Trabajando + 1
+        .Trabajo.TargetSkill = e_Skill.Carpinteria
+        .Trabajo.Cantidad = Cantidad
+        .Trabajo.Item = Item
+    End With
+    Call WriteMacroTrabajoToggle(UserIndex, True)
     Exit Sub
 HandleCraftCarpenter_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleCraftCarpenter", Erl)

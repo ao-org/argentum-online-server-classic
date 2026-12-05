@@ -1894,8 +1894,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         Call EnivarObjConstruiblesAlquimia(UserIndex)
                         Call WriteShowAlquimiaForm(UserIndex)
                     Case 5     ' Herramientas de Carpinteria - Serrucho
-                        Call EnivarObjConstruibles(UserIndex)
-                        Call WriteShowCarpenterForm(UserIndex)
+                        If CanUserCraft(UserIndex) Then
+                            Call EnivarObjConstruibles(UserIndex)
+                            Call WriteShowCarpenterForm(UserIndex)
+                        End If
                     Case 6     ' Herramientas de Tala - Hacha
                         Call WriteWorkRequestTarget(UserIndex, e_Skill.Talar)
                     Case 7     ' Herramientas de Herrero - Martillo

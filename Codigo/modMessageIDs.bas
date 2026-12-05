@@ -1563,4 +1563,6 @@ Public Const MSG_BLOOD_DUEL_YOU_LEFT       As Integer = 2353
 Public Const MSG_BLOOD_DUEL_RIVAL_LEFT     As Integer = 2354
 Public Const MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD As Integer = 2355
 Public Const MSG_BLOOD_DUEL_FEE_PAID       As Integer = 2356
+
+Public Const MSG_SOLO_TRABAJADORES_PUEDEN_CONSTRUIR As Integer = 2362
 Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2370
