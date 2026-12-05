@@ -1563,4 +1563,10 @@ Public Const MSG_BLOOD_DUEL_YOU_LEFT       As Integer = 2353
 Public Const MSG_BLOOD_DUEL_RIVAL_LEFT     As Integer = 2354
 Public Const MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD As Integer = 2355
 Public Const MSG_BLOOD_DUEL_FEE_PAID       As Integer = 2356
+
+Public Const MSG_MAO_INVALID_STATE          As Integer = 2357
+Public Const MSG_MAO_TOO_FAR_FROM_NPC       As Integer = 2358
+Public Const MSG_MAO_CHARACTER_PUBLISHED    As Integer = 2359
+Public Const MSG_MAO_PRICE_TOO_HIGH         As Integer = 2360
+
 Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2370
