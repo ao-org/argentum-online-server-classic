@@ -1166,6 +1166,7 @@ Public Enum e_Trigger
     EMPEROR_CASTLE_ENTRY_19 = 39
     EMPEROR_CASTLE_ENTRY_20 = 40
     CASTLE_FOUNDATION_POSITION = 41
+    DUELO_SANGRE = 42
 End Enum
 
 Public Enum e_NpcInfoMask
@@ -2300,6 +2301,8 @@ Public Type t_SalaReto
     TamañoEquipoIzq As Byte
     TamañoEquipoDer As Byte
     Jugadores() As t_UserReference
+    EsDueloSangre As Boolean
+    DueloSangreIndex As Integer
 End Type
 
 Public Type t_Retos
