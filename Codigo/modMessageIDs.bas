@@ -1556,5 +1556,11 @@ Public Const MSG_CAMPFIRE_TOO_CLOSE         As Integer = 2346
 Public Const MSG_CAPTURE_REMOVED_ODD_PLAYER As Integer = 2348
 Public Const MSG_CANNOT_HEAL_HOSTILE_NPC    As Integer = 2349
 
-Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2350
-
+Public Const MSG_BLOOD_DUEL_WAITING_RIVAL  As Integer = 2350
+Public Const MSG_BLOOD_DUEL_RIVAL_READY    As Integer = 2351
+Public Const MSG_BLOOD_DUEL_ARE_YOU_READY  As Integer = 2352
+Public Const MSG_BLOOD_DUEL_YOU_LEFT       As Integer = 2353
+Public Const MSG_BLOOD_DUEL_RIVAL_LEFT     As Integer = 2354
+Public Const MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD As Integer = 2355
+Public Const MSG_BLOOD_DUEL_FEE_PAID       As Integer = 2356
+Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2370

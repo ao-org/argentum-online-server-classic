@@ -6509,6 +6509,11 @@ End Sub
 Private Sub HandleQuitDuel(ByVal UserIndex As Integer)
     With UserList(UserIndex)
         If .flags.EnReto Then
+            If IsBloodDuelRoom(.flags.SalaReto) Then
+                ' Msg702=Acción no permitida.
+                Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+                Exit Sub
+            End If
             Call AbandonarReto(UserIndex, False)
         End If
     End With
