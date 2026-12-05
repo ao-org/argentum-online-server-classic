@@ -1044,6 +1044,7 @@ Sub RefillPotions(ByVal UserIndex As Integer)
                 If .invent.Object(LastSlot).ObjIndex = 0 Then
                     .invent.Object(LastSlot).ObjIndex = ManaPotId
                     .invent.Object(LastSlot).amount = FillBluePots
+                    .invent.Object(LastSlot).elementalTags = 0
                     .invent.NroItems = .invent.NroItems + 1
                     FillBluePots = 0
                     Exit For
@@ -1055,6 +1056,7 @@ Sub RefillPotions(ByVal UserIndex As Integer)
                 If .invent.Object(LastSlot).ObjIndex = 0 Then
                     .invent.Object(LastSlot).ObjIndex = HpPotId
                     .invent.Object(LastSlot).amount = FillRedPots
+                    .invent.Object(LastSlot).elementalTags = 0
                     .invent.NroItems = .invent.NroItems + 1
                     FillRedPots = 0
                     Exit For
