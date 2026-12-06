@@ -2936,21 +2936,22 @@ End Sub
 ' @param    UserIndex The index of the user sending the message.
 Private Sub HandleCraftCarpenter(ByVal UserIndex As Integer)
     On Error GoTo HandleCraftCarpenter_Err
-    Dim Item As Integer
-    Item = reader.ReadInt16()
+    Dim Item     As Integer
     Dim Cantidad As Long
+    Item = reader.ReadInt16()
     Cantidad = reader.ReadInt32()
-    If Item = 0 Then Exit Sub
-    'Valido que haya puesto una cantidad > 0
-    If Cantidad > 0 Then
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
-        UserList(UserIndex).Trabajo.TargetSkill = e_Skill.Carpinteria
-        UserList(UserIndex).Trabajo.Cantidad = Cantidad
-        UserList(UserIndex).Trabajo.Item = Item
-        Call WriteMacroTrabajoToggle(UserIndex, True)
-    Else
-    End If
-    '106         Call CarpinteroConstruirItem(UserIndex, Item, Cantidad)
+    If Item < 1 Or Item > UBound(ObjData) Then Exit Sub
+    If Cantidad < 1 Then Exit Sub
+    If Not PuedeConstruirCarpintero(Item) Then Exit Sub
+    If Not CanUserCraft(UserIndex) Then Exit Sub
+    Cantidad = Min(Cantidad, CARPENTRY_MAX_ORDER_AMOUNT)
+    With UserList(UserIndex)
+        .Counters.Trabajando = .Counters.Trabajando + 1
+        .Trabajo.TargetSkill = e_Skill.Carpinteria
+        .Trabajo.Cantidad = Cantidad
+        .Trabajo.Item = Item
+    End With
+    Call WriteMacroTrabajoToggle(UserIndex, True)
     Exit Sub
 HandleCraftCarpenter_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleCraftCarpenter", Erl)
@@ -5359,7 +5360,7 @@ Private Sub HandleLeaveFaction(ByVal UserIndex As Integer)
                         If Not PersonajeEsLeader(.Id) Then
                             'Me fijo de que alineación es el clan, si es ARMADA, lo hecho
                             If GuildAlignmentIndex(.GuildIndex) = e_ALINEACION_GUILD.ALINEACION_ARMADA Then
-                                Call m_EcharMiembroDeClan(UserIndex, GetUserRealName(UserIndex))
+                                Call m_EcharMiembroDeClan(UserIndex, .Id)
                                 'Msg1177= Has dejado el clan.
                                 Call WriteLocaleMsg(UserIndex, MSG_DEJADO_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
                             End If
@@ -5386,7 +5387,7 @@ Private Sub HandleLeaveFaction(ByVal UserIndex As Integer)
                         If Not PersonajeEsLeader(.Id) Then
                             'Me fijo de que alineación es el clan, si es CAOS, lo hecho
                             If GuildAlignmentIndex(.GuildIndex) = e_ALINEACION_GUILD.ALINEACION_CAOTICA Then
-                                Call m_EcharMiembroDeClan(UserIndex, GetUserRealName(UserIndex))
+                                Call m_EcharMiembroDeClan(UserIndex, .Id)
                                 'Msg1178= Has dejado el clan.
                                 Call WriteLocaleMsg(UserIndex, MSG_DEJADO_CLAN_1178, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
                             End If
@@ -5811,10 +5812,15 @@ Private Sub HandleAcceptRoyalCouncilMember(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1197, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 Exit Sub
             Else
+                If UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.Armada Then
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_PERTENECE_ARMADA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA)
+                    Exit Sub
+                End If
                 If UserList(tUser.ArrayIndex).GuildIndex > 0 Then
                     If GuildAlignmentIndex(UserList(tUser.ArrayIndex).GuildIndex) <> e_ALINEACION_GUILD.ALINEACION_ARMADA Then
                         'Msg1198= El miembro no puede ingresar al consejo porque forma parte de un clan que no es de la armada.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_MIEMBRO_PUEDE_INGRESAR_CONSEJO_PORQUE_FORMA_PARTE_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+                        Exit Sub
                     End If
                 End If
                 Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_ACEPTADO_HONORABLE_CONSEJO_REAL_BANDERBILL, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA)) 'Msg1643=¬1 fue aceptado en el honorable Consejo Real de Banderbill.
@@ -5847,10 +5853,15 @@ Private Sub HandleAcceptChaosCouncilMember(ByVal UserIndex As Integer)
                 'Msg1199= Usuario offline
                 Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1199, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Else
+                If UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.Caos Then
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_PERTENECE_LEGION, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_INFOBOLD)
+                    Exit Sub
+                End If
                 If UserList(tUser.ArrayIndex).GuildIndex > 0 Then
                     If GuildAlignmentIndex(UserList(tUser.ArrayIndex).GuildIndex) <> e_ALINEACION_GUILD.ALINEACION_CAOTICA Then
                         'Msg1200= El miembro no puede ingresar al concilio porque forma parte de un clan que no es caótico.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_MIEMBRO_PUEDE_INGRESAR_CONCILIO_PORQUE_FORMA_PARTE_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+                        Exit Sub
                     End If
                 End If
                 Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_ACEPTADO_CONSEJO_LEGION_OSCURA, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CONSEJOCAOS)) 'Msg1644=¬1 fue aceptado en el Consejo de la Legión Oscura.
@@ -5878,11 +5889,20 @@ Private Sub HandleCouncilKick(ByVal UserIndex As Integer)
                 If PersonajeExiste(username) Then
                     'Msg1201= Usuario offline, echando de los consejos
                     Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ECHANDO_CONSEJOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-                    Dim Status As Integer
-                    Status = GetDBValue("user", "status", "name", LCase$(username))
-                    Call EcharConsejoDatabase(username, IIf(Status = 4, 2, 3))
-                    'Msg1202= Usuario ¬1
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
+                    Dim councilStatus As Integer
+                    councilStatus = GetDBValue("user", "status", "name", LCase$(username))
+                    Select Case councilStatus
+                        Case e_Facciones.concilio
+                            Call EcharConsejoDatabase(username, e_Facciones.Caos)
+                            'Msg1202= Usuario ¬1
+                            Call WriteLocaleMsg(UserIndex, MSG_USUARIO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
+                        Case e_Facciones.consejo
+                            Call EcharConsejoDatabase(username, e_Facciones.Armada)
+                            'Msg1202= Usuario ¬1
+                            Call WriteLocaleMsg(UserIndex, MSG_USUARIO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
+                        Case Else
+                            Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_NO_ES_LIDER_FACCION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username)
+                    End Select
                 Else
                     'Msg1203= No existe el personaje.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_EXISTE_PERSONAJE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -5894,12 +5914,13 @@ Private Sub HandleCouncilKick(ByVal UserIndex As Integer)
                         .Faccion.Status = e_Facciones.Armada
                         Call WarpUserChar(tUser.ArrayIndex, .pos.Map, .pos.x, .pos.y)
                         Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EXPULSADO_CONSEJO_REAL_BANDERBILL, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA))
-                    End If
-                    If .Faccion.Status = e_Facciones.concilio Then
+                    ElseIf .faccion.Status = e_Facciones.concilio Then
                         Call WriteLocaleMsg(tUser.ArrayIndex, MSG_SIDO_ECHADO_CONSEJO_LEGION_OSCURA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_INFOBOLD)
                         .Faccion.Status = e_Facciones.Caos
                         Call WarpUserChar(tUser.ArrayIndex, .pos.Map, .pos.x, .pos.y)
                         Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EXPULSADO_CONSEJO_LEGION_OSCURA, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CONSEJOCAOS))
+                    Else
+                        Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_NO_ES_LIDER_FACCION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username)
                     End If
                     Call RefreshCharStatus(tUser.ArrayIndex)
                 End With
@@ -5973,13 +5994,17 @@ Private Sub HandleChaosLegionKick(ByVal UserIndex As Integer)
             tUser = NameIndex(username)
             Call LogGM(GetUserRealName(UserIndex), "ECHO DEL CAOS A: " & username)
             If IsValidUserRef(tUser) Then
+                If UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.Caos And UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.concilio Then
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_PERTENECE_LEGION, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_INFOBOLD)
+                    Exit Sub
+                End If
                 If UserList(tUser.ArrayIndex).GuildIndex > 0 Then
                     If GuildAlignmentIndex(UserList(tUser.ArrayIndex).GuildIndex) = e_ALINEACION_GUILD.ALINEACION_CAOTICA Then
                         Call m_EcharMiembroDeClan(UserIndex, UserList(tUser.ArrayIndex).Id)
                     End If
                 End If
+                Call ExpulsarFaccionCaos(tUser.ArrayIndex)
                 UserList(tUser.ArrayIndex).Faccion.Reenlistadas = MAX_FACTION_ENLISTMENTS + 1
-                UserList(tUser.ArrayIndex).Faccion.Status = e_Facciones.Criminal
                 UserList(tUser.ArrayIndex).Faccion.FactionScore = 0
                 Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EXPULSADO_LEGION_OSCURA_GLOBAL, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CRIMINAL_CAOS))
                 Call WriteLocaleMsg(UserIndex, MSG_EXPULSADO_FUERZAS_CAOS_PROHIBIDA_REENLISTADA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CRIMINAL_CAOS, username)
@@ -6026,13 +6051,17 @@ Private Sub HandleRoyalArmyKick(ByVal UserIndex As Integer)
             tUser = NameIndex(username)
             Call LogGM(GetUserRealName(UserIndex), "ECHO DE LA REAL A: " & username)
             If IsValidUserRef(tUser) Then
+                If UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.Armada And UserList(tUser.ArrayIndex).faccion.Status <> e_Facciones.consejo Then
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_PERTENECE_ARMADA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA)
+                    Exit Sub
+                End If
                 If UserList(tUser.ArrayIndex).GuildIndex > 0 Then
                     If GuildAlignmentIndex(UserList(tUser.ArrayIndex).GuildIndex) = e_ALINEACION_GUILD.ALINEACION_ARMADA Then
                         Call m_EcharMiembroDeClan(UserIndex, UserList(tUser.ArrayIndex).Id)
                     End If
                 End If
+                Call ExpulsarFaccionReal(tUser.ArrayIndex)
                 UserList(tUser.ArrayIndex).Faccion.Reenlistadas = MAX_FACTION_ENLISTMENTS + 1
-                UserList(tUser.ArrayIndex).Faccion.Status = e_Facciones.Ciudadano
                 UserList(tUser.ArrayIndex).Faccion.FactionScore = 0
                 Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EXPULSADO_ARMADA_REAL_GLOBAL, username, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA))
                 Call WriteLocaleMsg(UserIndex, MSG_EXPULSADO_FUERZAS_REALES_PROHIBIDA_REENLISTADA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA, username)
@@ -6052,7 +6081,8 @@ Private Sub HandleRoyalArmyKick(ByVal UserIndex As Integer)
                         Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_PERTENECE_ARMADA, e_TextChannel.TEXTCHANNEL_FACTION, e_FontTypeNames.FONTTYPE_CITIZEN_ARMADA)
                     End If
                 Else
-                    'Msg1216= No existe el personaje.
+                    'Msg1203= No existe el personaje.
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_EXISTE_PERSONAJE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
             End If
         End If
@@ -7817,10 +7847,12 @@ Private Sub HandleSeguroResu(ByVal UserIndex As Integer)
 End Sub
 
 Private Sub HandleLegionarySecure(ByVal UserIndex As Integer)
-    With UserList(UserIndex)
-        .flags.LegionarySecure = Not .flags.LegionarySecure
-        Call WriteLegionarySecure(UserIndex, .flags.LegionarySecure)
-    End With
+    On Error GoTo HandleLegionarySecure_Err
+    ' Seguro legionario deshabilitado: el servidor lo mantiene siempre activo y no acepta cambios del cliente.
+    UserList(UserIndex).flags.LegionarySecure = True
+    Exit Sub
+HandleLegionarySecure_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleLegionarySecure", Erl)
 End Sub
 
 Private Sub HandleCuentaExtractItem(ByVal UserIndex As Integer)
