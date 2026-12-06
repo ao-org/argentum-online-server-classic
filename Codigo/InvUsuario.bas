@@ -1047,16 +1047,19 @@ FaccionPuedeUsarItem_Err:
 End Function
 
 Function JerarquiaPuedeUsarItem(ByVal UserIndex As Integer, ByVal ObjIndex As Integer) As Boolean
+    On Error GoTo JerarquiaPuedeUsarItem_Err
     With UserList(UserIndex)
-        If .Faccion.RecompensasCaos >= ObjData(ObjIndex).Jerarquia Then
+        If ObjData(ObjIndex).Real = 1 Then
+            JerarquiaPuedeUsarItem = (.faccion.RecompensasReal >= ObjData(ObjIndex).Jerarquia)
+        ElseIf ObjData(ObjIndex).Caos = 1 Then
+            JerarquiaPuedeUsarItem = (.faccion.RecompensasCaos >= ObjData(ObjIndex).Jerarquia)
+        Else
             JerarquiaPuedeUsarItem = True
-            Exit Function
-        End If
-        If .Faccion.RecompensasReal >= ObjData(ObjIndex).Jerarquia Then
-            JerarquiaPuedeUsarItem = True
-            Exit Function
         End If
     End With
+    Exit Function
+JerarquiaPuedeUsarItem_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.JerarquiaPuedeUsarItem", Erl)
 End Function
 
 'Equipa barco y hace el cambio de ropaje correspondiente
@@ -3073,15 +3076,16 @@ Public Sub ResurrectWithItem(ByVal UserIndex As Integer)
             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REVIVIR_NADIE_DURANTE_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
             Exit Sub
         End If
-        CanHelpResult = UserMod.CanHelpUser(UserIndex, TargetUser)
         If UserList(TargetUser).flags.SeguroResu Then
             ' Msg693=El usuario tiene el seguro de resurrección activado.
             Call WriteLocaleMsg(UserIndex, MSG_USUARIO_TIENE_SEGURO_RESURRECCION_ACTIVADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Call WriteLocaleMsg(TargetUser, MSG_RESURRECTION_ATTEMPT_NOTIFICATION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, UserList(UserIndex).name) ' Msg1985=¬1 está intentando revivirte. Desactiva el seguro de resurrección para permitirle hacerlo.
             Exit Sub
         End If
+        CanHelpResult = UserMod.CanHelpUser(UserIndex, targetUser)
         If CanHelpResult <> eInteractionOk Then
             Call SendHelpInteractionMessage(UserIndex, CanHelpResult)
+            Exit Sub
         End If
         Dim costoVidaResu As Long
         costoVidaResu = UserList(TargetUser).Stats.ELV * 1.5 + .Stats.MinHp * 0.5
