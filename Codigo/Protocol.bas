@@ -8442,25 +8442,45 @@ End Sub
 
 Private Sub HandlePublicarPersonajeMAO(ByVal UserIndex As Integer)
     On Error GoTo HandlePublicarPersonajeMAO_Err:
-    Dim Valor As Long
+    Dim Valor         As Long
+    Dim NpcIndex      As Integer
+    Dim RemainingGold As Long
+    Dim IsLockedInMao As Boolean
+    Dim RS            As ADODB.Recordset
     Valor = reader.ReadInt32
     If Valor <= MinimumPriceMao Then
         'Msg1281= El valor de venta del personaje debe ser mayor que $¬1
         Call WriteLocaleMsg(UserIndex, MSG_VALOR_VENTA_PERSONAJE_DEBE_MAYOR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, MinimumPriceMao)
         Exit Sub
     End If
+    If Valor > MaximumPriceMao Then
+        'Msg2353= El valor de venta no puede superar ¬1 monedas.
+        Call WriteLocaleMsg(UserIndex, MSG_MAO_PRICE_TOO_HIGH, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, MaximumPriceMao)
+        Exit Sub
+    End If
     With UserList(UserIndex)
-        ' Para recibir el ID del user
-        Dim RS As ADODB.Recordset
-        Set RS = Query("select is_locked_in_mao from user where id = ?;", .Id)
         If EsGM(UserIndex) Then
             'Msg1282= No podes vender un gm.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_VENDER_GM, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
-        If CBool(RS!is_locked_in_mao) Then
-            'Msg1283= El personaje ya está publicado.
-            Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_PUBLICADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        ' Debe estar junto al mercader de personajes
+        If Not IsValidNpcRef(.flags.TargetNPC) Then
+            'Msg2351= Estás demasiado lejos del mercader de personajes.
+            Call WriteLocaleMsg(UserIndex, MSG_MAO_TOO_FAR_FROM_NPC, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            Exit Sub
+        End If
+        NpcIndex = .flags.TargetNPC.ArrayIndex
+        If NpcList(NpcIndex).npcType <> e_NPCType.AO20ShopPjs Then
+            'Msg2351= Estás demasiado lejos del mercader de personajes.
+            Call WriteLocaleMsg(UserIndex, MSG_MAO_TOO_FAR_FROM_NPC, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            Exit Sub
+        End If
+        If Not EnsureNpcWithinDistance(UserIndex, NpcIndex, MAX_DISTANCE_SHOP_PJS, MSG_MAO_TOO_FAR_FROM_NPC, e_FontTypeNames.FONTTYPE_INFO) Then Exit Sub
+        ' Estado del personaje
+        If .flags.Muerto = 1 Or .flags.Comerciando Or MapInfo(.pos.Map).Seguro = 0 Then
+            'Msg2350= No podés publicar tu personaje estando muerto o comerciando.
+            Call WriteLocaleMsg(UserIndex, MSG_MAO_INVALID_STATE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Exit Sub
         End If
         If .Stats.ELV < MinimumLevelMao Then
@@ -8472,12 +8492,29 @@ Private Sub HandlePublicarPersonajeMAO(ByVal UserIndex As Integer)
             'Msg1291= El costo para vender tu personajes es de ¬1 monedas de oro, no tienes esa cantidad.
             Call WriteLocaleMsg(UserIndex, MSG_NO_COSTO_VENDER_PERSONAJES_MONEDAS_ORO_TIENES_ESA_CANTIDAD, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja, GoldPriceMao)
             Exit Sub
-        Else
-            .Stats.GLD = .Stats.GLD - GoldPriceMao
-            Call WriteUpdateGold(UserIndex)
         End If
-        Call Execute("update user set price_in_mao = ?, is_locked_in_mao = 1 where id = ?;", Valor, .Id)
-        Call modNetwork.Kick(UserList(UserIndex).ConnectionDetails.ConnID, "El personaje fue publicado.")
+        ' Consulta a la base solo cuando pasó todas las validaciones
+        Set RS = Query("select is_locked_in_mao from user where id = ?;", .Id)
+        If RS Is Nothing Then Exit Sub
+        If RS.EOF Then
+            Call RS.Close
+            Exit Sub
+        End If
+        IsLockedInMao = CBool(RS!is_locked_in_mao)
+        Call RS.Close
+        If IsLockedInMao Then
+            'Msg1283= El personaje ya está publicado.
+            Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_PUBLICADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            Exit Sub
+        End If
+        ' Cobro y publicación en una sola escritura; recién después se descuenta en memoria
+        RemainingGold = .Stats.GLD - GoldPriceMao
+        Call Execute("update user set gold = ?, price_in_mao = ?, is_locked_in_mao = 1 where id = ? and is_locked_in_mao = 0;", RemainingGold, Valor, .Id)
+        .Stats.GLD = RemainingGold
+        Call WriteUpdateGold(UserIndex)
+        'Msg2352= Tu personaje fue publicado en el Mercado AO. Para retirarlo, ingresá a la página web.
+        Call WriteShowMessageBox(UserIndex, MSG_MAO_CHARACTER_PUBLISHED, vbNullString)
+        Call Cerrar_Usuario(UserIndex, True)
     End With
     Exit Sub
 HandlePublicarPersonajeMAO_Err:
