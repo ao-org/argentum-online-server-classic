@@ -560,6 +560,7 @@ Sub HandleAnvilAction(ByVal Map As Integer, ByVal x As Integer, ByVal y As Integ
         Call WriteLocaleMsg(UserIndex, MSG_SACERDOTE_PUEDE_CURARTE_DEBIDO_DEMASIADO_LEJOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
         Exit Sub
     End If
+    If Not CanUserCraft(UserIndex) Then Exit Sub
     If UserList(UserIndex).invent.EquippedWorkingToolObjIndex = 0 Then
         'Msg1071= Debes tener equipado un martillo de herrero para trabajar con el yunque.
         Call WriteLocaleMsg(UserIndex, MSG_DEBES_TENER_EQUIPADO_MARTILLO_HERRERO_TRABAJAR_YUNQUE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)

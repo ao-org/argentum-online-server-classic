@@ -30,6 +30,10 @@ Public Const GOLD_OBJ_INDEX As Long = 12
 Public Const FISHING_NET_FX As Long = 12
 Public Const NET_INMO_DURATION As Long = 10
 
+Public Const ANVIL_MAX_DISTANCE           As Long = 2
+Public Const CRAFTING_STAMINA_COST        As Long = 2
+Public Const CARPENTRY_MAX_ORDER_AMOUNT   As Long = 10000
+
 Function ExpectObjectTypeAt(ByVal objectType As Integer, ByVal Map As Integer, ByVal MapX As Byte, ByVal MapY As Byte) As Boolean
     Dim ObjIndex As Integer
     ObjIndex = MapData(MapX, MapY, Map).ObjInfo.ObjIndex
@@ -325,7 +329,7 @@ DoNavega_Err:
     Call TraceError(Err.Number, Err.Description, "Trabajo.DoNavega", Erl)
 End Sub
 
-Function TieneObjetos(ByVal ItemIndex As Integer, ByVal cant As Integer, ByVal UserIndex As Integer, Optional ByVal ElementalTags As Long = e_ElementalTags.Normal) As Boolean
+Function TieneObjetos(ByVal ItemIndex As Integer, ByVal cant As Long, ByVal UserIndex As Integer, Optional ByVal ElementalTags As Long = e_ElementalTags.Normal) As Boolean
     On Error GoTo TieneObjetos_Err
     Dim i     As Long
     Dim total As Long
@@ -346,7 +350,7 @@ TieneObjetos_Err:
     Call TraceError(Err.Number, Err.Description, "Trabajo.TieneObjetos", Erl)
 End Function
 
-Function QuitarObjetos(ByVal ItemIndex As Integer, ByVal cant As Integer, ByVal UserIndex As Integer, Optional ByVal ElementalTags As Long = e_ElementalTags.Normal) As Boolean
+Function QuitarObjetos(ByVal ItemIndex As Integer, ByVal cant As Long, ByVal UserIndex As Integer, Optional ByVal ElementalTags As Long = e_ElementalTags.Normal) As Boolean
     On Error GoTo QuitarObjetos_Err
     With UserList(UserIndex)
         Dim i As Long
@@ -675,7 +679,7 @@ Function HerreroTieneMateriales(ByVal UserIndex As Integer, ByVal ItemIndex As I
     If ObjData(ItemIndex).LingO > 0 Then
         If Not TieneObjetos(e_Minerales.LingoteDeOro, ObjData(ItemIndex).LingO, UserIndex) Then
             ' Msg641=No tenés suficientes lingotes de oro.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_SUFICIENTES_LINGOTES_ORO, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_SUFICIENTES_LINGOTES_ORO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             HerreroTieneMateriales = False
             Call WriteMacroTrabajoToggle(UserIndex, False)
             Exit Function
@@ -793,50 +797,45 @@ End Function
 
 Public Sub HerreroConstruirItem(ByVal UserIndex As Integer, ByVal ItemIndex As Integer)
     On Error GoTo HerreroConstruirItem_Err
+    Dim MiObj As t_Obj
     If Not IntervaloPermiteTrabajarConstruir(UserIndex) Then Exit Sub
+    If UserList(UserIndex).flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.Dios) Then Exit Sub
+    If ItemIndex < 1 Or ItemIndex > UBound(ObjData) Then Exit Sub
+    If Not CanUserCraft(UserIndex) Then Exit Sub
+    If Not IsAtUsableAnvil(UserIndex) Then Exit Sub
+    If Not PuedeConstruirHerreria(ItemIndex) Then Exit Sub
+    If Not KnowsCraftingRecipe(UserIndex, ItemIndex) Then Exit Sub
+    If Not PuedeConstruir(UserIndex, ItemIndex) Then Exit Sub
     If Not HayLugarEnInventario(UserIndex, ItemIndex, 1) Then
         ' Msg643=No tienes suficiente espacio en el inventario.
-        Call WriteLocaleMsg(UserIndex, MSG_NO_TIENES_SUFICIENTE_ESPACIO_INVENTARIO, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
+        Call DenyCrafting(UserIndex, MSG_NO_TIENES_SUFICIENTE_ESPACIO_INVENTARIO)
         Exit Sub
     End If
-    If UserList(UserIndex).flags.Privilegios And (e_PlayerType.Consejero) Then
+    If UserList(UserIndex).Stats.MinSta <= CRAFTING_STAMINA_COST Then
+        'Msg93=Estás muy cansado para trabajar.
+        Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        'Msg2129=¡No tengo energía!
+        Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
+        Call WriteMacroTrabajoToggle(UserIndex, False)
         Exit Sub
     End If
-    If PuedeConstruir(UserIndex, ItemIndex) And PuedeConstruirHerreria(ItemIndex) And KnowsCraftingRecipe(UserIndex, ItemIndex) Then
-        Dim MiObj As t_Obj
-        MiObj.Amount = 1
-        MiObj.ObjIndex = ItemIndex
-        MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
-        Call HerreroQuitarMateriales(UserIndex, MiObj)
-        UserList(UserIndex).Stats.MinSta = UserList(UserIndex).Stats.MinSta - 2
-        Call WriteUpdateSta(UserIndex)
-        ' AGREGAR FX
-        Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, 253, 25, False, ObjData(ItemIndex).GrhIndex))
-        Select Case ObjData(ItemIndex).OBJType
-            Case e_OBJType.otWeapon
-                Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-            Case e_OBJType.otShield
-                Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-            Case e_OBJType.otHelmet
-                Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-            Case e_OBJType.otArmor
-                Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-            Case e_OBJType.otElementalRune
-                Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-            Case Else
-        End Select
-        If Not MeterItemEnInventario(UserIndex, MiObj) Then
-            Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
-        End If
-        Call SubirSkill(UserIndex, e_Skill.Herreria)
-        Call UpdateUserInv(True, UserIndex, 0)
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(MARTILLOHERRERO, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
-        If IsFeatureEnabled("gain_exp_while_working") Then
-            Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Blacksmith)
-            Call WriteUpdateExp(UserIndex)
-            Call CheckUserLevel(UserIndex)
-        End If
+    Call QuitarSta(UserIndex, CRAFTING_STAMINA_COST)
+    MiObj.Amount = 1
+    MiObj.ObjIndex = ItemIndex
+    MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
+    Call HerreroQuitarMateriales(UserIndex, MiObj)
+    Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, 253, 25, False, ObjData(ItemIndex).GrhIndex))
+    Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
+    If Not MeterItemEnInventario(UserIndex, MiObj) Then
+        Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
+    End If
+    Call SubirSkill(UserIndex, e_Skill.Herreria)
+    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(MARTILLOHERRERO, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
+    UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
+    If IsFeatureEnabled("gain_exp_while_working") Then
+        Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Blacksmith)
+        Call WriteUpdateExp(UserIndex)
+        Call CheckUserLevel(UserIndex)
     End If
     Exit Sub
 HerreroConstruirItem_Err:
@@ -890,59 +889,72 @@ End Function
 
 Public Sub CarpinteroConstruirItem(ByVal UserIndex As Integer, ByVal ItemIndex As Integer, ByVal Cantidad As Long, ByVal cantidad_maxima As Integer)
     On Error GoTo CarpinteroConstruirItem_Err
+    Dim cantidad_a_construir As Long
+    Dim toolObjIndex         As Integer
+    Dim MiObj                As t_Obj
     If Not IntervaloPermiteTrabajarConstruir(UserIndex) Then Exit Sub
-    If UserList(UserIndex).flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.Dios) Then
-        Exit Sub
-    End If
-    If ItemIndex = 0 Then Exit Sub
-    'Si no tiene equipado el serrucho
-    If UserList(UserIndex).invent.EquippedWorkingToolObjIndex = 0 Then
-        ' Antes de usar la herramienta deberias equipartela.
-        Call WriteLocaleMsg(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+    If UserList(UserIndex).flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.Dios) Then Exit Sub
+    If ItemIndex < 1 Or ItemIndex > UBound(ObjData) Then
         Call WriteMacroTrabajoToggle(UserIndex, False)
         Exit Sub
     End If
-    Dim cantidad_a_construir    As Long
-    cantidad_a_construir = IIf(UserList(UserIndex).Trabajo.Cantidad >= cantidad_maxima, cantidad_maxima, UserList(UserIndex).Trabajo.Cantidad)
+    If Not CanUserCraft(UserIndex) Then Exit Sub
+    toolObjIndex = UserList(UserIndex).invent.EquippedWorkingToolObjIndex
+    If toolObjIndex = 0 Then
+        ' Antes de usar la herramienta deberias equipartela.
+        Call DenyCrafting(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST)
+        Exit Sub
+    End If
+    If ObjData(toolObjIndex).OBJType <> e_OBJType.otWorkingTools Or ObjData(toolObjIndex).Subtipo <> e_WorkingToolSubType.CarpentryHacksaw Then
+        Call DenyCrafting(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST)
+        Exit Sub
+    End If
+    If Not PuedeConstruirCarpintero(ItemIndex) Then
+        Call WriteMacroTrabajoToggle(UserIndex, False)
+        Exit Sub
+    End If
+    If UserList(UserIndex).Stats.UserSkills(e_Skill.Carpinteria) < ObjData(ItemIndex).SkCarpinteria Then
+        Call WriteMacroTrabajoToggle(UserIndex, False)
+        Exit Sub
+    End If
+    cantidad_a_construir = Min(Cantidad, cantidad_maxima)
     If cantidad_a_construir <= 0 Then
         Call WriteMacroTrabajoToggle(UserIndex, False)
         Exit Sub
     End If
-    If CarpinteroTieneMateriales(UserIndex, ItemIndex, cantidad_a_construir) And UserList(UserIndex).Stats.UserSkills(e_Skill.Carpinteria) >= ObjData(ItemIndex).SkCarpinteria _
-            And PuedeConstruirCarpintero(ItemIndex) And ObjData(UserList(UserIndex).invent.EquippedWorkingToolObjIndex).OBJType = e_OBJType.otWorkingTools And ObjData(UserList( _
-            UserIndex).invent.EquippedWorkingToolObjIndex).Subtipo = e_WorkingToolSubType.CarpentryHacksaw Then
-        If UserList(UserIndex).Stats.MinSta > 2 Then
-            Call QuitarSta(UserIndex, 2)
-        Else
-            'Msg93=Estás muy cansado para trabajar.
-            Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-            'Msg2129=¡No tengo energía!
-            Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
-            Call WriteMacroTrabajoToggle(UserIndex, False)
-            Exit Sub
-        End If
-        Dim MiObj As t_Obj
-        MiObj.amount = cantidad_a_construir
-        MiObj.ObjIndex = ItemIndex
-        MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
-        Call CarpinteroQuitarMateriales(UserIndex, MiObj)
-        UserList(UserIndex).Trabajo.Cantidad = UserList(UserIndex).Trabajo.Cantidad - cantidad_a_construir
-        Call WriteTextCharDrop(UserIndex, "+" & cantidad_a_construir, UserList(UserIndex).Char.charindex, vbWhite)
-
-        ' AGREGAR FX
-        Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, 253, 25, False, ObjData(MiObj.ObjIndex).GrhIndex))
-        If Not MeterItemEnInventario(UserIndex, MiObj) Then
-            Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
-        End If
-        Call SubirSkill(UserIndex, e_Skill.Carpinteria)
-        If IsFeatureEnabled("gain_exp_while_working") Then
-            Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Carpenter)
-            Call WriteUpdateExp(UserIndex)
-            Call CheckUserLevel(UserIndex)
-        End If
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(LABUROCARPINTERO, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
+    If Not CarpinteroTieneMateriales(UserIndex, ItemIndex, cantidad_a_construir) Then Exit Sub
+    If Not HayLugarEnInventario(UserIndex, ItemIndex, cantidad_a_construir) Then
+        ' Msg643=No tienes suficiente espacio en el inventario.
+        Call DenyCrafting(UserIndex, MSG_NO_TIENES_SUFICIENTE_ESPACIO_INVENTARIO)
+        Exit Sub
     End If
+    If UserList(UserIndex).Stats.MinSta <= CRAFTING_STAMINA_COST Then
+        'Msg93=Estás muy cansado para trabajar.
+        Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        'Msg2129=¡No tengo energía!
+        Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
+        Call WriteMacroTrabajoToggle(UserIndex, False)
+        Exit Sub
+    End If
+    Call QuitarSta(UserIndex, CRAFTING_STAMINA_COST)
+    MiObj.Amount = cantidad_a_construir
+    MiObj.ObjIndex = ItemIndex
+    MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
+    Call CarpinteroQuitarMateriales(UserIndex, MiObj)
+    UserList(UserIndex).Trabajo.Cantidad = UserList(UserIndex).Trabajo.Cantidad - cantidad_a_construir
+    Call WriteTextCharDrop(UserIndex, "+" & cantidad_a_construir, UserList(UserIndex).Char.charindex, vbWhite)
+    Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, 253, 25, False, ObjData(MiObj.ObjIndex).GrhIndex))
+    If Not MeterItemEnInventario(UserIndex, MiObj) Then
+        Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
+    End If
+    Call SubirSkill(UserIndex, e_Skill.Carpinteria)
+    If IsFeatureEnabled("gain_exp_while_working") Then
+        Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Carpenter)
+        Call WriteUpdateExp(UserIndex)
+        Call CheckUserLevel(UserIndex)
+    End If
+    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(LABUROCARPINTERO, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
+    UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
     Exit Sub
 CarpinteroConstruirItem_Err:
     Call TraceError(Err.Number, Err.Description, "Trabajo.CarpinteroConstruirItem", Erl)
@@ -2135,6 +2147,9 @@ Public Sub GiveExpWhileWorking(ByVal UserIndex As Integer, ByRef Item As t_Obj, 
             If .MaderaElfica > 0 Then
                 tmpExp = tmpExp + ComputeWorkingExp(.MaderaElfica, SvrConfig.GetValue("ElvenWoodCarpentryExp"), Item.Amount)
             End If
+            If .MaderaPino > 0 Then
+                tmpExp = tmpExp + ComputeWorkingExp(.MaderaPino, SvrConfig.GetValue("WoodCarpentryExp"), Item.Amount)
+            End If
         Case e_JobsTypes.Fisherman
             If .Power >= 2 Then
                 'fishing action should only be awarded when succesfull, not based on the material but based on the rod's power as of 18/03/26
@@ -2230,4 +2245,67 @@ Public Function KnowsCraftingRecipe(ByVal UserIndex As Integer, ByVal ItemIndex 
         KnowsCraftingRecipe = False
         Exit Function
     End If
+End Function
+
+Private Sub DenyCrafting(ByVal UserIndex As Integer, ByVal messageId As Integer)
+    On Error GoTo DenyCrafting_Err
+    Call WriteLocaleMsg(UserIndex, messageId, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+    Call WriteMacroTrabajoToggle(UserIndex, False)
+    Exit Sub
+DenyCrafting_Err:
+    Call TraceError(Err.Number, Err.Description, "Trabajo.DenyCrafting", Erl)
+End Sub
+
+Public Function CanUserCraft(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo CanUserCraft_Err
+    If UserList(UserIndex).clase = e_Class.Trabajador Then
+        CanUserCraft = True
+        Exit Function
+    End If
+    Call DenyCrafting(UserIndex, MSG_SOLO_TRABAJADORES_PUEDEN_CONSTRUIR)
+    Exit Function
+CanUserCraft_Err:
+    Call TraceError(Err.Number, Err.Description, "Trabajo.CanUserCraft", Erl)
+End Function
+
+Public Function IsAtUsableAnvil(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IsAtUsableAnvil_Err
+    Dim anvilPos      As t_WorldPos
+    Dim toolObjIndex  As Integer
+    Dim anvilObjIndex As Integer
+    With UserList(UserIndex)
+        toolObjIndex = .invent.EquippedWorkingToolObjIndex
+        If toolObjIndex = 0 Then
+            Call DenyCrafting(UserIndex, MSG_DEBES_TENER_EQUIPADO_MARTILLO_HERRERO_TRABAJAR_YUNQUE)
+            Exit Function
+        End If
+        If ObjData(toolObjIndex).OBJType <> e_OBJType.otWorkingTools Or ObjData(toolObjIndex).Subtipo <> e_WorkingToolSubType.SmithHammer Then
+            Call DenyCrafting(UserIndex, MSG_NO_HERRAMIENTA_TIENES_CORRECTA_NECESITAS_MARTILLO_HERRERO_PODER_TRABAJAR)
+            Exit Function
+        End If
+        anvilPos.Map = .flags.targetMap
+        anvilPos.x = .flags.TargetX
+        anvilPos.y = .flags.TargetY
+        If anvilPos.Map <> .pos.Map Or Not InMapBounds(anvilPos.Map, anvilPos.x, anvilPos.y) Then
+            Call DenyCrafting(UserIndex, MSG_DEBES_HACER_CLICK_DERECHO_SOBRE_YUNQUE)
+            Exit Function
+        End If
+        anvilObjIndex = MapData(anvilPos.x, anvilPos.y, anvilPos.Map).ObjInfo.ObjIndex
+        If anvilObjIndex = 0 Then
+            Call DenyCrafting(UserIndex, MSG_DEBES_HACER_CLICK_DERECHO_SOBRE_YUNQUE)
+            Exit Function
+        End If
+        If ObjData(anvilObjIndex).OBJType <> e_OBJType.otAnvil Then
+            Call DenyCrafting(UserIndex, MSG_DEBES_HACER_CLICK_DERECHO_SOBRE_YUNQUE)
+            Exit Function
+        End If
+        If Distancia(anvilPos, .pos) > ANVIL_MAX_DISTANCE Then
+            Call DenyCrafting(UserIndex, MSG_TOO_FAR_AWAY)
+            Exit Function
+        End If
+    End With
+    IsAtUsableAnvil = True
+    Exit Function
+IsAtUsableAnvil_Err:
+    Call TraceError(Err.Number, Err.Description, "Trabajo.IsAtUsableAnvil", Erl)
 End Function
