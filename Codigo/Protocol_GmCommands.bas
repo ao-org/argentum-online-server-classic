@@ -1670,7 +1670,7 @@ Public Sub HandleForgive(ByVal UserIndex As Integer)
             Call WriteLocaleChatOverHead(UserIndex, MSG_TU_ALMA_YA_ESTA_LIBRE_DE_PECADOS_HIJO_MIO, vbNullString, priest.Char.charindex, vbWhite) ' Msg1342=Tu alma ya esta libre de pecados hijo mio.
             Exit Sub
         End If
-        If .Faccion.Status = e_Facciones.Caos Or .Faccion.Status = e_Facciones.consejo Then
+        If .faccion.Status = e_Facciones.Caos Or .faccion.Status = e_Facciones.concilio Then
             Call WriteLocaleChatOverHead(UserIndex, MSG_DIOS_NO_TE_PERDONARA_MIENTRAS_SEAS_FIEL_AL_DEMONIO, vbNullString, priest.Char.charindex, vbWhite) ' Msg1343=Â¡Â¡Dios no te perdonarÃ¡ mientras seas fiel al Demonio!!
             Exit Sub
         End If
@@ -1690,22 +1690,6 @@ Public Sub HandleForgive(ByVal UserIndex As Integer)
             Call WriteLocaleChatOverHead(UserIndex, MSG_PARA_VOLVER_A_SER_UN_CIUDADANO_DEBERAS_DONAR_MONEDAS_DE_ORO, Donacion, priest.Char.charindex, vbWhite)  ' Msg1346=Para volver a ser un ciudadano deberÃ¡s Donar Â¬1 monedas de oro.
             Exit Sub
         End If
-        Dim permitePerdon As Boolean
-        permitePerdon = False
-        If .GuildIndex > 0 And (GuildAlignmentIndex(.GuildIndex) = e_ALINEACION_GUILD.ALINEACION_CAOTICA Or GuildAlignmentIndex(.GuildIndex) = _
-                e_ALINEACION_GUILD.ALINEACION_CRIMINAL) Then
-            permitePerdon = False
-        Else
-            permitePerdon = True
-        End If
-        If Not permitePerdon Then
-            Call WriteLocaleChatOverHead(UserIndex, MSG_NO_PODRAS_SER_PERDONADO_PERTENECIENDO_A_UN_CLAN_DE_ALINEACION_CRIMINAL_O_CRIMINAL_LEGION, "", priest.Char.charindex, vbYellow) ' Msg1347=No podrÃ¡s ser perdonado perteneciendo a un clan de alineaciÃ³n Criminal o de AlineaciÃ³n Oscura.
-            Exit Sub
-        End If
-        Call WriteLocaleChatOverHead(UserIndex, MSG_CON_ESTAS_PALABRAS_TE_LIBERO_DE_TODO_TIPO_DE_PECADOS_QUE_DIOS_TE_ACOMPANE_HIJO_MIO, "", priest.Char.charindex, vbYellow) ' Msg1348=Con estas palabras, te libero de todo tipo de pecados. Â¡Que Dios te acompaÃ±e hijo mÃ­o!
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, "80", 100, False))
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave("100", UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
-        Call VolverCiudadano(UserIndex)
     End With
     Exit Sub
 HandleForgive_Err:
