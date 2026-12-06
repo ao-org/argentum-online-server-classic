@@ -1542,6 +1542,14 @@ Public Const MSG_RETO_JUGADOR_ABANDONO              As Integer = 2333
 Public Const MSG_RETO_CUENTA_REGRESIVA              As Integer = 2334
 Public Const MSG_APUESTA_MAXIMA_MONEDAS_ORO         As Integer = 2335
 
+Public Const MSG_RETO_SOLICITUD_VENCIDA             As Integer = 2363
+Public Const MSG_RETO_COLA_VENCIDA                  As Integer = 2364
+Public Const MSG_RETO_LISTA_INVALIDA                As Integer = 2365
+Public Const MSG_RETO_DESEMPATE_DANIO               As Integer = 2366
+Public Const MSG_RETO_DESEMPATE_ULTIMA_RONDA        As Integer = 2367
+Public Const MSG_RETO_DESEMPATE_SORTEO              As Integer = 2368
+Public Const MSG_RETO_ITEMS_RETENIDOS               As Integer = 2369
+
 Public Const MSG_CAMPFIRE_COOK_LOST         As Integer = 2336
 Public Const MSG_CAMPFIRE_NOT_COOKABLE      As Integer = 2337
 Public Const MSG_CAMPFIRE_ALREADY_COOKING   As Integer = 2338

@@ -659,8 +659,8 @@ Dim tStr                        As String
             Case e_Facciones.concilio
                 .flags.ChatColor = RGB(255, 102, 102)
         End Select
-        ' Jopi: Te saco de los mapas de retos (si logueas ahi) 324 372 389 390
-        If Not EsGM(UserIndex) And (.pos.Map = 324 Or .pos.Map = 372 Or .pos.Map = 389 Or .pos.Map = 390) Then
+        ' Te saco de los mapas de retos si logueás ahí (salas definidas en Retos.dat)
+        If Not EsGM(UserIndex) And IsChallengeMap(.pos.Map) Then
             ' Si tiene una posicion a la que volver, lo mando ahi
             If MapaValido(.flags.ReturnPos.Map) And .flags.ReturnPos.x > 0 And .flags.ReturnPos.x <= XMaxMapSize And .flags.ReturnPos.y > 0 And .flags.ReturnPos.y <= YMaxMapSize _
                     Then
@@ -3158,6 +3158,10 @@ Public Function DoDamageOrHeal(ByVal UserIndex As Integer, _
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageTextOverChar(DamageStr, .Char.charindex, Color))
         Else
             Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageTextOverChar(DamageStr, .Char.charindex, Color))
+        End If
+        ' Daño entre rivales de un reto: se registra antes de restar la vida (desempate por daño)
+        If .flags.EnReto And Amount < 0 And SourceType = eUser And SourceIndex > 0 Then
+            Call RegisterChallengeDamage(SourceIndex, UserIndex, -Amount)
         End If
         If ModifyHealth(UserIndex, amount) Then
             Call TargetWasDamaged(UserList(UserIndex).EffectOverTime, SourceIndex, SourceType, DamageSourceType)
