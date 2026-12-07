@@ -2270,6 +2270,7 @@ Public Type t_SolicitudReto
     Apuesta As Long
     PocionesMaximas As Integer
     CaenItems As Boolean
+    SentTick As Long
 End Type
 
 Public Enum e_EquipoReto
@@ -2284,25 +2285,43 @@ Public Enum e_FaseReto
     DepositoItems
 End Enum
 
+Public Enum e_ChallengeOrigin
+    ChallengeOriginNormal
+    ChallengeOriginBloodDuel
+    ChallengeOriginTournament
+End Enum
+
+Public Type t_ChallengeRules
+    Bet            As Long
+    MaxPotions     As Integer
+    DropItems      As Boolean
+    MaxRounds      As Byte
+    WinsToWin      As Byte
+    AppliesElo     As Boolean
+    AllowsDraw     As Boolean
+    AnnounceResult As Boolean
+End Type
+
 Public Type t_SalaReto
     PosIzquierda As t_WorldPos
     PosDerecha As t_WorldPos
     Banquero As t_NpcReference
-    ' -----------------
     EnUso As Boolean
     Fase As e_FaseReto
     Ronda As Byte
     Puntaje As Integer
-    Apuesta As Long
-    PocionesMaximas As Integer
-    CaenItems As Boolean
     TiempoRestante As Long
     TiempoItems As Integer
     TamañoEquipoIzq As Byte
     TamañoEquipoDer As Byte
     Jugadores() As t_UserReference
-    EsDueloSangre As Boolean
-    DueloSangreIndex As Integer
+    Origin As e_ChallengeOrigin
+    OriginIndex As Integer
+    Rules As t_ChallengeRules
+    LastRoundWinner As e_EquipoReto
+    RoundsPlayed As Byte
+    HeldItems() As t_Obj
+    HeldItemCount As Integer
 End Type
 
 Public Type t_Retos
@@ -2861,6 +2880,7 @@ Public Type t_UserFlags
     EquipoReto As e_EquipoReto
     AceptoReto As t_UserReference
     SolicitudReto As t_SolicitudReto
+    ChallengeDamageDealt As Long
     LastPos As t_WorldPos
     ReturnPos As t_WorldPos
     YaGuardo As Boolean
