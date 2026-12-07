@@ -32,6 +32,13 @@ Public Const NET_INMO_DURATION As Long = 10
 
 Public Const ANVIL_MAX_DISTANCE           As Long = 2
 Public Const CRAFTING_STAMINA_COST        As Long = 2
+
+Private Const ALCHEMY_STAMINA_COST           As Integer = 1
+Private Const ALCHEMY_CRAFT_PARTICLE         As Integer = 253
+Private Const ALCHEMY_CRAFT_PARTICLE_TIME    As Integer = 25
+Private Const SND_ALCHEMY_CRAFT              As Integer = 1152
+Private Const SND_TAILOR_CRAFT               As Integer = 63
+
 Public Const CARPENTRY_MAX_ORDER_AMOUNT   As Long = 10000
 
 Function ExpectObjectTypeAt(ByVal objectType As Integer, ByVal Map As Integer, ByVal MapX As Byte, ByVal MapY As Byte) As Boolean
@@ -962,164 +969,115 @@ End Sub
 
 Public Sub AlquimistaConstruirItem(ByVal UserIndex As Integer, ByVal ItemIndex As Integer)
     On Error GoTo AlquimistaConstruirItem_Err
-    If Not UserList(UserIndex).Stats.MinSta > 0 Then
-        'Msg2129=¡No tengo energía!
-        Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
-        'Msg93=Estás muy cansado
-        Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-        Exit Sub
-    End If
-    ' === [ Validate Array Bounds Before Accessing Elements ] ===
-    ' Check if UserIndex is valid
-    If UserIndex < LBound(UserList) Or UserIndex > UBound(UserList) Then
-        Call TraceError(1001, "UserIndex out of range: " & UserIndex, "AlquimistaConstruirItem", Erl)
-        Exit Sub
-    End If
-    ' Check if ItemIndex is valid
-    If ItemIndex < LBound(ObjData) Or ItemIndex > UBound(ObjData) Then
-        Call TraceError(1002, "ItemIndex out of range: " & ItemIndex, "AlquimistaConstruirItem", Erl)
-        Exit Sub
-    End If
-    ' Check if the equipped tool index is valid
-    Dim ToolIndex As Integer
-    ToolIndex = UserList(UserIndex).invent.EquippedWorkingToolObjIndex
-    If ToolIndex = 0 Then
-        'Msg376=Antes de usar la herramienta deberías equipártela.
-        Call WriteLocaleMsg(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-        Exit Sub
-    ElseIf ToolIndex < LBound(ObjData) Or ToolIndex > UBound(ObjData) Then
-        Call TraceError(1003, "EquippedWorkingToolObjIndex out of range: " & ToolIndex, "AlquimistaConstruirItem", Erl)
-        Exit Sub
-    End If
-    ' === [ Main Logic ] ===
-    If AlquimistaTieneMateriales(UserIndex, ItemIndex) And UserList(UserIndex).Stats.UserSkills(e_Skill.Alquimia) >= ObjData(ItemIndex).SkPociones And PuedeConstruirAlquimista( _
-            ItemIndex) And ObjData(ToolIndex).OBJType = e_OBJType.otWorkingTools And ObjData(ToolIndex).Subtipo = 4 And KnowsCraftingRecipe(UserIndex, ItemIndex) Then
-        UserList(UserIndex).Stats.MinSta = UserList(UserIndex).Stats.MinSta - 1
+    Dim toolIndex  As Integer
+    Dim craftedObj As t_Obj
+    If ItemIndex < LBound(ObjData) Or ItemIndex > UBound(ObjData) Then Exit Sub
+    If Not CanUserCraft(UserIndex) Then Exit Sub
+    If Not IntervaloPermiteTrabajarConstruir(UserIndex) Then Exit Sub
+    With UserList(UserIndex)
+        If .Stats.MinSta < ALCHEMY_STAMINA_COST Then
+            'Msg2129=¡No tengo energía!
+            Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, .Char.charindex, vbWhite))
+            'Msg93=Estás muy cansado
+            Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            Exit Sub
+        End If
+        toolIndex = .invent.EquippedWorkingToolObjIndex
+        If toolIndex = 0 Then
+            'Msg376=Antes de usar la herramienta deberías equipártela.
+            Call WriteLocaleMsg(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If ObjData(toolIndex).OBJType <> e_OBJType.otWorkingTools Then Exit Sub
+        If ObjData(toolIndex).Subtipo <> e_WorkingToolSubType.AlchemyCauldron Then Exit Sub
+        If Not PuedeConstruirAlquimista(ItemIndex) Then Exit Sub
+        If .Stats.UserSkills(e_Skill.Alquimia) < ObjData(ItemIndex).SkPociones Then
+            Call WriteMacroTrabajoToggle(UserIndex, False)
+            Exit Sub
+        End If
+        If Not KnowsCraftingRecipe(UserIndex, ItemIndex) Then
+            Call WriteMacroTrabajoToggle(UserIndex, False)
+            Exit Sub
+        End If
+        If Not AlquimistaTieneMateriales(UserIndex, ItemIndex) Then Exit Sub
+        .Stats.MinSta = .Stats.MinSta - ALCHEMY_STAMINA_COST
         Call WriteUpdateSta(UserIndex)
-        ' AGREGAR FX
-        Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(UserList(UserIndex).Char.charindex, 253, 25, False, ObjData(ItemIndex).GrhIndex))
-        Dim MiObj As t_Obj
-        MiObj.amount = 1
-        MiObj.ObjIndex = ItemIndex
-        MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
-        Call AlquimistaQuitarMateriales(UserIndex, MiObj)
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(1152, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
-        If Not MeterItemEnInventario(UserIndex, MiObj) Then
-            Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
+        Call SendData(SendTarget.ToIndex, UserIndex, PrepareMessageParticleFX(.Char.charindex, ALCHEMY_CRAFT_PARTICLE, ALCHEMY_CRAFT_PARTICLE_TIME, False, ObjData(ItemIndex).GrhIndex))
+        craftedObj.Amount = 1
+        craftedObj.ObjIndex = ItemIndex
+        craftedObj.elementalTags = ObjData(ItemIndex).elementalTags
+        Call AlquimistaQuitarMateriales(UserIndex, craftedObj)
+        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_ALCHEMY_CRAFT, .pos.x, .pos.y))
+        If Not MeterItemEnInventario(UserIndex, craftedObj) Then
+            Call TirarItemAlPiso(.pos, craftedObj)
         End If
         Call SubirSkill(UserIndex, e_Skill.Alquimia)
         Call UpdateUserInv(True, UserIndex, 0)
         If IsFeatureEnabled("gain_exp_while_working") Then
-            Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Alchemist)
+            Call GiveExpWhileWorking(UserIndex, craftedObj, e_JobsTypes.Alchemist)
             Call WriteUpdateExp(UserIndex)
             Call CheckUserLevel(UserIndex)
         End If
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
-    End If
+        .Counters.Trabajando = .Counters.Trabajando + 1
+    End With
     Exit Sub
 AlquimistaConstruirItem_Err:
-    Call TraceError(Err.Number, Err.Description & " | UserIndex: " & UserIndex & " | ItemIndex: " & ItemIndex, "Trabajo.AlquimistaConstruirItem", Erl)
-    Resume Next ' Allow execution to continue after logging the error
+    Call TraceError(Err.Number, Err.Description, "Trabajo.AlquimistaConstruirItem", Erl)
 End Sub
 
 Public Sub SastreConstruirItem(ByVal UserIndex As Integer, ByVal ItemIndex As Integer)
     On Error GoTo SastreConstruirItem_Err
+    Dim toolIndex  As Integer
+    Dim craftedObj As t_Obj
+    If ItemIndex < LBound(ObjData) Or ItemIndex > UBound(ObjData) Then Exit Sub
+    If Not CanUserCraft(UserIndex) Then Exit Sub
     If Not IntervaloPermiteTrabajarConstruir(UserIndex) Then Exit Sub
-    If Not UserList(UserIndex).Stats.MinSta > 0 Then
-        'Msg2129=¡No tengo energía!
-        Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
-        'Msg93=Estás muy cansado
-        Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-        Exit Sub
-    End If
-    If ItemIndex = 0 Then Exit Sub
-    If UserList(UserIndex).invent.EquippedWorkingToolObjIndex = 0 Then
-        Exit Sub
-    End If
-    If SastreTieneMateriales(UserIndex, ItemIndex) And UserList(UserIndex).Stats.UserSkills(e_Skill.Sastreria) >= ObjData(ItemIndex).SkSastreria And PuedeConstruirSastre( _
-            ItemIndex) And ObjData(UserList(UserIndex).invent.EquippedWorkingToolObjIndex).OBJType = e_OBJType.otWorkingTools And ObjData(UserList( _
-            UserIndex).invent.EquippedWorkingToolObjIndex).Subtipo = e_WorkingToolSubType.TailorSewingbox Then
-        UserList(UserIndex).Stats.MinSta = UserList(UserIndex).Stats.MinSta - 2
-        Call WriteUpdateSta(UserIndex)
-        Dim MiObj As t_Obj
-        MiObj.amount = 1
-        MiObj.ObjIndex = ItemIndex
-        MiObj.ElementalTags = ObjData(ItemIndex).ElementalTags
-        If IsFeatureEnabled("gain_exp_while_working") Then
-            Call GiveExpWhileWorking(UserIndex, MiObj, e_JobsTypes.Tailor)
-            Call WriteUpdateExp(UserIndex)
-            Call CheckUserLevel(UserIndex)
+    With UserList(UserIndex)
+        If .Stats.MinSta < CRAFTING_STAMINA_COST Then
+            'Msg2129=¡No tengo energía!
+            Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, .Char.charindex, vbWhite))
+            'Msg93=Estás muy cansado
+            Call WriteLocaleMsg(UserIndex, MSG_MUY_CANSADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            Exit Sub
         End If
-        Call SastreQuitarMateriales(UserIndex, MiObj)
-        Call WriteTextCharDrop(UserIndex, "+1", UserList(UserIndex).Char.charindex, vbWhite)
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(63, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
-        If Not MeterItemEnInventario(UserIndex, MiObj) Then
-            Call TirarItemAlPiso(UserList(UserIndex).pos, MiObj)
+        toolIndex = .invent.EquippedWorkingToolObjIndex
+        If toolIndex = 0 Then
+            'Msg376=Antes de usar la herramienta deberías equipártela.
+            Call WriteLocaleMsg(UserIndex, MSG_MUST_EQUIP_TOOL_FIRST, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If ObjData(toolIndex).OBJType <> e_OBJType.otWorkingTools Then Exit Sub
+        If ObjData(toolIndex).Subtipo <> e_WorkingToolSubType.TailorSewingbox Then Exit Sub
+        If Not PuedeConstruirSastre(ItemIndex) Then Exit Sub
+        If .Stats.UserSkills(e_Skill.Sastreria) < ObjData(ItemIndex).SkSastreria Then
+            Call WriteMacroTrabajoToggle(UserIndex, False)
+            Exit Sub
+        End If
+        If Not SastreTieneMateriales(UserIndex, ItemIndex) Then Exit Sub
+        .Stats.MinSta = .Stats.MinSta - CRAFTING_STAMINA_COST
+        Call WriteUpdateSta(UserIndex)
+        craftedObj.Amount = 1
+        craftedObj.ObjIndex = ItemIndex
+        craftedObj.elementalTags = ObjData(ItemIndex).elementalTags
+        Call SastreQuitarMateriales(UserIndex, craftedObj)
+        Call WriteTextCharDrop(UserIndex, "+1", .Char.charindex, vbWhite)
+        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_TAILOR_CRAFT, .pos.x, .pos.y))
+        If Not MeterItemEnInventario(UserIndex, craftedObj) Then
+            Call TirarItemAlPiso(.pos, craftedObj)
         End If
         Call SubirSkill(UserIndex, e_Skill.Sastreria)
         Call UpdateUserInv(True, UserIndex, 0)
-        UserList(UserIndex).Counters.Trabajando = UserList(UserIndex).Counters.Trabajando + 1
-    End If
+        If IsFeatureEnabled("gain_exp_while_working") Then
+            Call GiveExpWhileWorking(UserIndex, craftedObj, e_JobsTypes.Tailor)
+            Call WriteUpdateExp(UserIndex)
+            Call CheckUserLevel(UserIndex)
+        End If
+        .Counters.Trabajando = .Counters.Trabajando + 1
+    End With
     Exit Sub
 SastreConstruirItem_Err:
     Call TraceError(Err.Number, Err.Description, "Trabajo.SastreConstruirItem", Erl)
 End Sub
-
-
-
-Function ModAlquimia(ByVal clase As e_Class) As Integer
-    On Error GoTo ModAlquimia_Err
-    Select Case clase
-        Case e_Class.Druid
-            ModAlquimia = 1
-        Case e_Class.Trabajador
-            ModAlquimia = 1
-        Case Else
-            ModAlquimia = 3
-    End Select
-    Exit Function
-ModAlquimia_Err:
-    Call TraceError(Err.Number, Err.Description, "Trabajo.ModAlquimia", Erl)
-End Function
-
-Function ModSastre(ByVal clase As e_Class) As Integer
-    On Error GoTo ModSastre_Err
-    Select Case clase
-        Case e_Class.Trabajador
-            ModSastre = 1
-        Case Else
-            ModSastre = 3
-    End Select
-    Exit Function
-ModSastre_Err:
-    Call TraceError(Err.Number, Err.Description, "Trabajo.ModSastre", Erl)
-End Function
-
-Function ModCarpinteria(ByVal clase As e_Class) As Integer
-    On Error GoTo ModCarpinteria_Err
-    Select Case clase
-        Case e_Class.Trabajador
-            ModCarpinteria = 1
-        Case Else
-            ModCarpinteria = 3
-    End Select
-    Exit Function
-ModCarpinteria_Err:
-    Call TraceError(Err.Number, Err.Description, "Trabajo.ModCarpinteria", Erl)
-End Function
-
-Function ModHerreria(ByVal clase As e_Class) As Single
-    On Error GoTo ModHerreriA_Err
-    Select Case clase
-        Case e_Class.Trabajador
-            ModHerreria = 1
-        Case Else
-            ModHerreria = 3
-    End Select
-    Exit Function
-ModHerreriA_Err:
-    Call TraceError(Err.Number, Err.Description, "Trabajo.ModHerreriA", Erl)
-End Function
 
 Sub DoAdminInvisible(ByVal UserIndex As Integer, Optional ByVal invisible As Byte = 2)
     On Error GoTo DoAdminInvisible_Err
