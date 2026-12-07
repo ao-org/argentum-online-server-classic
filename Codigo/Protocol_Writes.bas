@@ -1751,8 +1751,7 @@ Public Sub WriteAlquimistaObjects(ByVal UserIndex As Integer)
     ReDim validIndexes(1 To UBound(ObjAlquimista()))
     Call Writer.WriteInt16(ServerPacketID.eAlquimistaObj)
     For i = 1 To UBound(ObjAlquimista())
-        ' Can the user create this object? If so add it to the list....
-        If ObjData(ObjAlquimista(i)).SkPociones <= UserList(UserIndex).Stats.UserSkills(e_Skill.Alquimia) \ ModAlquimia(UserList(UserIndex).clase) Then
+        If ObjData(ObjAlquimista(i)).SkPociones <= UserList(UserIndex).Stats.UserSkills(e_Skill.Alquimia) Then
             count = count + 1
             validIndexes(count) = i
         End If
