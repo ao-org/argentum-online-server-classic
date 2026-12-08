@@ -12,7 +12,7 @@ Option Explicit
 'whenever the business logic sees fit (eg: combat, finance, etc)
 
 Private Const MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE = 1024
-Private Const MAX_COLLECTIBLE_CARDS_BITARRAY_SIZE = 128
+Private Const MAX_CARD_QUANTITY_PER_CARD          As Integer = 10
 
 Public Enum e_CardRarity
     Bronce = 1
@@ -43,18 +43,19 @@ Public Sub ResetUserAccountCollectibleCardCollection(ByRef User As t_User)
     ' This routine is called both when a slot is freed (TCP.ResetUserSlot) and
     ' right before loading a collection from the database, so the arrays are
     ' always consistent with the account that is currently logged in.
+    On Error GoTo ResetUserAccountCollectibleCardCollection_Err
     Dim i As Integer
 
     For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
         User.AccountCollectibleCardQuantities(i) = 0
     Next i
+    Exit Sub
 
-    For i = 1 To MAX_COLLECTIBLE_CARDS_BITARRAY_SIZE
-        User.AccountCollectibleCardBitArray(i) = 0
-    Next i
+ResetUserAccountCollectibleCardCollection_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.ResetUserAccountCollectibleCardCollection", Erl)
 End Sub
 
-Public Function SetupUserAccountAccountCollectibleCardBitArray(ByRef User As t_User)
+Public Sub SetupUserAccountAccountCollectibleCardBitArray(ByRef User As t_User)
     On Error GoTo GetUserCollectibleCards_Err
     Dim RS As ADODB.Recordset
     Dim Cmd As ADODB.Command
@@ -98,48 +99,46 @@ Public Function SetupUserAccountAccountCollectibleCardBitArray(ByRef User As t_U
                 Next i
             End If
         End If
-        RS.Close
+        Call RS.Close
     End If
     
     Set RS = Nothing
     Set Cmd = Nothing
-    Exit Function
+    Exit Sub
 
 GetUserCollectibleCards_Err:
     Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.SetupUserAccountAccountCollectibleCardBitArray", Erl)
+    If Not RS Is Nothing Then
+        If RS.State = adStateOpen Then Call RS.Close
+    End If
     Set RS = Nothing
     Set Cmd = Nothing
-End Function
+End Sub
 
-Public Function SaveUserAccountCollectibleCards(ByVal UserIndex As Integer, ByVal QueryBreakDown As String)
+Public Function SaveUserAccountCollectibleCards(ByVal UserIndex As Integer) As Boolean
     On Error GoTo SaveUserAccountCollectibleCards_Err
-    Dim Cmd As ADODB.Command
-    Dim QuantityData(0 To 1023) As Byte
-    Dim i As Integer
-    
+    Dim Cmd          As ADODB.Command
+    Dim QuantityData(0 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE - 1) As Byte
+    Dim i            As Integer
+
     ' Copy user's quantity array to 0-based array for database (1024 bytes)
     For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
         QuantityData(i - 1) = UserList(UserIndex).AccountCollectibleCardQuantities(i)
     Next i
-    
+
     ' Create command to upsert the blob
     Set Cmd = New ADODB.Command
     With Cmd
-        .ActiveConnection = Connection ' Your SQLite connection object
+        .ActiveConnection = Connection
         .CommandText = UPSERT_NEW_COLLECTIBLE_CARDS
         .CommandType = adCmdText
-        
-        ' Add account_id parameter
         .Parameters.Append .CreateParameter("@AccountID", adInteger, adParamInput, , UserList(UserIndex).AccountID)
-        
-        ' Add quantity blob parameter (1024 bytes)
         .Parameters.Append .CreateParameter("@QuantityData", adVarBinary, adParamInput, MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE, QuantityData)
-        
-        ' Execute the upsert
-        .Execute
+        Call .Execute
     End With
-    
+
     Set Cmd = Nothing
+    SaveUserAccountCollectibleCards = True
     Exit Function
 
 SaveUserAccountCollectibleCards_Err:
@@ -148,64 +147,58 @@ SaveUserAccountCollectibleCards_Err:
 End Function
 
 Public Function AddCollectibleCardToUser(ByVal UserIndex As Integer, ByRef ObjCard As t_Obj) As Boolean
+    On Error GoTo AddCollectibleCardToUser_Err
+    Dim CardIndex     As Integer
+    Dim QuantityToAdd As Integer
+    Dim NewQuantity   As Integer
+
     If ObjCard.ObjIndex = 0 Then Exit Function
-    
-    Dim CardIndex As Integer
+
     CardIndex = ObjData(ObjCard.ObjIndex).CollectibleCardIndex
-    
-    ' Validate card index
     If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then Exit Function
-        
+
+    ' A card with an invalid rarity adds nothing, so it must not be consumed
+    QuantityToAdd = GetCardRarityQuantity(ObjData(ObjCard.ObjIndex).CollectibleCardRarity)
+    If QuantityToAdd <= 0 Then Exit Function
+
     With UserList(UserIndex)
-        If .AccountCollectibleCardQuantities(CardIndex) >= 10 Then
-            AddCollectibleCardToUser = False
-            Exit Function
+        If .AccountCollectibleCardQuantities(CardIndex) >= MAX_CARD_QUANTITY_PER_CARD Then Exit Function
+
+        NewQuantity = .AccountCollectibleCardQuantities(CardIndex) + QuantityToAdd
+        If NewQuantity > MAX_CARD_QUANTITY_PER_CARD Then
+            NewQuantity = MAX_CARD_QUANTITY_PER_CARD
+            'Msg2372=Alcanzaste el máximo de 10 en esta carta. El excedente se perdió.
+            Call WriteLocaleMsg(UserIndex, MSG_CARD_MAX_REACHED_EXCESS_LOST, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
         End If
-    
+
+        .AccountCollectibleCardQuantities(CardIndex) = CByte(NewQuantity)
         .flags.DirtyCollectibleCardCollection = True
-        ' Increment the quantity for this specific card (cap at 255 per byte)
-        Dim Inc As Integer
-        If ObjData(ObjCard.ObjIndex).CollectibleCardRarity = e_CardRarity.Bronce Then
-            Inc = CInt(SvrConfig.GetValue("CardBronceQuantity"))
-        ElseIf ObjData(ObjCard.ObjIndex).CollectibleCardRarity = e_CardRarity.Silver Then
-            Inc = CInt(SvrConfig.GetValue("CardSilverQuantity"))
-        ElseIf ObjData(ObjCard.ObjIndex).CollectibleCardRarity = e_CardRarity.gold Then
-            Inc = CInt(SvrConfig.GetValue("CardGoldQuantity"))
-        Else
-            Inc = 0
-        End If
-
-        If Inc > 0 Then
-            Dim NewQty As Integer
-            NewQty = .AccountCollectibleCardQuantities(CardIndex) + Inc
-            If NewQty > 10 Then NewQty = 10
-            .AccountCollectibleCardQuantities(CardIndex) = CByte(NewQty)
-        End If
     End With
-    
+
     AddCollectibleCardToUser = True
+    Exit Function
+
+AddCollectibleCardToUser_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.AddCollectibleCardToUser", Erl)
 End Function
 
-Public Function HasUserCollectedNpcCard(ByVal UserIndex As Integer, ByVal NpcIndex As Integer) As Boolean
-    Dim CardIndex As Integer
-    CardIndex = NpcList(NpcIndex).CollectibleCardIndex
-    
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        HasUserCollectedNpcCard = False
-        Exit Function
-    End If
-    
-    ' Check if quantity is greater than 0
-    HasUserCollectedNpcCard = (UserList(UserIndex).AccountCollectibleCardQuantities(CardIndex) > 0)
-End Function
+Private Function GetCardRarityQuantity(ByVal CardRarity As Integer) As Integer
+    On Error GoTo GetCardRarityQuantity_Err
 
-Public Function HasUserCollectedCard(ByVal UserIndex As Integer, ByVal CardIndex As Integer) As Boolean
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        HasUserCollectedCard = False
-        Exit Function
-    End If
-    
-    HasUserCollectedCard = (UserList(UserIndex).AccountCollectibleCardQuantities(CardIndex) > 0)
+    Select Case CardRarity
+        Case e_CardRarity.Bronce
+            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardBronceQuantity"))
+        Case e_CardRarity.Silver
+            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardSilverQuantity"))
+        Case e_CardRarity.gold
+            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardGoldQuantity"))
+        Case Else
+            GetCardRarityQuantity = 0
+    End Select
+    Exit Function
+
+GetCardRarityQuantity_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardRarityQuantity", Erl)
 End Function
 
 Public Function GetUserCardQuantity(ByVal UserIndex As Integer, ByVal CardIndex As Integer) As Byte
