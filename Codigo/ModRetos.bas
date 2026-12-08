@@ -50,7 +50,7 @@ Private ListaDeEspera   As New Dictionary
 Private PendingRequests As New Dictionary
 
 Private Const BLOOD_DUEL_SLOT_COUNT        As Byte = 2
-Private Const BLOOD_DUEL_WAIT_SECONDS      As Long = 5
+Private Const BLOOD_DUEL_WAIT_SECONDS_DEFAULT As Long = 5
 Private Const MILLISECONDS_PER_SECOND      As Long = 1000
 Private Const BLOOD_DUEL_NO_POTION_LIMIT   As Integer = -1
 Private Const TICK_COUNT_MASK              As Long = &H7FFFFFFF
@@ -70,7 +70,8 @@ End Type
 
 Private BloodDuels()   As t_BloodDuel
 Private BloodDuelCount As Integer
-Private BloodDuelFee   As Long
+Private BloodDuelFee         As Long
+Private BloodDuelWaitSeconds As Long
 
 Public Sub CargarInfoRetos()
     On Error GoTo CargarInfoRetos_Err
@@ -1648,6 +1649,8 @@ Private Sub LoadBloodDuels(ByVal File As clsIniManager)
     BloodDuelCount = 0
     BloodDuelFee = val(File.GetValue("DuelosSangre", "Costo"))
     If BloodDuelFee < 0 Then BloodDuelFee = 0
+    BloodDuelWaitSeconds = val(File.GetValue("DuelosSangre", "Espera"))
+    If BloodDuelWaitSeconds <= 0 Then BloodDuelWaitSeconds = BLOOD_DUEL_WAIT_SECONDS_DEFAULT
     duelCount = val(File.GetValue("DuelosSangre", "Cantidad"))
     If duelCount <= 0 Then Exit Sub
     ReDim BloodDuels(1 To duelCount)
@@ -1770,7 +1773,7 @@ Public Sub HandleBloodDuelTile(ByVal UserIndex As Integer)
         If Not .Counting Then
             .StartTick = currentTick
             .Counting = True
-            waitSecondsStr = CStr(BLOOD_DUEL_WAIT_SECONDS)
+            waitSecondsStr = CStr(BloodDuelWaitSeconds)
             Call WriteLocaleMsg(.Slots(.LastJoinedSlot).ArrayIndex, MSG_BLOOD_DUEL_ARE_YOU_READY, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, waitSecondsStr)
             Call WriteLocaleMsg(.Slots(BLOOD_DUEL_SLOT_COUNT + 1 - .LastJoinedSlot).ArrayIndex, MSG_BLOOD_DUEL_RIVAL_READY, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, waitSecondsStr)
             Exit Sub
@@ -1780,7 +1783,7 @@ Public Sub HandleBloodDuelTile(ByVal UserIndex As Integer)
             .StartTick = currentTick
             Exit Sub
         End If
-        If currentTick - .StartTick < BLOOD_DUEL_WAIT_SECONDS * MILLISECONDS_PER_SECOND Then Exit Sub
+        If currentTick - .startTick < BloodDuelWaitSeconds * MILLISECONDS_PER_SECOND Then Exit Sub
         .Counting = False
         FirstUserIndex = .Slots(1).ArrayIndex
         SecondUserIndex = .Slots(2).ArrayIndex
