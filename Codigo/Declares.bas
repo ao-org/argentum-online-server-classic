@@ -3199,7 +3199,6 @@ Public Type t_User
     InUse As Boolean 'Mark if the slot is un use, should be set when players connect and clear on dc, used for debug and error handling
     Id As Long
     Trabajo As t_UserTrabajo
-    AccountCollectibleCardBitArray(1 To 128) As Byte
     AccountCollectibleCardQuantities(1 To 1024) As Byte
     AccountID As Long
     Grupo As Tgrupo
