@@ -1496,6 +1496,9 @@ Public Const MSG_SE_HA_DESCONECTADO As Integer = 2038
 Public Const MSG_CLAN_HA_ENVIADO_SOLICITUD_PARA_UNIRSE_AL_CLAN As Integer = 2039
 Public Const MSG_COMERCIO_FINALIZADO_EXITO As Integer = 2290
 Public Const MSG_NO_PODES_CONSUMIR_MAS_CARTAS As Integer = 2292
+Public Const MSG_CARD_MAX_REACHED_EXCESS_LOST As Integer = 2372
+Public Const MSG_CARD_ALBUM_DISABLED          As Integer = 2373
+Public Const MSG_CARD_ADDED_TO_COLLECTION     As Integer = 2374
 
 ' Auto combate (repeticion automatica de la ultima accion contra NPC)
 Public Const MSG_AUTOCOMBAT_ARMED As Integer = 2297

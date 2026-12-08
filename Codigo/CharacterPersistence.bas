@@ -657,8 +657,12 @@ Public Sub SaveCharacterDB(ByVal UserIndex As Integer, Optional ByVal Logout As 
         Call InitUserPersistSnapshot(UserIndex)
         If IsFeatureEnabled("collectible_cards") Then
             If .flags.DirtyCollectibleCardCollection Then
-                Call SaveUserAccountCollectibleCards(UserIndex, QueryBreakDown)
-                .flags.DirtyCollectibleCardCollection = False
+                If SaveUserAccountCollectibleCards(UserIndex) Then
+                    .flags.DirtyCollectibleCardCollection = False
+                Else
+                    If LenB(QueryBreakDown) <> 0 Then QueryBreakDown = QueryBreakDown & "; "
+                    QueryBreakDown = QueryBreakDown & "save collectible cards: failed"
+                End If
             Else
                 If LenB(QueryBreakdown) <> 0 Then QueryBreakdown = QueryBreakdown & "; "
                 QueryBreakdown = QueryBreakdown & "save collectible cards: skipped"
