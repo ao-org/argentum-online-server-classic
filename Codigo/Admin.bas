@@ -147,6 +147,7 @@ Public HideAfterHitTime                  As Long 'required time to hide again af
 Public FactionReKillTime                 As Long 'required time between killing the same user to get factions points
 Public AirHitReductParalisisTime         As Integer 'you can hit to the air to reduce inmo/paralisis time
 Public PorcentajePescaSegura             As Integer 'Porcentaje de reducción a la pesca en zona segura
+Public PorcentajePescaInsegura           As Integer 'Porcentaje de bonificación a la pesca en zona insegura
 Public DivineBloodHealingMultiplierBonus As Single
 Public DivineBloodManaCostMultiplier     As Single
 Public WarriorLifeStealOnHitMultiplier   As Single

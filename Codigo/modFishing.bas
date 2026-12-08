@@ -139,11 +139,13 @@ Public Sub PerformFishing(ByVal UserIndex As Integer)
                 Call ResetUserAutomatedActions(UserIndex)
                 Exit Sub
         End Select
-        ' Calculate yield multiplier (global gathering rate and safe zone reduction)
+        ' Calculate yield multiplier (global gathering rate and safe/unsafe zone percentage)
         Dim yieldMultiplier As Double
         yieldMultiplier = GetGatheringMultiplier()
         If MapInfo(.pos.Map).Seguro <> 0 Then
             yieldMultiplier = yieldMultiplier * PorcentajePescaSegura / FISHING_PERCENT_BASE
+        ElseIf PorcentajePescaInsegura > 0 Then
+            yieldMultiplier = yieldMultiplier * PorcentajePescaInsegura / FISHING_PERCENT_BASE
         End If
         ' Attempt to catch fish
         Dim fishingChance As Integer
