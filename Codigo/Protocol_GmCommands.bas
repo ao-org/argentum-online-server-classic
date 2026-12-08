@@ -1902,7 +1902,7 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
                 Call WarpToLegalPos(tUser.ArrayIndex, .pos.Map, .pos.x, .pos.y + 1, True, True)
                 Call WriteLocaleMsg(UserIndex, MSG_TRAIDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1493=Has traÃ­do a Â¬1.
                 Call LogGM(GetUserRealName(UserIndex), "/SUM " & username & " Map:" & .pos.Map & " X:" & .pos.x & " Y:" & .pos.y)
-                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TRASLADADO_USUARIO_MAPA, .name & "Â¬" & username & "Â¬" & .pos.Map, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)) ' Msg1833=Â¬1 ha trasladado al usuario Â¬2 al Mapa Â¬3.
+                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TRASLADADO_USUARIO_MAPA, .name & Chr$(172) & username & Chr$(172) & .pos.Map, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)) ' Msg1833=Â¬1 ha trasladado al usuario Â¬2 al Mapa Â¬3.
             End If
         Else
             'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
