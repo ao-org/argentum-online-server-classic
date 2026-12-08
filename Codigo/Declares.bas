@@ -2322,6 +2322,7 @@ Public Type t_SalaReto
     LastRoundWinner As e_EquipoReto
     RoundsPlayed As Byte
     HeldItems() As t_Obj
+    HeldItemTeams() As e_EquipoReto
     HeldItemCount As Integer
 End Type
 
