@@ -560,6 +560,7 @@ Private Function BuildNormalChallengeRules(ByVal Oferente As Integer) As t_Chall
     BuildNormalChallengeRules.WinsToWin = VICTORIAS_PARA_GANAR
     BuildNormalChallengeRules.AppliesElo = True
     BuildNormalChallengeRules.AnnounceResult = True
+    BuildNormalChallengeRules.KeepsConsumables = False
     Exit Function
 BuildNormalChallengeRules_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.BuildNormalChallengeRules", Erl)
@@ -1876,6 +1877,8 @@ Private Function BuildBloodDuelChallengeRules() As t_ChallengeRules
     BuildBloodDuelChallengeRules.AppliesElo = False
     BuildBloodDuelChallengeRules.AllowsDraw = True
     BuildBloodDuelChallengeRules.AnnounceResult = False
+    ' En la sangre no se gastan pociones ni provisiones (1v1 y futuros 2v2)
+    BuildBloodDuelChallengeRules.KeepsConsumables = True
     Exit Function
 BuildBloodDuelChallengeRules_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.BuildBloodDuelChallengeRules", Erl)
@@ -1964,6 +1967,18 @@ Public Function IsChallengeMap(ByVal Map As Integer) As Boolean
     Exit Function
 IsChallengeMap_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.IsChallengeMap", Erl)
+End Function
+
+Public Function IsChallengeConsumableFree(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IsChallengeConsumableFree_Err
+    With UserList(UserIndex).flags
+        If Not .EnReto Then Exit Function
+        If .SalaReto <= 0 Or .SalaReto > Retos.TotalSalas Then Exit Function
+        IsChallengeConsumableFree = Retos.Salas(.SalaReto).Rules.KeepsConsumables
+    End With
+    Exit Function
+IsChallengeConsumableFree_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsChallengeConsumableFree", Erl)
 End Function
 
 Private Function HasBloodDuelFee(ByVal UserIndex As Integer) As Boolean

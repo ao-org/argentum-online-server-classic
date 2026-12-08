@@ -1816,8 +1816,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 End If
                 'Sonido
                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(e_SoundIndex.SOUND_COMIDA, .pos.x, .pos.y))
-                'Quitamos del inv el item
-                Call QuitarUserInvItem(UserIndex, Slot, 1)
+                'Quitamos del inv el item (en un duelo de sangre no se gasta)
+                If Not IsChallengeConsumableFree(UserIndex) Then
+                    Call QuitarUserInvItem(UserIndex, Slot, 1)
+                End If
                 Call UpdateUserInv(False, UserIndex, Slot)
                 .flags.ModificoInventario = True
             Case e_OBJType.otGoldCoin
@@ -2005,8 +2007,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             .flags.Envenenado = 0
                             ' Msg682=Te has curado del envenenamiento.
                             Call WriteLocaleMsg(UserIndex, MSG_CURADO_ENVENENAMIENTO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
-                            'Quitamos del inv el item
-                            Call QuitarUserInvItem(UserIndex, Slot, 1)
+                            'Quitamos del inv el item (en un duelo de sangre no se gasta)
+                            If Not IsChallengeConsumableFree(UserIndex) Then
+                                Call QuitarUserInvItem(UserIndex, Slot, 1)
+                            End If
                             If obj.Snd1 <> 0 Then
                                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(obj.Snd1, .pos.x, .pos.y))
                             Else
@@ -2027,7 +2031,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                                 .flags.Inmovilizado = 0
                                 Call WriteInmovilizaOK(UserIndex)
                             End If
-                            Call QuitarUserInvItem(UserIndex, Slot, 1)
+                            ' En un duelo de sangre no se gasta
+                            If Not IsChallengeConsumableFree(UserIndex) Then
+                                Call QuitarUserInvItem(UserIndex, Slot, 1)
+                            End If
                             If obj.Snd1 <> 0 Then
                                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(obj.Snd1, .pos.x, .pos.y))
                             Else
@@ -2093,6 +2100,12 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_BEBER, .pos.x, .pos.y))
                         End If
                     Case e_PotionType.TurnsYouInvisible    ' Invisibilidad
+                        ' Igual que el hechizo: en un reto no se puede usar invisibilidad
+                        If .flags.EnReto Then
+                            'Msg793= No podés lanzar invisibilidad durante un reto.
+                            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_LANZAR_INVISIBILIDAD_DURANTE_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                            Exit Sub
+                        End If
                         If .flags.invisible = 0 And .Counters.DisabledInvisibility = 0 Then
                             If IsSet(.flags.StatusMask, eTaunting) Then
                                 ' Msg687=No tiene efecto.
@@ -2120,7 +2133,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         End If
                         ' Poción que limpia todo
                     Case e_PotionType.HealsAllStatusEffects
-                        Call QuitarUserInvItem(UserIndex, Slot, 1)
+                        ' En un duelo de sangre no se gasta
+                        If Not IsChallengeConsumableFree(UserIndex) Then
+                            Call QuitarUserInvItem(UserIndex, Slot, 1)
+                        End If
                         .flags.Envenenado = 0
                         .flags.Incinerado = 0
                         If .flags.Inmovilizado = 1 Then
@@ -2309,8 +2325,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             Call AddOrResetEffect(UserIndex, obj.ApplyEffectId)
                         End If
                         Call UpdateCd(UserIndex, ObjData(ObjIndex).cdType)
-                        'Quitamos del inv el item
-                        Call QuitarUserInvItem(UserIndex, Slot, 1)
+                        'Quitamos del inv el item (en un duelo de sangre no se gasta)
+                        If Not IsChallengeConsumableFree(UserIndex) Then
+                            Call QuitarUserInvItem(UserIndex, Slot, 1)
+                        End If
                         Call UpdateUserInv(False, UserIndex, Slot)
                         Exit Sub
                 End Select
@@ -2327,8 +2345,10 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 .Stats.MinAGU = .Stats.MinAGU + obj.MinSed
                 If .Stats.MinAGU > .Stats.MaxAGU Then .Stats.MinAGU = .Stats.MaxAGU
                 Call WriteUpdateHungerAndThirst(UserIndex)
-                'Quitamos del inv el item
-                Call QuitarUserInvItem(UserIndex, Slot, 1)
+                'Quitamos del inv el item (en un duelo de sangre no se gasta)
+                If Not IsChallengeConsumableFree(UserIndex) Then
+                    Call QuitarUserInvItem(UserIndex, Slot, 1)
+                End If
                 If obj.ApplyEffectId > 0 Then
                     Call AddOrResetEffect(UserIndex, obj.ApplyEffectId)
                 End If
@@ -2484,9 +2504,12 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 Call WriteUpdateHungerAndThirst(UserIndex)
                 MiObj.amount = 1
                 MiObj.ObjIndex = ObjData(.invent.Object(Slot).ObjIndex).IndexCerrada
-                Call QuitarUserInvItem(UserIndex, Slot, 1)
-                If Not MeterItemEnInventario(UserIndex, MiObj) Then
-                    Call TirarItemAlPiso(.pos, MiObj)
+                ' En un duelo de sangre la botella sigue llena: no se cambia por la vacía
+                If Not IsChallengeConsumableFree(UserIndex) Then
+                    Call QuitarUserInvItem(UserIndex, Slot, 1)
+                    If Not MeterItemEnInventario(UserIndex, MiObj) Then
+                        Call TirarItemAlPiso(.pos, MiObj)
+                    End If
                 End If
                 Call UpdateUserInv(False, UserIndex, Slot)
             Case e_OBJType.otParchment
@@ -2796,6 +2819,11 @@ Public Function IsConsumableFreeZone(ByVal UserIndex As Integer) As Boolean
     Dim isArena        As Boolean
     Dim triggerStatus As e_Trigger6
 
+    ' Combate de reto con reglas que no consumen (duelo de sangre): depende del combate, no del mapa
+    If IsChallengeConsumableFree(UserIndex) Then
+        IsConsumableFreeZone = True
+        Exit Function
+    End If
     triggerStatus = TriggerZonaPelea(UserIndex, UserIndex)
     ' Obtener el mapa actual del usuario
     currentMap = UserList(UserIndex).pos.Map
