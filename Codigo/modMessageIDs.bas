@@ -1548,7 +1548,7 @@ Public Const MSG_RETO_COLA_VENCIDA                  As Integer = 2364
 Public Const MSG_RETO_LISTA_INVALIDA                As Integer = 2365
 Public Const MSG_RETO_DESEMPATE_DANIO               As Integer = 2366
 Public Const MSG_RETO_DESEMPATE_ULTIMA_RONDA        As Integer = 2367
-Public Const MSG_RETO_DESEMPATE_SORTEO              As Integer = 2368
+Public Const MSG_RETO_DESEMPATE_EMPATE              As Integer = 2368
 Public Const MSG_RETO_ITEMS_RETENIDOS               As Integer = 2369
 
 Public Const MSG_CAMPFIRE_COOK_LOST         As Integer = 2336
