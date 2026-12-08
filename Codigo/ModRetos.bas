@@ -487,6 +487,7 @@ Private Sub StartChallengeFight(ByVal Sala As Integer, ByRef Players() As t_User
         .LastRoundWinner = e_EquipoReto.Izquierda
         .HeldItemCount = 0
         Erase .HeldItems
+        Erase .HeldItemTeams
         .TiempoRestante = Retos.DuracionMaxima
         .Jugadores = Players
         ' Índices pares = izquierda, impares = derecha
@@ -698,8 +699,9 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
         nombresIzquierda = ArmarNombresEquipo(Sala, e_EquipoReto.Izquierda)
         nombresDerecha = ArmarNombresEquipo(Sala, e_EquipoReto.Derecha)
         If .Puntaje = 0 Then
-            ' Empate (solo si las reglas lo permiten): pagamos a todos los que no abandonaron
-            oroPorJugador = oroTotal \ (UBound(.Jugadores) + 1)
+            ' Empate: cada uno de los que siguen en la sala recupera su apuesta completa, sin impuesto.
+            ' Quien abandonó pierde lo que apostó.
+            oroPorJugador = .Rules.Bet
             oroStr = PonerPuntos(oroPorJugador)
             For indiceJugador = 0 To UBound(.Jugadores)
                 tUser = .Jugadores(indiceJugador)
@@ -720,6 +722,8 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
             If .Rules.AnnounceResult Then
                 Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_RETOS_VS_NINGUNO_PUDO_VENCER_RIVAL, nombresIzquierda & "¬" & nombresDerecha, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1670=Retos » ¬1 vs ¬2. Ninguno pudo vencer a su rival.
             End If
+            ' Los jugadores ya volvieron a la ciudad: si no les entra en el inventario, cae a sus pies
+            Call DeliverHeldItemsOnDraw(Sala)
             liberarSala = True
         Else
             ganador = ObtenerGanador(Sala)
@@ -832,6 +836,7 @@ Private Sub ResolveTimeoutTiebreak(ByVal Sala As Integer)
     Dim WinnerTeam    As e_EquipoReto
     Dim messageId     As Integer
     Dim messageExtra  As String
+    Dim isDraw        As Boolean
     Dim indiceJugador As Integer
     leftDamage = GetTeamDamage(Sala, e_EquipoReto.Izquierda)
     rightDamage = GetTeamDamage(Sala, e_EquipoReto.Derecha)
@@ -852,20 +857,18 @@ Private Sub ResolveTimeoutTiebreak(ByVal Sala As Integer)
             messageId = MSG_RETO_DESEMPATE_ULTIMA_RONDA
             messageExtra = ArmarNombresEquipo(Sala, WinnerTeam)
         Else
-            ' 3) Sorteo
-            If RandomNumber(0, COIN_SIDES_MAX) = 0 Then
-                WinnerTeam = e_EquipoReto.Izquierda
-            Else
-                WinnerTeam = e_EquipoReto.Derecha
-            End If
-            messageId = MSG_RETO_DESEMPATE_SORTEO
-            messageExtra = ArmarNombresEquipo(Sala, WinnerTeam)
+            ' 3) Ni el daño ni las rondas los separan: empate (el puntaje queda en 0)
+            isDraw = True
+            MessageId = MSG_RETO_DESEMPATE_EMPATE
+            messageExtra = vbNullString
         End If
         ' ObtenerGanador lee el signo del puntaje: negativo = izquierda, positivo = derecha
-        If WinnerTeam = e_EquipoReto.Derecha Then
-            .Puntaje = 1
-        Else
-            .Puntaje = -1
+        If Not isDraw Then
+            If WinnerTeam = e_EquipoReto.Derecha Then
+                .Puntaje = 1
+            Else
+                .Puntaje = -1
+            End If
         End If
         ' Solo a los jugadores de la sala: el anuncio global lo hace FinalizarReto
         For indiceJugador = 0 To UBound(.Jugadores)
@@ -1102,6 +1105,7 @@ Private Sub SalaLiberada(ByVal Sala As Integer)
             Call LogError("ModRetos.SalaLiberada: sala " & Sala & " liberada con " & .HeldItemCount & " items retenidos sin entregar")
             .HeldItemCount = 0
             Erase .HeldItems
+            Erase .HeldItemTeams
         End If
         .Origin = e_ChallengeOrigin.ChallengeOriginNormal
         .OriginIndex = 0
@@ -1534,6 +1538,8 @@ Private Sub HoldAbandonedItems(ByVal UserIndex As Integer, ByVal Sala As Integer
                     Retos.Salas(Sala).HeldItemCount = Retos.Salas(Sala).HeldItemCount + 1
                     ReDim Preserve Retos.Salas(Sala).HeldItems(1 To Retos.Salas(Sala).HeldItemCount)
                     Retos.Salas(Sala).HeldItems(Retos.Salas(Sala).HeldItemCount) = heldItem
+                    ReDim Preserve Retos.Salas(Sala).HeldItemTeams(1 To Retos.Salas(Sala).HeldItemCount)
+                    Retos.Salas(Sala).HeldItemTeams(Retos.Salas(Sala).HeldItemCount) = .flags.EquipoReto
                     ' Sale del inventario en el momento: aunque se desconecte, no hay duplicado
                     Call QuitarUserInvItem(UserIndex, inventorySlot, heldItem.Amount)
                     Call UpdateUserInv(False, UserIndex, inventorySlot)
@@ -1570,11 +1576,74 @@ Private Sub DropHeldItems(ByVal Sala As Integer)
         Next
         .HeldItemCount = 0
         Erase .HeldItems
+        Erase .HeldItemTeams
     End With
     Exit Sub
 DropHeldItems_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.DropHeldItems", Erl)
 End Sub
+
+
+Private Sub DeliverHeldItemsOnDraw(ByVal Sala As Integer)
+    On Error GoTo DeliverHeldItemsOnDraw_Err
+    Dim heldIndex     As Integer
+    Dim hasLeftHeld   As Boolean
+    Dim hasRightHeld  As Boolean
+    Dim receiverTeam  As e_EquipoReto
+    Dim receiverIndex As Integer
+    With Retos.Salas(Sala)
+        If .HeldItemCount <= 0 Then Exit Sub
+        For heldIndex = 1 To .HeldItemCount
+            If .HeldItemTeams(heldIndex) = e_EquipoReto.Izquierda Then
+                hasLeftHeld = True
+            Else
+                hasRightHeld = True
+            End If
+        Next
+        For heldIndex = 1 To .HeldItemCount
+            ' Abandonaron de los dos lados: cada equipo recupera lo de su compañero. Si no, va al rival.
+            If hasLeftHeld And hasRightHeld Then
+                receiverTeam = .HeldItemTeams(heldIndex)
+            Else
+                receiverTeam = EquipoContrario(.HeldItemTeams(heldIndex))
+            End If
+            receiverIndex = FindTeamMember(Sala, receiverTeam)
+            If receiverIndex = 0 Then
+                receiverIndex = FindTeamMember(Sala, EquipoContrario(receiverTeam))
+            End If
+            If receiverIndex > 0 Then
+                If Not MeterItemEnInventario(receiverIndex, .HeldItems(heldIndex)) Then
+                    Call TirarItemAlPiso(UserList(receiverIndex).pos, .HeldItems(heldIndex))
+                End If
+            Else
+                Call LogError("ModRetos.DeliverHeldItemsOnDraw: sin receptor en sala " & Sala & " para obj " & .HeldItems(heldIndex).ObjIndex & " x" & .HeldItems(heldIndex).Amount)
+            End If
+        Next
+        .HeldItemCount = 0
+        Erase .HeldItems
+        Erase .HeldItemTeams
+    End With
+    Exit Sub
+DeliverHeldItemsOnDraw_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.DeliverHeldItemsOnDraw", Erl)
+End Sub
+
+Private Function FindTeamMember(ByVal Sala As Integer, ByVal Equipo As e_EquipoReto) As Integer
+    On Error GoTo FindTeamMember_Err
+    Dim indiceJugador As Integer
+    With Retos.Salas(Sala)
+        ' El equipo izquierdo ocupa los índices pares y el derecho los impares
+        For indiceJugador = IIf(Equipo = e_EquipoReto.Izquierda, 0, 1) To UBound(.Jugadores) Step 2
+            If IsValidUserRef(.Jugadores(indiceJugador)) Then
+                FindTeamMember = .Jugadores(indiceJugador).ArrayIndex
+                Exit Function
+            End If
+        Next
+    End With
+    Exit Function
+FindTeamMember_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.FindTeamMember", Erl)
+End Function
 
 Private Sub ClearChallengeRoomFloor(ByVal Sala As Integer)
     On Error GoTo ClearChallengeRoomFloor_Err
