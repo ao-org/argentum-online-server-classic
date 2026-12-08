@@ -391,6 +391,8 @@ Sub ResetNpcMainInfo(ByVal NpcIndex As Integer)
         Call ClearNpcRef(.TargetNPC)
         .TipoItems = 0
         .Veneno = 0
+        .ParticulaGolpe = 0
+        .ParticulaGolpeTime = 0
         .Desc = vbNullString
         .NumDropQuest = 0
         If IsValidUserRef(.MaestroUser) Then Call QuitarMascota(.MaestroUser.ArrayIndex, NpcIndex)
@@ -1069,6 +1071,8 @@ Private Sub LoadNpcInfoIntoCache(ByVal NpcNumber As Integer)
         .GiveEXPClan = Val(LeerNPCs.GetValue(SectionName, "GiveEXPClan"))
         .Veneno = Val(LeerNPCs.GetValue(SectionName, "Veneno"))
         .AtaqueCola = val(LeerNPCs.GetValue(SectionName, "AtaqueCola"))
+        .ParticulaGolpe = val(LeerNPCs.GetValue(SectionName, "ParticulaGolpe"))
+        .ParticulaGolpeTime = val(LeerNPCs.GetValue(SectionName, "ParticulaGolpeTime"))
         .Domable = Val(LeerNPCs.GetValue(SectionName, "Domable"))
         .AttackableByEveryone = Val(LeerNPCs.GetValue(SectionName, "AttackableByEveryone", 0))
         .MapEntryPrice = Val(LeerNPCs.GetValue(SectionName, "MapEntryPrice", 0))
@@ -1456,6 +1460,8 @@ Private Sub InitializeNpcFromInfo(ByVal NpcIndex As Integer, _
         .flags.ExpCount = .GiveEXP
         .Veneno = Info.Veneno
         .AtaqueCola = Info.AtaqueCola
+        .ParticulaGolpe = Info.ParticulaGolpe
+        .ParticulaGolpeTime = Info.ParticulaGolpeTime
         .flags.Domable = Info.Domable
         .flags.AttackableByEveryone = Info.AttackableByEveryone
         .flags.MapEntryPrice = Info.MapEntryPrice
