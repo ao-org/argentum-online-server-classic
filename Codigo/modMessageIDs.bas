@@ -1499,6 +1499,7 @@ Public Const MSG_NO_PODES_CONSUMIR_MAS_CARTAS As Integer = 2292
 Public Const MSG_CARD_MAX_REACHED_EXCESS_LOST As Integer = 2372
 Public Const MSG_CARD_ALBUM_DISABLED          As Integer = 2373
 Public Const MSG_CARD_ADDED_TO_COLLECTION     As Integer = 2374
+Public Const MSG_DROP_BOAT_WARNING            As Integer = 2375
 
 ' Auto combate (repeticion automatica de la ultima accion contra NPC)
 Public Const MSG_AUTOCOMBAT_ARMED As Integer = 2297

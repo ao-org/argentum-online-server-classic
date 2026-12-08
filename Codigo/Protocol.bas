@@ -2569,6 +2569,13 @@ Private Sub HandleDrop(ByVal UserIndex As Integer)
             Call TirarOro(amount, UserIndex)
         Else
             If Not CanTransferWorldItemAt(UserIndex, TargetX, TargetY) Then Exit Sub
+            If Slot <= UserList(UserIndex).CurrentInventorySlots Then
+                If .invent.Object(Slot).ObjIndex > 0 Then
+                    If ObjData(.invent.Object(Slot).ObjIndex).OBJType = e_OBJType.otShips Then
+                        Call WriteLocaleMsg(UserIndex, MSG_DROP_BOAT_WARNING, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+                    End If
+                End If
+            End If
             If Slot <= getMaxInventorySlots(UserIndex) Then
                 '04-05-08 Ladder
                 If (.flags.Privilegios And e_PlayerType.Admin) <> 16 Then
