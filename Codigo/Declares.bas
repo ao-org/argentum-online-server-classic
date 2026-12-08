@@ -2298,8 +2298,9 @@ Public Type t_ChallengeRules
     MaxRounds      As Byte
     WinsToWin      As Byte
     AppliesElo     As Boolean
-    AllowsDraw     As Boolean
-    AnnounceResult As Boolean
+    AllowsDraw       As Boolean
+    AnnounceResult   As Boolean
+    KeepsConsumables As Boolean
 End Type
 
 Public Type t_SalaReto
