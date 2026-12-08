@@ -26,8 +26,8 @@ Attribute VB_Name = "SistemaCombate"
 '
 '
 Option Explicit
-Public Const MAXDISTANCIAARCO  As Byte = 18
 
+Public Const MAXDISTANCIAARCO  As Byte = 18
 
 Public Enum AttackType
     Ranged
@@ -671,6 +671,7 @@ Public Function NpcAtacaUser(ByVal NpcIndex As Integer, ByVal UserIndex As Integ
         If NpcList(NpcIndex).Veneno > 0 Then Call NpcEnvenenarUser(UserIndex, NpcList(NpcIndex).Veneno)
     End If
     Call SendData(SendTarget.ToNPCAliveArea, NpcIndex, PrepareMessageCharAtaca(NpcList(NpcIndex).Char.charindex, UserList(UserIndex).Char.charindex, danio))
+    If danio >= 0 Then Call SendNpcHitParticleToUser(NpcIndex, UserIndex, Heading)
     If NpcList(NpcIndex).Char.WeaponAnim > 0 Then
         Call SendData(SendTarget.ToNPCAliveArea, NpcIndex, PrepareMessageArmaMov(NpcList(NpcIndex).Char.charindex, 0))
     End If
@@ -685,6 +686,65 @@ Public Function NpcAtacaUser(ByVal NpcIndex As Integer, ByVal UserIndex As Integ
 NpcAtacaUser_Err:
     Call TraceError(Err.Number, Err.Description & " Linea---> " & Erl, "SistemaCombate.NpcAtacaUser", Erl)
 End Function
+
+Private Function GetNpcHitParticle(ByVal NpcIndex As Integer, ByVal Heading As e_Heading) As Integer
+    On Error GoTo GetNpcHitParticle_Err
+    Dim directionalParticle As Integer
+    With NpcList(NpcIndex)
+        Select Case Heading
+            Case e_Heading.NORTH
+                directionalParticle = .ParticulaGolpeNorte
+            Case e_Heading.SOUTH
+                directionalParticle = .ParticulaGolpeSur
+            Case e_Heading.EAST
+                directionalParticle = .ParticulaGolpeEste
+            Case e_Heading.WEST
+                directionalParticle = .ParticulaGolpeOeste
+        End Select
+        If directionalParticle > 0 Then
+            GetNpcHitParticle = directionalParticle
+        Else
+            GetNpcHitParticle = .ParticulaGolpe
+        End If
+    End With
+    Exit Function
+GetNpcHitParticle_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.GetNpcHitParticle", Erl)
+End Function
+
+Private Sub SendNpcHitParticleToUser(ByVal NpcIndex As Integer, ByVal VictimUserIndex As Integer, ByVal Heading As e_Heading)
+    On Error GoTo SendNpcHitParticleToUser_Err
+    Dim particleIndex As Integer
+    Dim particleTime  As Long
+    particleIndex = GetNpcHitParticle(NpcIndex, Heading)
+    If particleIndex <= 0 Then Exit Sub
+    particleTime = NpcList(NpcIndex).ParticulaGolpeTime
+    If particleTime < 0 Then particleTime = 0
+    With UserList(VictimUserIndex)
+        Call SendData(SendTarget.ToNPCAliveArea, NpcIndex, PrepareMessageParticleFX(.Char.charindex, particleIndex, particleTime, False, 0, .pos.x, .pos.y))
+    End With
+    Exit Sub
+SendNpcHitParticleToUser_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.SendNpcHitParticleToUser", Erl)
+End Sub
+
+Private Sub SendNpcHitParticleToNpc(ByVal AttackerIndex As Integer, ByVal VictimNpcIndex As Integer)
+    On Error GoTo SendNpcHitParticleToNpc_Err
+    Dim particleIndex As Integer
+    Dim particleTime  As Long
+    Dim attackHeading As e_Heading
+    attackHeading = GetHeadingFromWorldPos(NpcList(AttackerIndex).pos, NpcList(VictimNpcIndex).pos)
+    particleIndex = GetNpcHitParticle(AttackerIndex, attackHeading)
+    If particleIndex <= 0 Then Exit Sub
+    particleTime = NpcList(AttackerIndex).ParticulaGolpeTime
+    If particleTime < 0 Then particleTime = 0
+    With NpcList(VictimNpcIndex)
+        Call SendData(SendTarget.ToNPCAliveArea, AttackerIndex, PrepareMessageParticleFX(.Char.charindex, particleIndex, particleTime, False, 0, .pos.x, .pos.y))
+    End With
+    Exit Sub
+SendNpcHitParticleToNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "SistemaCombate.SendNpcHitParticleToNpc", Erl)
+End Sub
 
 Private Sub NpcTailSweep(ByVal NpcIndex As Integer, ByVal TargetUserIndex As Integer, ByVal Heading As e_Heading)
     On Error GoTo NpcTailSweep_Err
@@ -716,7 +776,7 @@ Private Sub NpcTailSweep(ByVal NpcIndex As Integer, ByVal TargetUserIndex As Int
     End With
 
     For TileDistance = 1 To TAIL_SWEEP_LENGTH
-        Call NpcTailSweepHitTile(NpcIndex, MapIndex, originX + directionX * TileDistance, originY + directionY * TileDistance, GetTailSweepDamagePercent(TileDistance))
+        Call NpcTailSweepHitTile(NpcIndex, MapIndex, originX + directionX * TileDistance, originY + directionY * TileDistance, GetTailSweepDamagePercent(TileDistance), Heading)
     Next TileDistance
     Exit Sub
 
@@ -724,7 +784,7 @@ NpcTailSweep_Err:
     Call TraceError(Err.Number, Err.Description, "SistemaCombate.NpcTailSweep", Erl)
 End Sub
 
-Private Sub NpcTailSweepHitTile(ByVal NpcIndex As Integer, ByVal MapIndex As Integer, ByVal TileX As Integer, ByVal TileY As Integer, ByVal DamagePercent As Integer)
+Private Sub NpcTailSweepHitTile(ByVal NpcIndex As Integer, ByVal MapIndex As Integer, ByVal TileX As Integer, ByVal TileY As Integer, ByVal DamagePercent As Integer, ByVal Heading As e_Heading)
     On Error GoTo NpcTailSweepHitTile_Err
 
     Dim victimIndex As Integer
@@ -741,6 +801,7 @@ Private Sub NpcTailSweepHitTile(ByVal NpcIndex As Integer, ByVal MapIndex As Int
 
     If NpcImpacto(NpcIndex, victimIndex) Then
         Call NpcDamageScaled(NpcIndex, victimIndex, DamagePercent)
+        Call SendNpcHitParticleToUser(NpcIndex, VictimIndex, Heading)
         If NpcList(NpcIndex).Veneno > 0 Then
             Call NpcEnvenenarUser(victimIndex, NpcList(NpcIndex).Veneno)
         End If
@@ -900,6 +961,8 @@ Public Function NpcPerformAttackNpc(ByVal attackerIndex As Integer, ByVal Target
         SendTarget.ToNPCAliveArea, _
         attackerIndex, _
         PrepareMessageCharAtaca(NpcList(attackerIndex).Char.charindex, NpcList(TargetIndex).Char.charindex, danio))
+
+    If impacto Then Call SendNpcHitParticleToNpc(AttackerIndex, TargetIndex)
 
     NpcPerformAttackNpc = impacto
 End Function
