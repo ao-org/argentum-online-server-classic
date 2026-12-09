@@ -1841,7 +1841,7 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
             If LenB(username) <> 0 Then
                 tUser = NameIndex(username)
                 If Not IsValidUserRef(tUser) Then
-                    ' Msg562=El jugador no estÃ¡ online.
+                    ' Msg562=El jugador no está online.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_JUGADOR_ONLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                     Exit Sub
                 End If
@@ -1854,7 +1854,7 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
                     ' Msg563=Has desplazado a la criatura.
                     Call WriteLocaleMsg(UserIndex, MSG_DESPLAZADO_CRIATURA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Else
-                    'Msg966= SÃ³lo puedes mover NPCs dentro del mismo mapa.
+                    'Msg966= Solo puedes mover NPCs dentro del mismo mapa.
                     Call WriteLocaleMsg(UserIndex, MSG_SOLO_PUEDES_MOVER_NPCS_DENTRO_MISMO_MAPA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
                 Exit Sub
@@ -1874,10 +1874,10 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
             End If
             Dim NotConsejero As Boolean
             NotConsejero = (.flags.Privilegios And e_PlayerType.Consejero) = 0
-            ' Consejeros sÃ³lo pueden traer en el mismo mapa
+            ' Consejeros solo pueden traer en el mismo mapa
             If NotConsejero Or .pos.Map = UserList(tUser.ArrayIndex).pos.Map Then
                 If .flags.Privilegios And (e_PlayerType.SemiDios) Then
-                    If Not EsMapaEvento(.pos.Map) Then 'HarThaos ReyarB hay que sacar eso de mapa seguro y poner mapas de eventos [MapasEventos]
+                    If Not EsMapaEvento(.pos.Map) Then 'ReyarB hay que sacar eso de mapa seguro y poner mapas de eventos [MapasEventos]
                         'Msg967= Solamente puedes traer usuarios a mapas de evento.
                         Call WriteLocaleMsg(UserIndex, MSG_SOLAMENTE_PUEDES_TRAER_USUARIOS_MAPAS_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
                         Exit Sub
@@ -1888,24 +1888,24 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
                         Exit Sub
                     End If
                 End If
-                ' Si el admin estÃ¡ invisible no mostramos el nombre
+                ' Si el admin está invisible no mostramos el nombre
                 If NotConsejero And .flags.AdminInvisible = 1 Then
                     'Msg969= Te han trasportado.
                     Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TRASPORTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Else
-                    Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TRANSPORTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1856=Â¬1 te ha transportado.
+                    Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TRANSPORTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1856=¬1 te ha transportado.
                 End If
-                'Si lo sumonean a un mapa interdimensional desde uno no interdimensional me guardo la posiciÃ³n de donde viene.
+                'Si lo sumonean a un mapa interdimensional desde uno no interdimensional me guardo la posición de donde viene.
                 If EsMapaInterdimensional(.pos.Map) And Not EsMapaInterdimensional(UserList(tUser.ArrayIndex).pos.Map) Then
                     UserList(tUser.ArrayIndex).flags.ReturnPos = UserList(tUser.ArrayIndex).pos
                 End If
                 Call WarpToLegalPos(tUser.ArrayIndex, .pos.Map, .pos.x, .pos.y + 1, True, True)
-                Call WriteLocaleMsg(UserIndex, MSG_TRAIDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1493=Has traÃ­do a Â¬1.
+                Call WriteLocaleMsg(UserIndex, MSG_TRAIDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1493=Has traído a ¬1.
                 Call LogGM(GetUserRealName(UserIndex), "/SUM " & username & " Map:" & .pos.Map & " X:" & .pos.x & " Y:" & .pos.y)
-                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TRASLADADO_USUARIO_MAPA, .name & "Â¬" & username & "Â¬" & .pos.Map, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)) ' Msg1833=Â¬1 ha trasladado al usuario Â¬2 al Mapa Â¬3.
+                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TRASLADADO_USUARIO_MAPA, .name & "¬" & username & "¬" & .pos.Map, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)) ' Msg1833=¬1 ha trasladado al usuario ¬2 al Mapa ¬3.
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With

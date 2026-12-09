@@ -1603,3 +1603,4 @@ Public Const MSG_MAO_PRICE_TOO_HIGH         As Integer = 2360
 
 Public Const MSG_SOLO_TRABAJADORES_PUEDEN_CONSTRUIR As Integer = 2362
 Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2370
+Public Const MSG_SHIP_DROPPED_WARNING As Integer = 2392
