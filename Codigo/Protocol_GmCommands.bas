@@ -3663,27 +3663,27 @@ End Sub
 Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
-        Dim NivelMinimo As Byte
-        Dim NivelMaximo As Byte
-        Dim cupos       As Byte
-        Dim costo       As Long
-        Dim mago        As Byte
-        Dim clerigo     As Byte
-        Dim guerrero    As Byte
-        Dim asesino     As Byte
-        Dim bardo       As Byte
-        Dim druida      As Byte
-        Dim Paladin     As Byte
-        Dim cazador     As Byte
-        Dim Trabajador  As Byte
-        Dim Pirata      As Byte
-        Dim Ladron      As Byte
-        Dim Bandido     As Byte
-        Dim Mapa        As Integer
-        Dim x           As Byte
-        Dim y           As Byte
-        Dim nombre      As String
-        Dim reglas      As String
+        Dim NivelMinimo    As Byte
+        Dim NivelMaximo    As Byte
+        Dim cupos          As Byte
+        Dim costo          As Long
+        Dim mago           As Byte
+        Dim clerigo        As Byte
+        Dim guerrero       As Byte
+        Dim asesino        As Byte
+        Dim bardo          As Byte
+        Dim druida         As Byte
+        Dim Paladin        As Byte
+        Dim cazador        As Byte
+        Dim Trabajador     As Byte
+        Dim Pirata         As Byte
+        Dim Ladron         As Byte
+        Dim Bandido        As Byte
+        Dim teamSize       As Byte
+        Dim roundsPerFight As Byte
+        Dim nombre         As String
+        Dim reglas         As String
+        ' El paquete se lee completo siempre, aunque después no se use
         NivelMinimo = reader.ReadInt8
         NivelMaximo = reader.ReadInt8
         cupos = reader.ReadInt8
@@ -3700,9 +3700,8 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
         Pirata = reader.ReadInt8
         Ladron = reader.ReadInt8
         Bandido = reader.ReadInt8
-        Mapa = reader.ReadInt16
-        x = reader.ReadInt8
-        y = reader.ReadInt8
+        teamSize = reader.ReadInt8
+        roundsPerFight = reader.ReadInt8
         nombre = reader.ReadString8
         reglas = reader.ReadString8
         If EsGM(UserIndex) And ((.flags.Privilegios And e_PlayerType.Consejero) = 0) Then
@@ -3710,7 +3709,17 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
                 Exit Sub
             End If
-            If cupos = 0 Then Exit Sub
+            If mago = 0 And clerigo = 0 And guerrero = 0 And asesino = 0 And bardo = 0 And druida = 0 And Paladin = 0 And cazador = 0 And Trabajador = 0 And Pirata = 0 And Ladron = 0 And Bandido = 0 Then
+                Call WriteLocaleMsg(UserIndex, MSG_TOURNAMENT_NO_CLASSES, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                Exit Sub
+            End If
+            If cupos < TOURNAMENT_MIN_PARTICIPANTS Then
+                Call WriteLocaleMsg(UserIndex, MSG_TOURNAMENT_MIN_SLOTS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(TOURNAMENT_MIN_PARTICIPANTS))
+                Exit Sub
+            End If
+            ' Por ahora solo 1v1 (2v2, 3v3 y 4v4 bloqueados en el panel); rondas: al mejor de 1, 3 o 5
+            If teamSize <> TOURNAMENT_DEFAULT_TEAM_SIZE Then teamSize = TOURNAMENT_DEFAULT_TEAM_SIZE
+            If Not IsValidTournamentRounds(roundsPerFight) Then roundsPerFight = TOURNAMENT_DEFAULT_ROUNDS
             Torneo.NivelMinimo = NivelMinimo
             Torneo.NivelMaximo = NivelMaximo
             Torneo.cupos = cupos
@@ -3727,11 +3736,10 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
             Torneo.Pirata = Pirata
             Torneo.Ladron = Ladron
             Torneo.Bandido = Bandido
-            Torneo.Mapa = Mapa
-            Torneo.x = x
-            Torneo.y = y
             Torneo.nombre = nombre
             Torneo.reglas = reglas
+            Torneo.teamSize = teamSize
+            Torneo.roundsPerFight = roundsPerFight
             Call IniciarTorneo
         End If
     End With

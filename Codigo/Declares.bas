@@ -2317,6 +2317,8 @@ Public Type t_SalaReto
     TamañoEquipoDer As Byte
     Jugadores() As t_UserReference
     Origin As e_ChallengeOrigin
+    TournamentOnly As Boolean
+    IsMainArena As Boolean
     OriginIndex As Integer
     Rules As t_ChallengeRules
     LastRoundWinner As e_EquipoReto

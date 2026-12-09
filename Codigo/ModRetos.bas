@@ -42,6 +42,8 @@ Private Const CHALLENGE_REQUEST_TIMEOUT_SECONDS As Long = 120
 Private Const CHALLENGE_QUEUE_TIMEOUT_SECONDS   As Long = 300
 Private Const BLOOD_DUEL_ROUNDS                 As Byte = 1
 Private Const COIN_SIDES_MAX                    As Byte = 1
+Public Const TOURNAMENT_DAT_FILE                As String = "Torneos.dat"
+Private Const TOURNAMENT_NO_POTION_LIMIT        As Integer = -1
 
 Public Retos            As t_Retos
 ' Clave: índice del oferente. Valor: su nombre, para validar que el slot siga siendo suyo al salir de la cola
@@ -112,10 +114,54 @@ Public Sub CargarInfoRetos()
         Next
     End With
     Call LoadBloodDuels(File)
+    Call LoadTournamentArenas
+    Call LoadTournamentConfig
     Set File = Nothing
     Exit Sub
 CargarInfoRetos_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.CargarInfoRetos", Erl)
+End Sub
+
+Private Sub LoadTournamentArenas()
+    On Error GoTo LoadTournamentArenas_Err
+    Dim File        As clsIniManager
+    Dim arenaCount  As Integer
+    Dim arenaIndex  As Integer
+    Dim baseRooms   As Integer
+    Dim Sala        As Integer
+    Dim sectionName As String
+    Set File = New clsIniManager
+    Call File.Initialize(DatPath & TOURNAMENT_DAT_FILE)
+    arenaCount = val(File.GetValue("Arenas", "Cantidad"))
+    If arenaCount <= 0 Then
+        Set File = Nothing
+        Exit Sub
+    End If
+    baseRooms = Retos.TotalSalas
+    ReDim Preserve Retos.Salas(1 To baseRooms + arenaCount)
+    For arenaIndex = 1 To arenaCount
+        sectionName = "Arena" & arenaIndex
+        Sala = baseRooms + arenaIndex
+        With Retos.Salas(Sala)
+            ' Los dos puntos de inicio son los respawns de cada grupo
+            .PosIzquierda.Map = val(File.GetValue(sectionName, "Mapa"))
+            .PosIzquierda.x = val(File.GetValue(sectionName, "EquipoAX"))
+            .PosIzquierda.y = val(File.GetValue(sectionName, "EquipoAY"))
+            .PosDerecha.Map = .PosIzquierda.Map
+            .PosDerecha.x = val(File.GetValue(sectionName, "EquipoBX"))
+            .PosDerecha.y = val(File.GetValue(sectionName, "EquipoBY"))
+            .TournamentOnly = True
+            .IsMainArena = (val(File.GetValue(sectionName, "Principal")) = 1)
+            If Not InMapBounds(.PosIzquierda.Map, .PosIzquierda.x, .PosIzquierda.y) Or Not InMapBounds(.PosDerecha.Map, .PosDerecha.x, .PosDerecha.y) Then
+                Call LogError("ModRetos.LoadTournamentArenas: " & sectionName & " tiene posiciones inválidas")
+            End If
+        End With
+    Next
+    Retos.TotalSalas = baseRooms + arenaCount
+    Set File = Nothing
+    Exit Sub
+LoadTournamentArenas_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.LoadTournamentArenas", Erl)
 End Sub
 
 Public Sub CrearReto(ByVal UserIndex As Integer, ByVal JugadoresStr As String, ByVal Apuesta As Long, ByVal PocionesMaximas As Integer, ByVal CaenItems As Boolean)
@@ -411,7 +457,7 @@ Private Sub BuscarSala(ByVal Oferente As Integer)
         Dim Sala As Integer, SalaAleatoria As Integer
         SalaAleatoria = RandomNumber(1, Retos.SalasLibres)
         For Sala = 1 To Retos.TotalSalas
-            If Not Retos.Salas(Sala).EnUso Then
+            If Not Retos.Salas(Sala).EnUso And Not Retos.Salas(Sala).TournamentOnly Then
                 SalaAleatoria = SalaAleatoria - 1
                 If SalaAleatoria = 0 Then Exit For
             End If
@@ -512,7 +558,9 @@ Private Sub StartChallengeFight(ByVal Sala As Integer, ByRef Players() As t_User
             End If
         Next
     End With
-    Retos.SalasLibres = Retos.SalasLibres - 1
+    If Not Retos.Salas(Sala).TournamentOnly Then
+        Retos.SalasLibres = Retos.SalasLibres - 1
+    End If
     Call iniciarRonda(Sala)
     Exit Sub
 StartChallengeFight_Err:
@@ -667,6 +715,8 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
     Dim equipoPerdedor       As String
     Dim isTournamentFight    As Boolean
     Dim tournamentFightIndex As Integer
+    Dim tournamentIsDraw     As Boolean
+    
     ' Un reto se finaliza una sola vez: evita pagar el pozo de nuevo
     If Retos.Salas(Sala).Fase <> e_FaseReto.EnJuego Then Exit Sub
     ' Sin empate permitido, el tiempo agotado con el marcador parejo se desempata
@@ -681,6 +731,8 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
         .Fase = e_FaseReto.Finalizando
         isTournamentFight = (.Origin = e_ChallengeOrigin.ChallengeOriginTournament)
         tournamentFightIndex = .OriginIndex
+        ' El desempate por tiempo ya corrió: puntaje 0 = nada los separó
+        tournamentIsDraw = (.Puntaje = 0)
         ' Calculamos el oro total del premio, descontando el impuesto
         oroTotal = .Rules.Bet * (UBound(.Jugadores) + 1)
         OroTotal = OroTotal * (1 - Retos.ImpuestoApuesta)
@@ -815,9 +867,8 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
     If liberarSala Then
         Call SalaLiberada(Sala)
     End If
-    ' Se avisa con datos propios: la sala ya puede estar ocupada por otro reto
     If isTournamentFight Then
-        Call NotifyTournamentFightFinished(tournamentFightIndex, ganador)
+        Call OnTournamentFightFinished(tournamentFightIndex, ganador, tournamentIsDraw)
     End If
     Exit Sub
 FinalizarReto_Err:
@@ -899,15 +950,6 @@ Private Function GetTeamDamage(ByVal Sala As Integer, ByVal Equipo As e_EquipoRe
 GetTeamDamage_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.GetTeamDamage", Erl)
 End Function
-
-Private Sub NotifyTournamentFightFinished(ByVal FightIndex As Integer, ByVal WinnerTeam As e_EquipoReto)
-    On Error GoTo NotifyTournamentFightFinished_Err
-    ' Punto de enganche para los torneos automáticos: ModTorneos avanzará el cuadro con el ganador.
-    ' Se completa cuando se implemente el torneo; hoy ningún combate tiene este origen.
-    Exit Sub
-NotifyTournamentFightFinished_Err:
-    Call TraceError(Err.Number, Err.Description, "ModRetos.NotifyTournamentFightFinished", Erl)
-End Sub
 
 Public Sub TirarItemsEnPos(ByVal UserIndex As Integer, ByVal x As Byte, ByVal y As Byte)
     On Error GoTo TirarItemsEnPos_Err
@@ -1112,6 +1154,8 @@ Private Sub SalaLiberada(ByVal Sala As Integer)
         .EnUso = False
         .Fase = e_FaseReto.Inactiva
     End With
+    ' Las arenas de torneo no cuentan como salas libres ni arrancan retos de la cola
+    If Retos.Salas(Sala).TournamentOnly Then Exit Sub
     Retos.SalasLibres = Retos.SalasLibres + 1
     ' Probamos la cola en orden hasta que alguno pueda arrancar en esta sala
     Do While ListaDeEspera.count > 0 And Not Retos.Salas(Sala).EnUso
@@ -1906,7 +1950,7 @@ Private Function FindFreeChallengeRoom() As Integer
     Dim Sala As Integer
     If Retos.SalasLibres <= 0 Then Exit Function
     For Sala = 1 To Retos.TotalSalas
-        If Not Retos.Salas(Sala).EnUso Then
+        If Not Retos.Salas(Sala).EnUso And Not Retos.Salas(Sala).TournamentOnly Then
             FindFreeChallengeRoom = Sala
             Exit Function
         End If
@@ -1955,6 +1999,90 @@ Private Function BuildBloodDuelChallengeRules() As t_ChallengeRules
 BuildBloodDuelChallengeRules_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.BuildBloodDuelChallengeRules", Erl)
 End Function
+
+
+Public Sub StartTournamentChallenge(ByVal Sala As Integer, ByRef Players() As t_UserReference, ByVal RoundsPerFight As Byte, ByVal FightIndex As Integer)
+    On Error GoTo StartTournamentChallenge_Err
+    Dim challengeRules As t_ChallengeRules
+    challengeRules = BuildTournamentChallengeRules(RoundsPerFight)
+    Call StartChallengeFight(Sala, Players, challengeRules, e_ChallengeOrigin.ChallengeOriginTournament, FightIndex)
+    Exit Sub
+StartTournamentChallenge_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.StartTournamentChallenge", Erl)
+End Sub
+
+Private Function BuildTournamentChallengeRules(ByVal RoundsPerFight As Byte) As t_ChallengeRules
+    On Error GoTo BuildTournamentChallengeRules_Err
+    If RoundsPerFight = 0 Then RoundsPerFight = 1
+    BuildTournamentChallengeRules.Bet = 0
+    BuildTournamentChallengeRules.MaxPotions = TOURNAMENT_NO_POTION_LIMIT
+    BuildTournamentChallengeRules.DropItems = False
+    ' Al mejor de N: gana quien llega a la mitad más una
+    BuildTournamentChallengeRules.MaxRounds = RoundsPerFight
+    BuildTournamentChallengeRules.WinsToWin = (RoundsPerFight \ 2) + 1
+    BuildTournamentChallengeRules.AppliesElo = False
+    ' Sin empate: daño, después última ronda; si nada los separa, los dos quedan descalificados
+    BuildTournamentChallengeRules.AllowsDraw = False
+    BuildTournamentChallengeRules.AnnounceResult = False
+    BuildTournamentChallengeRules.KeepsConsumables = False
+    Exit Function
+BuildTournamentChallengeRules_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.BuildTournamentChallengeRules", Erl)
+End Function
+
+Public Function FindFreeTournamentArena(ByVal allowSecondary As Boolean) As Integer
+    On Error GoTo FindFreeTournamentArena_Err
+    Dim Sala As Integer
+    For Sala = 1 To Retos.TotalSalas
+        With Retos.Salas(Sala)
+            If .TournamentOnly And Not .EnUso Then
+                ' Semifinal y final solo en la principal
+                If allowSecondary Or .IsMainArena Then
+                    FindFreeTournamentArena = Sala
+                    Exit Function
+                End If
+            End If
+        End With
+    Next
+    Exit Function
+FindFreeTournamentArena_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.FindFreeTournamentArena", Erl)
+End Function
+
+Public Function IsTournamentRoom(ByVal Sala As Integer) As Boolean
+    On Error GoTo IsTournamentRoom_Err
+    If Sala <= 0 Or Sala > Retos.TotalSalas Then Exit Function
+    IsTournamentRoom = (Retos.Salas(Sala).Origin = e_ChallengeOrigin.ChallengeOriginTournament)
+    Exit Function
+IsTournamentRoom_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsTournamentRoom", Erl)
+End Function
+
+Public Sub CancelTournamentFights()
+    On Error GoTo CancelTournamentFights_Err
+    Dim Sala          As Integer
+    Dim indiceJugador As Integer
+    Dim tUser         As t_UserReference
+    For Sala = 1 To Retos.TotalSalas
+        If Retos.Salas(Sala).EnUso And Retos.Salas(Sala).Origin = e_ChallengeOrigin.ChallengeOriginTournament Then
+            With Retos.Salas(Sala)
+                ' Con la fase en Finalizando, un FinalizarReto tardío no hace nada ni avisa al torneo
+                .Fase = e_FaseReto.Finalizando
+                For indiceJugador = 0 To UBound(.Jugadores)
+                    tUser = .Jugadores(indiceJugador)
+                    If IsValidUserRef(tUser) Then
+                        Call RevivirYLimpiar(tUser.ArrayIndex)
+                        Call SacarDeReto(tUser.ArrayIndex)
+                    End If
+                Next
+            End With
+            Call SalaLiberada(Sala)
+        End If
+    Next
+    Exit Sub
+CancelTournamentFights_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.CancelTournamentFights", Erl)
+End Sub
 
 Private Sub FinishBloodDuel(ByVal Sala As Integer)
     On Error GoTo FinishBloodDuel_Err
