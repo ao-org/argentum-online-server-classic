@@ -8468,6 +8468,7 @@ Private Sub HandlePublicarPersonajeMAO(ByVal UserIndex As Integer)
     Dim NpcIndex      As Integer
     Dim RemainingGold As Long
     Dim IsLockedInMao As Boolean
+    Dim PublishCost   As Long
     Dim RS            As ADODB.Recordset
     Valor = reader.ReadInt32
     If Valor <= MinimumPriceMao Then
@@ -8510,9 +8511,10 @@ Private Sub HandlePublicarPersonajeMAO(ByVal UserIndex As Integer)
             Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_PUBLICAR_PERSONAJE_MENOR_NIVEL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, MinimumLevelMao)
             Exit Sub
         End If
-        If .Stats.GLD < GoldPriceMao Then
+        PublishCost = GetMaoPublishCost(.Stats.ELV)
+        If .Stats.GLD < PublishCost Then
             'Msg1291= El costo para vender tu personajes es de ¬1 monedas de oro, no tienes esa cantidad.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_COSTO_VENDER_PERSONAJES_MONEDAS_ORO_TIENES_ESA_CANTIDAD, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja, GoldPriceMao)
+            Call WriteLocaleMsg(UserIndex, MSG_NO_COSTO_VENDER_PERSONAJES_MONEDAS_ORO_TIENES_ESA_CANTIDAD, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja, PublishCost)
             Exit Sub
         End If
         ' Consulta a la base solo cuando pasó todas las validaciones
@@ -8530,7 +8532,7 @@ Private Sub HandlePublicarPersonajeMAO(ByVal UserIndex As Integer)
             Exit Sub
         End If
         ' Cobro y publicación en una sola escritura; recién después se descuenta en memoria
-        RemainingGold = .Stats.GLD - GoldPriceMao
+        RemainingGold = .Stats.GLD - PublishCost
         Call Execute("update user set gold = ?, price_in_mao = ?, is_locked_in_mao = 1 where id = ? and is_locked_in_mao = 0;", RemainingGold, Valor, .Id)
         .Stats.GLD = RemainingGold
         Call WriteUpdateGold(UserIndex)

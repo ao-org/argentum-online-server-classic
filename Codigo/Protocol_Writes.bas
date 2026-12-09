@@ -4480,6 +4480,7 @@ End Sub
 Public Sub WriteShopPjsInit(ByVal UserIndex As Integer)
     On Error GoTo WriteShopPjsInit_Err
     Call Writer.WriteInt16(ServerPacketID.eShopPjsInit)
+    Call Writer.WriteInt32(GetMaoPublishCost(UserList(UserIndex).Stats.ELV))
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteShopPjsInit_Err:

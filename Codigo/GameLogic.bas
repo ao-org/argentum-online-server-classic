@@ -1475,6 +1475,14 @@ Public Function EsMapaNoDrop(ByVal destMap As Long) As Boolean
     EsMapaNoDrop = False
 End Function
 
+Public Function GetMaoPublishCost(ByVal UserLevel As Integer) As Long
+    On Error GoTo GetMaoPublishCost_Err
+    GetMaoPublishCost = GoldPriceMao + GoldPerLevelMao * CLng(UserLevel)
+    Exit Function
+GetMaoPublishCost_Err:
+    Call TraceError(Err.Number, Err.Description, "GameLogic.GetMaoPublishCost", Erl)
+End Function
+
 Public Sub resetPj(ByVal UserIndex As Integer, Optional ByVal borrarHechizos As Boolean = False)
     With UserList(UserIndex)
         .flags.Muerto = False

@@ -2122,7 +2122,9 @@ Sub LoadSini()
     MaximumPriceMao = val(Lector.GetValue("INIT", "MaximumPriceMao"))
     GoldPriceMao = val(Lector.GetValue("INIT", "GoldPriceMao"))
     MinimumLevelMao = val(Lector.GetValue("INIT", "MinimumLevelMao"))
+    GoldPerLevelMao = val(Lector.GetValue("INIT", "GoldPerLevelMao"))
     If MinimumPriceMao <= 0 Then MinimumPriceMao = DEFAULT_MINIMUM_PRICE_MAO
+    If GoldPerLevelMao <= 0 Then GoldPerLevelMao = DEFAULT_GOLD_PER_LEVEL_MAO
     If MaximumPriceMao <= MinimumPriceMao Then MaximumPriceMao = DEFAULT_MAXIMUM_PRICE_MAO
     If GoldPriceMao <= 0 Then GoldPriceMao = DEFAULT_GOLD_PRICE_MAO
     If MinimumLevelMao <= 0 Then MinimumLevelMao = DEFAULT_MINIMUM_LEVEL_MAO
