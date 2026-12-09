@@ -2572,7 +2572,7 @@ Private Sub HandleDrop(ByVal UserIndex As Integer)
             If Slot <= UserList(UserIndex).CurrentInventorySlots Then
                 If .invent.Object(Slot).ObjIndex > 0 Then
                     If ObjData(.invent.Object(Slot).ObjIndex).OBJType = e_OBJType.otShips Then
-                        Call WriteLocaleMsg(UserIndex, MSG_DROP_BOAT_WARNING, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+                        Call WriteLocaleMsg(UserIndex, MSG_DROP_BOAT_WARNING, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_FIGHT)
                     End If
                 End If
             End If
