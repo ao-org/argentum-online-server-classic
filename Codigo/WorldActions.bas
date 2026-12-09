@@ -99,6 +99,13 @@ Public Sub CompletePendingAction(ByVal UserIndex As Integer)
     Dim obj  As t_ObjData
     Dim Slot As Byte
     With UserList(UserIndex)
+        ' Esperando en un torneo tampoco: una runa o /HOGAR iniciados antes de comenzar no pueden completarse
+        If IsWaitingInTournament(UserIndex) Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Call CancelPendingAction(UserIndex)
+            Exit Sub
+        End If
         ' Desde un reto solo se sale con /ABANDONAR: una runa o /HOGAR iniciados antes no pueden completarse adentro
         If .flags.EnReto Then
             'Msg1275= No podés regresar desde un reto. Usa /ABANDONAR para admitir la derrota y volver a la ciudad.

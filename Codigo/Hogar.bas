@@ -113,6 +113,13 @@ Public Sub HomeArrival(ByVal UserIndex As Integer)
     Dim tMap As Integer
     With UserList(UserIndex)
         ' Desde un reto solo se sale con /ABANDONAR: cubre un /HOGAR iniciado antes del reto, vivo o muerto
+        If IsWaitingInTournament(UserIndex) Then
+            .flags.Traveling = 0
+            .Counters.goHome = 0
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
         If .flags.EnReto Then
             .flags.Traveling = 0
             .Counters.goHome = 0

@@ -1521,6 +1521,25 @@ Public Const MSG_UNDERWORLD_CLOSED As Integer = 2309
 Public Const MSG_UNDERWORLD_OPENING_SOON As Integer = 2310
 Public Const MSG_TOURNAMENT_PARTICIPANT_LEFT_SLOT_FREE  As Integer = 2311
 Public Const MSG_TOURNAMENT_PLAYER_JOINED               As Integer = 2312
+
+Public Const MSG_TOURNAMENT_MIN_PARTICIPANTS        As Integer = 2375
+Public Const MSG_TOURNAMENT_MIN_SLOTS               As Integer = 2376
+Public Const MSG_TOURNAMENT_ROUND_START             As Integer = 2377
+Public Const MSG_TOURNAMENT_SEMIFINAL_START         As Integer = 2378
+Public Const MSG_TOURNAMENT_FINAL_START             As Integer = 2379
+Public Const MSG_TOURNAMENT_FIGHT_START             As Integer = 2380
+Public Const MSG_TOURNAMENT_WALKOVER                As Integer = 2381
+Public Const MSG_TOURNAMENT_DISQUALIFIED            As Integer = 2382
+Public Const MSG_TOURNAMENT_DOUBLE_DISQUALIFIED     As Integer = 2383
+Public Const MSG_TOURNAMENT_CHAMPION                As Integer = 2384
+Public Const MSG_TOURNAMENT_NO_CHAMPION             As Integer = 2385
+Public Const MSG_TOURNAMENT_CANNOT_QUIT             As Integer = 2386
+Public Const MSG_TOURNAMENT_FIGHT_RESULT            As Integer = 2387
+Public Const MSG_TOURNAMENT_IN_OTHER_EVENT          As Integer = 2388
+Public Const MSG_TOURNAMENT_HOW_TO_JOIN             As Integer = 2389
+Public Const MSG_TOURNAMENT_EXCLUDED_CLASSES        As Integer = 2390
+Public Const MSG_TOURNAMENT_NO_CLASSES              As Integer = 2391
+
 Public Const MSG_CAMPFIRE_WENT_OUT          As Integer = 2313
 Public Const MSG_CAMPFIRE_BURNING           As Integer = 2314
 Public Const MSG_CAMPFIRE_LIMIT_REACHED     As Integer = 2315

@@ -6549,6 +6549,11 @@ Private Sub HandleQuitDuel(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 Exit Sub
             End If
+            If IsTournamentRoom(.flags.SalaReto) Then
+                ' Msg2386=No podés abandonar un combate de torneo.
+                Call WriteLocaleMsg(UserIndex, MSG_TOURNAMENT_CANNOT_QUIT, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+                Exit Sub
+            End If
             Call AbandonarReto(UserIndex, False)
         End If
     End With
@@ -6981,12 +6986,16 @@ End Sub
 Private Sub HandleComenzarTorneo(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
     If Not EsGM(UserIndex) Then Exit Sub
-    If (Not Torneo.HayTorneoaActivo) Or Torneo.participantes = 0 Then
+    If Not Torneo.HayTorneoaActivo Then
         Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_NINGUN_EVENTO_ACTIVO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
         Exit Sub
     End If
     If Torneo.IsStarted Then
         Call WriteLocaleMsg(UserIndex, MSG_HA_CERRADO_INSCRIPCION_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
+    If Torneo.participantes < TOURNAMENT_MIN_PARTICIPANTS Then
+        Call WriteLocaleMsg(UserIndex, MSG_TOURNAMENT_MIN_PARTICIPANTS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(TOURNAMENT_MIN_PARTICIPANTS))
         Exit Sub
     End If
     Call ComenzarTorneoOk
