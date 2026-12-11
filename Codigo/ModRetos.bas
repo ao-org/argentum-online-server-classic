@@ -2157,8 +2157,10 @@ Private Sub ApplyBloodDuelElo(ByVal Sala As Integer, ByVal ganador As e_EquipoRe
     Dim rightIndex As Integer
     Dim leftElo    As Long
     Dim rightElo   As Long
-    Dim leftScore  As Double
-    Dim isRanked   As Boolean
+    Dim winnerIndex    As Integer
+    Dim loserIndex     As Integer
+    Dim transferredElo As Long
+    Dim isRanked       As Boolean
     With Retos.Salas(Sala)
         If Not .Rules.AppliesElo Then Exit Sub
         If UBound(.Jugadores) < 1 Then Exit Sub
@@ -2181,12 +2183,26 @@ Private Sub ApplyBloodDuelElo(ByVal Sala As Integer, ByVal ganador As e_EquipoRe
         Exit Sub
     End If
     If ganador = e_EquipoReto.Izquierda Then
-        leftScore = 1
+        winnerIndex = leftIndex
+        loserIndex = rightIndex
+        transferredElo = CalculateEloDelta(leftElo, rightElo, 1)
     Else
-        leftScore = 0
+        winnerIndex = rightIndex
+        loserIndex = leftIndex
+        transferredElo = CalculateEloDelta(rightElo, leftElo, 1)
     End If
-    Call ApplyEloDeltaToUser(leftIndex, CalculateEloDelta(leftElo, rightElo, leftScore))
-    Call ApplyEloDeltaToUser(rightIndex, CalculateEloDelta(rightElo, leftElo, 1 - leftScore))
+    ' Suma cero: el ganador solo recibe lo que el perdedor realmente puede perder
+    If transferredElo > UserList(loserIndex).Stats.ELO Then
+        transferredElo = UserList(loserIndex).Stats.ELO
+    End If
+    ' Si no hay nada para transferir (perdedor en 0), el duelo no movió ELO
+    If transferredElo <= 0 Then
+        Call WriteLocaleMsg(winnerIndex, MSG_BLOOD_DUEL_NO_ELO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+        Call WriteLocaleMsg(loserIndex, MSG_BLOOD_DUEL_NO_ELO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+        Exit Sub
+    End If
+    Call ApplyEloDeltaToUser(winnerIndex, transferredElo)
+    Call ApplyEloDeltaToUser(loserIndex, -transferredElo)
     Exit Sub
 ApplyBloodDuelElo_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.ApplyBloodDuelElo", Erl)
