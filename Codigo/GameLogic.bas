@@ -1887,6 +1887,9 @@ Public Function PrepareUserStatusEffectMsgsForPlayers(ByVal targetUserIndex As I
         'if im am a gm and im clicking other person i have extra data
         If EsGM(SourceUserIndex) Then
             extraStrings = extraStrings & .clase & "-" & .raza & "-" & .Stats.ELV & "-" & .Stats.ELO & "-"
+        ElseIf SourceUserIndex = targetUserIndex And .Stats.ELV >= NIVEL_MINIMO_ELO Then
+            ' Al clickearse a sí mismo con nivel suficiente: solo el campo ELO, clase/raza/nivel vacíos
+            extraStrings = extraStrings & "---" & .Stats.ELO & "-"
         Else
             extraStrings = extraStrings & "----"
         End If

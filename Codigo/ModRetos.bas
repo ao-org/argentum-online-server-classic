@@ -28,8 +28,11 @@ Attribute VB_Name = "ModRetos"
 Option Explicit
 
 Private Const APUESTA_MAXIMA_DEFAULT    As Long = 1000000
-Private Const NIVEL_MINIMO_ELO          As Byte = 35
+Public Const NIVEL_MINIMO_ELO          As Byte = 35
 Private Const FACTOR_ELO                As Single = 0.1
+Private Const BLOOD_DUEL_ELO_K          As Double = 24
+Private Const BLOOD_DUEL_ELO_SCALE      As Double = 400
+Private Const BLOOD_DUEL_MAX_ELO_DIFF   As Long = 200
 Private Const RONDAS_MAXIMAS            As Byte = 3
 Private Const VICTORIAS_PARA_GANAR      As Integer = 2
 Private Const PUNTAJE_ABANDONO          As Integer = 123
@@ -608,7 +611,7 @@ Private Function BuildNormalChallengeRules(ByVal Oferente As Integer) As t_Chall
     End With
     BuildNormalChallengeRules.MaxRounds = RONDAS_MAXIMAS
     BuildNormalChallengeRules.WinsToWin = VICTORIAS_PARA_GANAR
-    BuildNormalChallengeRules.AppliesElo = True
+    BuildNormalChallengeRules.AppliesElo = False
     BuildNormalChallengeRules.AnnounceResult = True
     BuildNormalChallengeRules.KeepsConsumables = False
     Exit Function
@@ -1544,6 +1547,7 @@ Private Sub ApplyAbandonPenalty(ByVal UserIndex As Integer, ByVal Sala As Intege
         If .Rules.DropItems Then
             Call HoldAbandonedItems(UserIndex, Sala)
         End If
+        If Not .Rules.AppliesElo Then Exit Sub
     End With
     If Not AreAllChallengersEloEligible(Sala) Then
         Call WriteLocaleMsg(UserIndex, MSG_PARTICIPANTE_RETO_TIENE_NIVEL_MENOR_ELO_PERMANECE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString) ' Msg1697=Al menos un participante del reto tiene nivel menor a 35, tu ELO permanece igual.
@@ -1990,7 +1994,7 @@ Private Function BuildBloodDuelChallengeRules() As t_ChallengeRules
     BuildBloodDuelChallengeRules.DropItems = False
     BuildBloodDuelChallengeRules.MaxRounds = BLOOD_DUEL_ROUNDS
     BuildBloodDuelChallengeRules.WinsToWin = BLOOD_DUEL_ROUNDS
-    BuildBloodDuelChallengeRules.AppliesElo = False
+    BuildBloodDuelChallengeRules.AppliesElo = True
     BuildBloodDuelChallengeRules.AllowsDraw = True
     BuildBloodDuelChallengeRules.AnnounceResult = False
     ' En la sangre no se gastan pociones ni provisiones (1v1 y futuros 2v2)
@@ -2107,6 +2111,7 @@ Private Sub FinishBloodDuel(ByVal Sala As Integer)
         ' Empate solo si se agota el tiempo: ambos vuelven vivos a la posición del ganador
         esEmpate = (.Puntaje = 0)
         ganador = ObtenerGanador(Sala)
+        Call ApplyBloodDuelElo(Sala, ganador, esEmpate)
         For indiceJugador = 0 To UBound(.Jugadores)
             tUser = .Jugadores(indiceJugador)
             If IsValidUserRef(tUser) Then
@@ -2142,6 +2147,80 @@ FinishBloodDuel_Err:
         Retos.Salas(Sala).OriginIndex = 0
         Call SalaLiberada(Sala)
     End If
+End Sub
+
+Private Sub ApplyBloodDuelElo(ByVal Sala As Integer, ByVal ganador As e_EquipoReto, ByVal esEmpate As Boolean)
+    On Error GoTo ApplyBloodDuelElo_Err
+    Dim leftUser   As t_UserReference
+    Dim rightUser  As t_UserReference
+    Dim leftIndex  As Integer
+    Dim rightIndex As Integer
+    Dim leftElo    As Long
+    Dim rightElo   As Long
+    Dim leftScore  As Double
+    Dim isRanked   As Boolean
+    With Retos.Salas(Sala)
+        If Not .Rules.AppliesElo Then Exit Sub
+        If UBound(.Jugadores) < 1 Then Exit Sub
+        ' Índice 0 = equipo izquierdo, índice 1 = equipo derecho
+        leftUser = .Jugadores(0)
+        rightUser = .Jugadores(1)
+    End With
+    If Not IsValidUserRef(leftUser) Or Not IsValidUserRef(rightUser) Then Exit Sub
+    leftIndex = leftUser.ArrayIndex
+    rightIndex = rightUser.ArrayIndex
+    leftElo = UserList(leftIndex).Stats.ELO
+    rightElo = UserList(rightIndex).Stats.ELO
+    ' Sin ELO: empate, alguno con nivel menor al mínimo o diferencia mayor al tope
+    isRanked = Not esEmpate
+    If isRanked Then isRanked = AreAllChallengersEloEligible(Sala)
+    If isRanked Then isRanked = (Abs(leftElo - rightElo) <= BLOOD_DUEL_MAX_ELO_DIFF)
+    If Not isRanked Then
+        Call WriteLocaleMsg(leftIndex, MSG_BLOOD_DUEL_NO_ELO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+        Call WriteLocaleMsg(rightIndex, MSG_BLOOD_DUEL_NO_ELO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString)
+        Exit Sub
+    End If
+    If ganador = e_EquipoReto.Izquierda Then
+        leftScore = 1
+    Else
+        leftScore = 0
+    End If
+    Call ApplyEloDeltaToUser(leftIndex, CalculateEloDelta(leftElo, rightElo, leftScore))
+    Call ApplyEloDeltaToUser(rightIndex, CalculateEloDelta(rightElo, leftElo, 1 - leftScore))
+    Exit Sub
+ApplyBloodDuelElo_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ApplyBloodDuelElo", Erl)
+End Sub
+
+Private Function CalculateEloDelta(ByVal playerElo As Long, ByVal rivalElo As Long, ByVal Score As Double) As Long
+    On Error GoTo CalculateEloDelta_Err
+    Dim expectedScore As Double
+    ' ELO estándar: resultado esperado según la diferencia de rating
+    expectedScore = 1 / (1 + 10 ^ (CDbl(rivalElo - playerElo) / BLOOD_DUEL_ELO_SCALE))
+    CalculateEloDelta = CLng(BLOOD_DUEL_ELO_K * (Score - expectedScore))
+    Exit Function
+CalculateEloDelta_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.CalculateEloDelta", Erl)
+End Function
+
+Private Sub ApplyEloDeltaToUser(ByVal UserIndex As Integer, ByVal eloDelta As Long)
+    On Error GoTo ApplyEloDeltaToUser_Err
+    With UserList(UserIndex)
+        ' El ELO nunca queda negativo
+        If eloDelta < 0 And .Stats.ELO < Abs(eloDelta) Then
+            eloDelta = -.Stats.ELO
+        End If
+        .Stats.ELO = .Stats.ELO + eloDelta
+        ' Un solo strExtra: puntos y ELO final separados por Chr$(172)
+        If eloDelta >= 0 Then
+            Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_ELO_WON, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(eloDelta) & Chr$(172) & CStr(.Stats.ELO)) ' Msg2394=Ganaste ¬1 puntos de ELO. Tu ELO quedó en: ¬2
+        Else
+            Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_ELO_LOST, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(Abs(eloDelta)) & Chr$(172) & CStr(.Stats.ELO)) ' Msg2395=Perdiste ¬1 puntos de ELO. Tu ELO quedó en: ¬2
+        End If
+    End With
+    Exit Sub
+ApplyEloDeltaToUser_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ApplyEloDeltaToUser", Erl)
 End Sub
 
 Public Function IsInBloodDuel(ByVal UserIndex As Integer) As Boolean

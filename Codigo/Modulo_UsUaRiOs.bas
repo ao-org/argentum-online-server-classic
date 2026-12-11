@@ -1488,6 +1488,7 @@ Sub SendUserStatsTxt(ByVal sendIndex As Integer, ByVal UserIndex As Integer)
     Call WriteLocaleMsg(sendIndex, MSG_ESTADISTICAS_DE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex))
     Call WriteLocaleMsg(sendIndex, MSG_USER_LEVEL_EXP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, UserList(UserIndex).Stats.ELV & "¬" & UserList(UserIndex).Stats.Exp & "¬" & ExpLevelUp(UserList( _
             UserIndex).Stats.ELV)) ' Msg1857=Nivel: ¬1  EXP: ¬2/¬3
+    Call WriteLocaleMsg(sendIndex, MSG_USER_ELO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(UserList(UserIndex).Stats.ELO)) ' Msg2396=ELO: ¬1
     Call WriteLocaleMsg(sendIndex, MSG_USER_HEALTH_MANA_STAMINA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, UserList(UserIndex).Stats.MinHp & "¬" & UserList(UserIndex).Stats.MaxHp & "¬" & UserList( _
             UserIndex).Stats.MinMAN & "¬" & UserList(UserIndex).Stats.MaxMAN & "¬" & UserList(UserIndex).Stats.MinSta & "¬" & UserList(UserIndex).Stats.MaxSta) ' Msg1858=Salud: ¬1/¬2  Mana: ¬3/¬4  Vitalidad: ¬5/¬6
     If UserList(UserIndex).invent.EquippedWeaponObjIndex > 0 Then

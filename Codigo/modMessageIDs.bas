@@ -1604,3 +1604,9 @@ Public Const MSG_MAO_PRICE_TOO_HIGH         As Integer = 2360
 Public Const MSG_SOLO_TRABAJADORES_PUEDEN_CONSTRUIR As Integer = 2362
 Public Const MSG_HAS_COMENZADO_A_PESCAR     As Integer = 2370
 Public Const MSG_SHIP_DROPPED_WARNING As Integer = 2392
+
+Public Const MSG_BLOOD_DUEL_NO_ELO    As Integer = 2393
+Public Const MSG_BLOOD_DUEL_ELO_WON   As Integer = 2394
+Public Const MSG_BLOOD_DUEL_ELO_LOST  As Integer = 2395
+Public Const MSG_USER_ELO             As Integer = 2396
+
