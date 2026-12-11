@@ -1573,6 +1573,20 @@ Public Const DEFAULT_MAX_INVENTORY_OBJS As Integer = 10000
 Public Const MAX_INVENTORY_SLOTS     As Byte = 42
 Public Const MAX_SKINSINVENTORY_SLOTS As Byte = 66
 Public Const MAX_SKINSSPELLS_SLOTS    As Integer = 350
+Public Const SKIN_EQUIP_INTERVAL_MS   As Long = 500
+
+Public Const AURA_NONE                As String = "0"
+
+Public Enum e_AuraType
+    e_AuraWeapon = 1
+    e_AuraBody = 2
+    e_AuraShield = 3
+    e_AuraHead = 4
+    e_AuraOther = 5
+    e_AuraDM = 6
+    e_AuraRM = 7
+End Enum
+
 ' Cantidad de "slots" en el inventario básico
 Public Const MAX_USERINVENTORY_SLOTS As Byte = 24
 
@@ -2049,14 +2063,12 @@ Public Type tSkinInventario 'MAX_SKINSINVENTORY_SLOTS
     ObjIndexHelmetEquipped      As Integer
     ObjIndexWeaponEquipped      As Integer
     ObjIndexShieldEquipped      As Integer
-    ObjIndexWindsEquipped       As Integer
     ObjIndexBoatEquipped        As Integer
     ObjIndexBackpackEquipped    As Integer 'Mochila
     SlotArmourEquipped          As Byte
     SlotHelmetEquipped          As Byte
     SlotWeaponEquipped          As Byte
     SlotShieldEquipped          As Byte
-    SlotWindsEquipped           As Byte
     SlotBoatEquipped            As Byte
     SlotBackpackEquipped        As Byte 'Mochila
     'Spells puede haber varios equipados al mismo tiempo, no tiene sentido.
@@ -2984,6 +2996,7 @@ Public Type t_UserCounters
     'Nuevos de AoLibre
     TimerPuedeSerAtacado As Long
     TimerPerteneceNpc As Long
+    TimerEquipSkin As Long
     Trabajando As Long  ' Para el centinela
     LastTrabajo As Integer
     Ocultando As Long   ' Unico trabajo no revisado por el centinela

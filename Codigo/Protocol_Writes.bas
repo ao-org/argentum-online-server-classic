@@ -4748,7 +4748,7 @@ Public Sub WriteChangeSkinSlot(ByVal UserIndex As Integer, ByVal TypeSkin As e_O
             Call Writer.WriteString8(ObjData(.Invent_Skins.Object(Slot).ObjIndex).name)
         Else
             Call Writer.WriteInt32(0)
-            Call Writer.WriteInt16(0)
+            Call Writer.WriteInt8(0)
             Call Writer.WriteString8(vbNullString)
         End If
         Call modSendData.SendData(SendTarget.ToIndex, UserIndex)
