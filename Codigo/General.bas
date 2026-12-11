@@ -844,6 +844,14 @@ Public Sub EfectoFrio(ByVal UserIndex As Integer)
             '  Ropa invernal
             If ObjData(.invent.EquippedArmorObjIndex).Invernal Then Exit Sub
         End If
+        If .invent.EquippedCompanionObjIndex > 0 Then
+            '  Acompañante invernal (ej: fénix)
+            If ObjData(.invent.EquippedCompanionObjIndex).Invernal Then Exit Sub
+        End If
+        If .invent.EquippedBackpackObjIndex > 0 Then
+            '  Mochila invernal (ej: fénix en la espalda)
+            If ObjData(.invent.EquippedBackpackObjIndex).Invernal Then Exit Sub
+        End If
         If .Counters.Frio < IntervaloFrio Then
             .Counters.Frio = .Counters.Frio + 1
         Else

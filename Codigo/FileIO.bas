@@ -1200,8 +1200,12 @@ Sub LoadOBJData()
                     .Caos = val(Leer.GetValue(ObjKey, "Caos"))
                     .LeadersOnly = val(Leer.GetValue(ObjKey, "LeadersOnly")) <> 0
                     .ResistenciaMagica = val(Leer.GetValue(ObjKey, "ResistenciaMagica"))
+                Case e_OBJType.otCompanion
+                    .Invernal = val(Leer.GetValue(ObjKey, "Invernal")) > 0
+                    .CompanionFlying = val(Leer.GetValue(ObjKey, "CompanionFlying")) > 0
                 Case e_OBJType.otBackpack, e_OBJType.otSkinsWings
                     .RequiereObjeto = val(Leer.GetValue(ObjKey, "RequiereObjeto"))
+                    .Invernal = val(Leer.GetValue(ObjKey, "Invernal")) > 0
                     '.BackpackAnim = val(Leer.GetValue(ObjKey, "Anim"))
                 Case e_OBJType.otMagicalInstrument
                     .Revive = val(Leer.GetValue(ObjKey, "Revive")) <> 0

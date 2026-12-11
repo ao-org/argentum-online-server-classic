@@ -3714,6 +3714,18 @@ PrepareMessageAuraToChar_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageAuraToChar", Erl)
 End Function
 
+Public Function PrepareMessageCompanionToChar(ByVal charindex As Integer, ByVal companionBody As Integer, ByVal companionFlags As Byte)
+    On Error GoTo PrepareMessageCompanionToChar_Err
+    Call Writer.WriteInt16(ServerPacketID.eCompanionToChar)
+    Call Writer.WriteInt16(charindex)
+    Call Writer.WriteInt16(companionBody)
+    Call Writer.WriteInt8(companionFlags)
+    Exit Function
+PrepareMessageCompanionToChar_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageCompanionToChar", Erl)
+End Function
+
 Public Function PrepareMessageSpeedingACT(ByVal charindex As Integer, ByVal speeding As Single)
     On Error GoTo PrepareMessageSpeedingACT_Err
     Call Writer.WriteInt16(ServerPacketID.eSpeedToChar)

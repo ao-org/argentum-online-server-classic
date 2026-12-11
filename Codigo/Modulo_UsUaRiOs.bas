@@ -1068,6 +1068,9 @@ Sub MakeUserChar(ByVal toMap As Boolean, _
                         .Char.Body_Aura, .Char.DM_Aura, .Char.RM_Aura, .Char.Otra_Aura, .Char.Escudo_Aura, .Char.speeding, 0, appear, .Grupo.Lider.ArrayIndex, .GuildIndex, _
                         clan_nivel, .Stats.MinHp, .Stats.MaxHp, .Stats.MinMAN, .Stats.MaxMAN, 0, False, .flags.Navegando, .Stats.tipoUsuario, .flags.CurrentTeam, _
                         .flags.tiene_bandera, clanAlineacion:=clanAlineacion)
+                If .invent.EquippedCompanionObjIndex > 0 Then
+                    Call SendCompanionToChar(UserIndex, SendTarget.ToIndex, sndIndex)
+                End If
             Else
                 'Hide the name and clan - set privs as normal user
                 Call AgregarUser(UserIndex, .pos.Map, appear)
@@ -1821,6 +1824,8 @@ Sub UserDie(ByVal UserIndex As Integer)
         Call Desequipar(UserIndex, .invent.EquippedMunitionSlot)
         Call Desequipar(UserIndex, .invent.EquippedAmuletAccesorySlot)
         Call Desequipar(UserIndex, .invent.EquippedRingAccesorySlot)
+        Call Desequipar(UserIndex, .invent.EquippedCompanionSlot)
+        Call Desequipar(UserIndex, .invent.EquippedBackpackSlot)
         'desequipar montura
         If .flags.Montado > 0 Then
             Call DoMontar(UserIndex, ObjData(.invent.EquippedSaddleObjIndex), .invent.EquippedSaddleSlot, True)
