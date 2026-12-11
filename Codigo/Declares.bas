@@ -1575,6 +1575,8 @@ Public Const MAX_SKINSINVENTORY_SLOTS As Byte = 66
 Public Const MAX_SKINSSPELLS_SLOTS    As Integer = 350
 Public Const SKIN_EQUIP_INTERVAL_MS   As Long = 500
 
+Public Const COMPANION_FLAG_FLYING As Byte = 1
+
 Public Const AURA_NONE                As String = "0"
 
 Public Enum e_AuraType
@@ -1656,6 +1658,7 @@ Public Enum e_OBJType
     otFactionForgiveness = 56
     otCollectibleCard = 57
     otRawFood = 58
+    otCompanion = 59
     otElse = 100
 End Enum
 
@@ -2053,6 +2056,8 @@ Public Type t_Inventario
     EquippedAmuletAccesorySlot As Byte
     EquippedBackpackObjIndex As Integer
     EquippedBackpackSlot As Byte
+    EquippedCompanionObjIndex As Integer
+    EquippedCompanionSlot As Byte
     NroItems As Integer
 End Type
 
@@ -2556,6 +2561,7 @@ Public Type t_ObjData
     MagicAbsoluteBonus As Integer
     Revive As Boolean
     Invernal As Boolean
+    CompanionFlying As Boolean
     CatalizadorTipo As Byte
     CatalizadorAumento As Single
     ApplyEffectId As Integer

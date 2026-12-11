@@ -203,6 +203,8 @@ Sub LimpiarInventario(ByVal UserIndex As Integer)
         .invent.EquippedAmuletAccesorySlot = 0
         .invent.EquippedBackpackObjIndex = 0
         .invent.EquippedBackpackSlot = 0
+        .invent.EquippedCompanionObjIndex = 0
+        .invent.EquippedCompanionSlot = 0
     End With
     Exit Sub
 LimpiarInventario_Err:
@@ -879,6 +881,11 @@ Dim obj                         As t_ObjData
                     ElseIf .flags.Navegando = 0 And .flags.Montado = 0 Then
                         Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                     End If
+                Case e_OBJType.otCompanion
+                    .invent.Object(Slot).Equipped = 0
+                    .invent.EquippedCompanionObjIndex = 0
+                    .invent.EquippedCompanionSlot = 0
+                    Call SendCompanionToChar(UserIndex, SendTarget.ToPCAliveArea, UserIndex)
             End Select
             Call UpdateUserInv(False, UserIndex, Slot)
     End With
@@ -886,6 +893,23 @@ Dim obj                         As t_ObjData
     Exit Sub
 Desequipar_Err:
     Call TraceError(Err.Number, Err.Description, "InvUsuario.Desequipar", Erl)
+End Sub
+
+Public Sub SendCompanionToChar(ByVal UserIndex As Integer, ByVal sndRoute As SendTarget, ByVal sndIndex As Integer)
+    On Error GoTo SendCompanionToChar_Err
+    Dim companionBody  As Integer
+    Dim companionFlags As Byte
+    With UserList(UserIndex)
+        If .Char.charindex = 0 Then Exit Sub
+        If .invent.EquippedCompanionObjIndex > 0 Then
+            companionBody = ObtenerRopaje(UserIndex, ObjData(.invent.EquippedCompanionObjIndex))
+            If ObjData(.invent.EquippedCompanionObjIndex).CompanionFlying Then companionFlags = COMPANION_FLAG_FLYING
+        End If
+        Call SendData(sndRoute, sndIndex, PrepareMessageCompanionToChar(.Char.charindex, companionBody, companionFlags))
+    End With
+    Exit Sub
+SendCompanionToChar_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.SendCompanionToChar", Erl)
 End Sub
 
 Sub DesequiparSkin(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal shouldRefreshChar As Boolean)
@@ -1288,6 +1312,25 @@ Dim Ropaje                      As Integer
                     Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, _
                                         .Char.BackpackAnim)
                 End If
+
+            Case e_OBJType.otCompanion
+                errorDesc = "Companion"
+                If .invent.Object(Slot).Equipped Then
+                    Call Desequipar(UserIndex, Slot)
+                    Exit Sub
+                End If
+                If .invent.EquippedCompanionObjIndex > 0 Then
+                    Call Desequipar(UserIndex, .invent.EquippedCompanionSlot)
+                End If
+                If ObtenerRopaje(UserIndex, obj) = 0 Then
+                    ' Msg676=Hay un error con este objeto. Infórmale a un administrador.
+                    Call WriteLocaleMsg(UserIndex, MSG_HAY_ERROR_OBJETO_INFORMALE_ADMINISTRADOR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+                    Exit Sub
+                End If
+                .invent.Object(Slot).Equipped = 1
+                .invent.EquippedCompanionObjIndex = .invent.Object(Slot).ObjIndex
+                .invent.EquippedCompanionSlot = Slot
+                Call SendCompanionToChar(UserIndex, SendTarget.ToPCAliveArea, UserIndex)
 
             Case e_OBJType.otWorkingTools
                 Dim EquippedWorkingToolObjType As e_WorkingToolSubType
