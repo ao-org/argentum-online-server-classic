@@ -225,14 +225,12 @@ Dim i                           As Byte
         .Invent_Skins.ObjIndexHelmetEquipped = 0
         .Invent_Skins.ObjIndexWeaponEquipped = 0
         .Invent_Skins.ObjIndexShieldEquipped = 0
-        .Invent_Skins.ObjIndexWindsEquipped = 0
         .Invent_Skins.ObjIndexBoatEquipped = 0
         .Invent_Skins.ObjIndexBackpackEquipped = 0
         .Invent_Skins.SlotArmourEquipped = 0
         .Invent_Skins.SlotHelmetEquipped = 0
         .Invent_Skins.SlotWeaponEquipped = 0
         .Invent_Skins.SlotShieldEquipped = 0
-        .Invent_Skins.SlotWindsEquipped = 0
         .Invent_Skins.SlotBoatEquipped = 0
         .Invent_Skins.SlotBackpackEquipped = 0
         .Invent_Skins.count = 0
@@ -244,11 +242,6 @@ ResetUserSkinsInventory_Error:
 End Sub
 
 Sub TirarOro(ByVal Cantidad As Long, ByVal UserIndex As Integer)
-    '***************************************************
-    'Autor: Unknown (orginal version)
-    'Last Modification: 23/01/2007
-    '23/01/2007 -> Pablo (ToxicWaste): Billetera invertida y explotar oro en el agua.
-    '***************************************************
     On Error GoTo ErrHandler
     Dim OriginalAmount As Long
     OriginalAmount = Cantidad
@@ -688,7 +681,7 @@ PickObj_Err:
     Call TraceError(Err.Number, Err.Description, "InvUsuario.PickObjAt", Erl)
 End Sub
 
-Sub Desequipar(ByVal UserIndex As Integer, ByVal Slot As Byte, Optional ByVal bSkin As Boolean = False, Optional ByVal eSkinType As e_OBJType)
+Sub Desequipar(ByVal UserIndex As Integer, ByVal Slot As Byte)
 
 Dim obj                         As t_ObjData
 
@@ -699,7 +692,6 @@ Dim obj                         As t_ObjData
         ' Msg654=Pierdes el efecto del mimetismo.
         Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
 
-        If Not bSkin Then
             'Desequipa el item slot del inventario
             If (Slot < LBound(.invent.Object)) Or (Slot > UBound(.invent.Object)) Then
                 Exit Sub
@@ -802,7 +794,7 @@ Dim obj                         As t_ObjData
                     If .Invent_Skins.SlotArmourEquipped > 0 Then
                         If .Invent_Skins.Object(.Invent_Skins.SlotArmourEquipped).ObjIndex > 0 Then
                             If ObjData(.Invent_Skins.Object(.Invent_Skins.SlotArmourEquipped).ObjIndex).RequiereObjeto > 0 Then
-                                Call DesequiparSkin(UserIndex, .Invent_Skins.SlotArmourEquipped)
+                                Call DesequiparSkin(UserIndex, .Invent_Skins.SlotArmourEquipped, True)
                             End If
                         End If
                     End If
@@ -840,7 +832,7 @@ Dim obj                         As t_ObjData
                     If .Invent_Skins.SlotShieldEquipped > 0 Then
                         If .Invent_Skins.Object(.Invent_Skins.SlotShieldEquipped).ObjIndex > 0 Then
                             If ObjData(.Invent_Skins.Object(.Invent_Skins.SlotShieldEquipped).ObjIndex).RequiereObjeto > 0 Then
-                                Call DesequiparSkin(UserIndex, .Invent_Skins.SlotShieldEquipped)
+                                Call DesequiparSkin(UserIndex, .Invent_Skins.SlotShieldEquipped, True)
                             End If
                         End If
                     End If
@@ -878,18 +870,17 @@ Dim obj                         As t_ObjData
                     .invent.EquippedBackpackObjIndex = 0
                     .invent.EquippedBackpackSlot = 0
                     .Char.BackpackAnim = 0
-                    If .flags.Navegando = 0 Then
-                        If .flags.Montado = 0 Then
-                            Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
-                        End If
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, AURA_NONE, True, e_AuraType.e_AuraBody))
+                    .Char.Body_Aura = AURA_NONE
+
+                    If .Invent_Skins.SlotBackpackEquipped > 0 Then
+                        'Hay un ala equipada: se vuelve a aplicar su visual y su aura.
+                        Call SkinEquip(UserIndex, .Invent_Skins.SlotBackpackEquipped, .Invent_Skins.ObjIndexBackpackEquipped)
+                    ElseIf .flags.Navegando = 0 And .flags.Montado = 0 Then
+                        Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                     End If
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, 0, True, 2))
-                    .Char.Body_Aura = 0
             End Select
             Call UpdateUserInv(False, UserIndex, Slot)
-        Else
-            Call DesequiparSkin(UserIndex, Slot)
-        End If
     End With
     
     Exit Sub
@@ -897,7 +888,7 @@ Desequipar_Err:
     Call TraceError(Err.Number, Err.Description, "InvUsuario.Desequipar", Erl)
 End Sub
 
-Sub DesequiparSkin(ByVal UserIndex As Integer, ByVal Slot As Byte)
+Sub DesequiparSkin(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal shouldRefreshChar As Boolean)
 
 Dim obj                         As t_ObjData
 Dim eSkinType                   As e_OBJType
@@ -932,12 +923,12 @@ Dim eSkinType                   As e_OBJType
                 End If
                 
             Case e_OBJType.otSkinsSpells
-               .Stats.UserSkinsHechizos(ObjData(.Invent_Skins.Object(Slot).ObjIndex).HechizoIndex) = 0
-               .Invent_Skins.Object(Slot).Equipped = False
+                If IsValidSkinSpellIndex(obj.HechizoIndex) Then
+                    .Stats.UserSkinsHechizos(obj.HechizoIndex) = 0
+                End If
 
             Case e_OBJType.otSkinsHelmets
-                If .Invent_Skins.ObjIndexHelmetEquipped < 1 Then Exit Sub
-                If ObjData(.Invent_Skins.ObjIndexHelmetEquipped).Subtipo = 2 Then
+                If obj.Subtipo = 2 Then
                     .Char.head = .OrigChar.head
                 End If
                 .Invent_Skins.ObjIndexHelmetEquipped = 0
@@ -952,12 +943,30 @@ Dim eSkinType                   As e_OBJType
                 End If
                 
             Case e_OBJType.otSkinsWings
-                If .Invent_Skins.ObjIndexBackpackEquipped > 0 Then
-                    .Char.BackpackAnim = NoBackPack
-                End If
-                'Ojo acá!
                 .Invent_Skins.ObjIndexBackpackEquipped = 0
-                .Invent_Skins.SlotWindsEquipped = 0
+                .Invent_Skins.SlotBackpackEquipped = 0
+
+                If .flags.Montado = 0 And .flags.Navegando = 0 Then
+                    If .invent.EquippedBackpackObjIndex > 0 Then
+                        .Char.BackpackAnim = ObtenerRopaje(UserIndex, ObjData(.invent.EquippedBackpackObjIndex))
+                    Else
+                        .Char.BackpackAnim = NoBackPack
+                    End If
+                End If
+
+                If LenB(obj.CreaGRH) <> 0 And .Char.Body_Aura = obj.CreaGRH Then
+                    If .invent.EquippedBackpackObjIndex > 0 And LenB(ObjData(.invent.EquippedBackpackObjIndex).CreaGRH) <> 0 Then
+                        .Char.Body_Aura = ObjData(.invent.EquippedBackpackObjIndex).CreaGRH
+                    ElseIf .invent.EquippedArmorObjIndex > 0 Then
+                        .Char.Body_Aura = ObjData(.invent.EquippedArmorObjIndex).CreaGRH
+                    Else
+                        .Char.Body_Aura = AURA_NONE
+                    End If
+
+                    If LenB(.Char.Body_Aura) = 0 Then .Char.Body_Aura = AURA_NONE
+
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.Body_Aura, .Char.Body_Aura = AURA_NONE, e_AuraType.e_AuraBody))
+                End If
                 
             Case e_OBJType.otSkinsBoats
                     .Invent_Skins.ObjIndexBoatEquipped = 0
@@ -987,7 +996,9 @@ Dim eSkinType                   As e_OBJType
                 End If
         End Select
         
-        Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
+        If shouldRefreshChar And eSkinType <> e_OBJType.otSkinsSpells Then
+            Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
+        End If
         Call WriteChangeSkinSlot(UserIndex, eSkinType, Slot)
     End With
     
@@ -1138,9 +1149,8 @@ EquiparBarco_Err:
 End Sub
 
 'Equipa un item del inventario
-Sub EquiparInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, Optional ByVal UserIsLoggingIn As Boolean = False, Optional ByVal bSkin As Boolean = False, Optional ByVal eSkinType As e_OBJType)
+Sub EquiparInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, Optional ByVal UserIsLoggingIn As Boolean = False)
 
-Dim bEquipSkin                  As Boolean
 Dim obj                         As t_ObjData
 Dim ObjIndex                    As Integer
 Dim errordesc                   As String
@@ -1160,91 +1170,90 @@ Dim Ropaje                      As Integer
             Exit Sub
         End If
 
-        If Not bSkin Then
-            ObjIndex = .invent.Object(Slot).ObjIndex
-            obj = ObjData(ObjIndex)
+        ObjIndex = .invent.Object(Slot).ObjIndex
+        obj = ObjData(ObjIndex)
 
-            If CanUseObject(UserIndex, ObjIndex, True) > 0 Then
+        If CanUseObject(UserIndex, ObjIndex, True) > 0 Then
+            Exit Sub
+        End If
+
+        If IsSet(obj.ObjFlags, e_ObjFlags.e_JailObject) Then
+            If Not IsInMapCarcelRestrictedArea(.pos) Then
+                Call WriteLocaleMsg(UserIndex, MSG_JAIL_OBJECT_ONLY_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Exit Sub
             End If
-            
-            If IsSet(obj.ObjFlags, e_ObjFlags.e_JailObject) Then
-                If Not IsInMapCarcelRestrictedArea(.pos) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_JAIL_OBJECT_ONLY_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        End If
+
+        ' Msg654=Pierdes el efecto del mimetismo.
+        Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
+
+        Select Case obj.OBJType
+            Case e_OBJType.otWeapon
+                errorDesc = "Arma"
+                If IsSet(.flags.DisabledSlot, e_InventorySlotMask.eWeapon) Then
+                    Call WriteLocaleMsg(UserIndex, MsgCantEquipYet, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                     Exit Sub
                 End If
-            End If
-
-            ' Msg654=Pierdes el efecto del mimetismo.
-            Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
-
-            Select Case obj.OBJType
-                Case e_OBJType.otWeapon
-                    errordesc = "Arma"
-                    If IsSet(.flags.DisabledSlot, e_InventorySlotMask.eWeapon) Then
-                        Call WriteLocaleMsg(UserIndex, MsgCantEquipYet, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-                        Exit Sub
-                    End If
-                    'Si esta equipado lo quita
-                    If .invent.Object(Slot).Equipped Then
-                        'Quitamos del inv el item
-                        Call Desequipar(UserIndex, Slot)
-                        'Animacion por defecto
-                        .Char.WeaponAnim = NingunArma
-                        If .flags.Montado = 0 Then
-                            Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
-                        End If
-                        Exit Sub
-                    End If
-                    'Quitamos el elemento anterior
-                    If .invent.EquippedWeaponObjIndex > 0 Then
-                        Call Desequipar(UserIndex, .invent.EquippedWeaponSlot)
-                    End If
-                    If .invent.EquippedWorkingToolObjIndex > 0 Then
-                        Call Desequipar(UserIndex, .invent.EquippedWorkingToolSlot)
-                        Call ResetUserAutomatedActions(UserIndex)
-                    End If
-                    .invent.Object(Slot).Equipped = 1
-                    .invent.EquippedWeaponObjIndex = .invent.Object(Slot).ObjIndex
-                    .invent.EquippedWeaponSlot = Slot
-                    Call ValidateEquippedArrow(UserIndex)
-                    If obj.DosManos = 1 Then
-                        If .invent.EquippedShieldObjIndex > 0 Then
-                            Call Desequipar(UserIndex, .invent.EquippedShieldSlot)
-                            ' Msg674=No puedes usar armas dos manos si tienes un escudo equipado. Tu escudo fue desequipado.
-                            Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_USAR_ARMAS_DOS_MANOS_SI_TIENES_ESCUDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-                        End If
-                    End If
-                    'Sonido
-                    If obj.SndAura = 0 Then
-                        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_SACARARMA, .pos.x, .pos.y))
-                    Else
-                        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(obj.SndAura, .pos.x, .pos.y))
-                    End If
-                    If Len(obj.CreaGRH) <> 0 Then
-                        .Char.Arma_Aura = obj.CreaGRH
-                        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.Arma_Aura, False, 1))
-                    End If
-                    If obj.MagicDamageBonus > 0 Then
-                        Call WriteUpdateDM(UserIndex)
-                    End If
+                'Si esta equipado lo quita
+                If .invent.Object(Slot).Equipped Then
+                    'Quitamos del inv el item
+                    Call Desequipar(UserIndex, Slot)
+                    'Animacion por defecto
+                    .Char.WeaponAnim = NingunArma
                     If .flags.Montado = 0 Then
-                        If .flags.Navegando = 0 Then
-                            '¿Tiene una skin equipada?
-                            If .Invent_Skins.ObjIndexWeaponEquipped > 0 Then
-                                '¿Esa skin está limitada a un ítem específico y el item que estoy equipado, NO es esa?
-                                If ObjData(.Invent_Skins.ObjIndexWeaponEquipped).RequiereObjeto > 0 And obj.ObjNum <> ObjData(.Invent_Skins.ObjIndexWeaponEquipped).RequiereObjeto Then
-                                    .Char.WeaponAnim = obj.WeaponAnim
-                                Else
-                                    .Char.WeaponAnim = ObjData(.Invent_Skins.ObjIndexWeaponEquipped).WeaponAnim
-                                End If
-                            Else
-                                .Char.WeaponAnim = obj.WeaponAnim
-                            End If
-
-                            Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
-                        End If
+                        Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                     End If
+                    Exit Sub
+                End If
+                'Quitamos el elemento anterior
+                If .invent.EquippedWeaponObjIndex > 0 Then
+                    Call Desequipar(UserIndex, .invent.EquippedWeaponSlot)
+                End If
+                If .invent.EquippedWorkingToolObjIndex > 0 Then
+                    Call Desequipar(UserIndex, .invent.EquippedWorkingToolSlot)
+                    Call ResetUserAutomatedActions(UserIndex)
+                End If
+                .invent.Object(Slot).Equipped = 1
+                .invent.EquippedWeaponObjIndex = .invent.Object(Slot).ObjIndex
+                .invent.EquippedWeaponSlot = Slot
+                Call ValidateEquippedArrow(UserIndex)
+                If obj.DosManos = 1 Then
+                    If .invent.EquippedShieldObjIndex > 0 Then
+                        Call Desequipar(UserIndex, .invent.EquippedShieldSlot)
+                        ' Msg674=No puedes usar armas dos manos si tienes un escudo equipado. Tu escudo fue desequipado.
+                        Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_USAR_ARMAS_DOS_MANOS_SI_TIENES_ESCUDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+                    End If
+                End If
+                'Sonido
+                If obj.SndAura = 0 Then
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(SND_SACARARMA, .pos.x, .pos.y))
+                Else
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(obj.SndAura, .pos.x, .pos.y))
+                End If
+                If Len(obj.CreaGRH) <> 0 Then
+                    .Char.Arma_Aura = obj.CreaGRH
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.Arma_Aura, False, 1))
+                End If
+                If obj.MagicDamageBonus > 0 Then
+                    Call WriteUpdateDM(UserIndex)
+                End If
+                If .flags.Montado = 0 Then
+                    If .flags.Navegando = 0 Then
+                        '¿Tiene una skin equipada?
+                        If .Invent_Skins.ObjIndexWeaponEquipped > 0 Then
+                            '¿Esa skin está limitada a un ítem específico y el item que estoy equipado, NO es esa?
+                            If ObjData(.Invent_Skins.ObjIndexWeaponEquipped).RequiereObjeto > 0 And obj.ObjNum <> ObjData(.Invent_Skins.ObjIndexWeaponEquipped).RequiereObjeto Then
+                                .Char.WeaponAnim = obj.WeaponAnim
+                            Else
+                                .Char.WeaponAnim = ObjData(.Invent_Skins.ObjIndexWeaponEquipped).WeaponAnim
+                            End If
+                        Else
+                            .Char.WeaponAnim = obj.WeaponAnim
+                        End If
+
+                        Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
+                    End If
+                End If
 
             Case e_OBJType.otBackpack
                 errordesc = "Backpack"
@@ -1282,7 +1291,7 @@ Dim Ropaje                      As Integer
 
             Case e_OBJType.otWorkingTools
                 Dim EquippedWorkingToolObjType As e_WorkingToolSubType
-                
+
                 If IsSet(.flags.DisabledSlot, e_InventorySlotMask.eTool) Then
                     Call WriteLocaleMsg(UserIndex, MsgCantEquipYet, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                     Exit Sub
@@ -1440,9 +1449,9 @@ Dim Ropaje                      As Integer
                     If obj.Real > 0 Or obj.Caos > 0 Then
                         If Not MapData(.pos.x, .pos.y, .pos.Map).trigger = e_Trigger.ZonaSegura And Not MapInfo(.pos.Map).Seguro = 1 Then
                             If .Stats.MinAGU < .Stats.MaxAGU Or _
-                                .Stats.MinHam < .Stats.MaxHam Or _
-                                .Stats.MinHp < .Stats.MaxHp Or _
-                                .Stats.MinMAN < .Stats.MaxMAN Then
+                               .Stats.MinHam < .Stats.MaxHam Or _
+                               .Stats.MinHp < .Stats.MaxHp Or _
+                               .Stats.MinMAN < .Stats.MaxMAN Then
                                 'Msg2091=Solo puedes equipar este objeto si tus estadísticas están al 100%.
                                 Call WriteLocaleMsg(UserIndex, MSG_SOLO_PUEDES_EQUIPAR_OBJETO_SI_TUS_ESTADISTICAS_ESTAN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                                 Exit Sub
@@ -1516,20 +1525,19 @@ Dim Ropaje                      As Integer
                             .Char.CascoAnim = obj.CascoAnim
                             .Char.head = obj.CascoAnim
                         End If
-                        
                     Else
                         ' Si el casco se superpone (no reemplaza la cabeza)
                         If .Char.head >= PATREON_HEAD Then
-                        'lñkñkñlk
+                            'Cabeza Patreon: el casco no se superpone.
                         Else
                             If .Invent_Skins.ObjIndexHelmetEquipped > 0 Then
-                               .Char.CascoAnim = ObjData(.Invent_Skins.ObjIndexHelmetEquipped).CascoAnim
+                                .Char.CascoAnim = ObjData(.Invent_Skins.ObjIndexHelmetEquipped).CascoAnim
                             Else
                                 .Char.CascoAnim = obj.CascoAnim
                             End If
                         End If
                     End If
-                        Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
+                    Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                 End If
                 If obj.ResistenciaMagica > 0 Then
                     Call WriteUpdateRM(UserIndex)
@@ -1583,11 +1591,11 @@ Dim Ropaje                      As Integer
                 If obj.ResistenciaMagica > 0 Then
                     Call WriteUpdateRM(UserIndex)
                 End If
-                
+
                 If Not UserIsLoggingIn Then
                     Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
                 End If
-                
+
             Case e_OBJType.otMagicalInstrument, e_OBJType.otRingAccesory
                 'Si esta equipado lo quita
                 If .invent.Object(Slot).Equipped Then
@@ -1612,47 +1620,21 @@ Dim Ropaje                      As Integer
                     .Char.DM_Aura = obj.CreaGRH
                     Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.DM_Aura, False, 6))
                 End If
+
             Case e_OBJType.otDonator
                 If obj.Subtipo = 4 Then
                     Call EquipAura(Slot, .invent, UserIndex)
                 End If
         End Select
-    Else                       'Si es un SKIN:
-        ObjIndex = .Invent_Skins.Object(Slot).ObjIndex
-        obj = ObjData(ObjIndex)
-        Select Case obj.OBJType
-            Case e_OBJType.otSkinsArmours, e_OBJType.otSkinsSpells, e_OBJType.otSkinsWeapons, e_OBJType.otSkinsShields, e_OBJType.otSkinsHelmets, e_OBJType.otSkinsBoats, e_OBJType.otSkinsWings
-                'Si esta equipado lo quita
-                If .Invent_Skins.Object(Slot).Equipped And Not UserIsLoggingIn Then
-                    'Sonido
-                    'Feat para implementar más adelante.
-                    'tmpSoundItem = ObjData(.Invent_Skins.Object(Slot).ObjIndex).Snd2
-                    'If tmpSoundItem > 0 Then
-                    '    Call SendData(SendTarget.ToPCAreaWithSound, UserIndex, PrepareMessagePlayWave(tmpSoundItem, .pos.x, .pos.y))
-                    'End If
-                    Call Desequipar(UserIndex, Slot, True, ObjData(ObjIndex).OBJType)
-                    Exit Sub   'Revisar este EXIT SUB
-                End If
+    End With
 
-                'Feat para implementar más adelante.
-                'tmpSoundItem = ObjData(.Invent_Skins.Object(Slot).ObjIndex).Snd1
-                'If tmpSoundItem > 0 Then
-                '    Call SendData(SendTarget.ToPCAreaWithSound, UserIndex, PrepareMessagePlayWave(tmpSoundItem, .pos.x, .pos.y))
-                'End If
-                If CanEquipSkin(UserIndex, Slot, True) Then
-                    ' Msg654=Pierdes el efecto del mimetismo.
-                    Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
-                    Call SkinEquip(UserIndex, Slot, ObjIndex)
-                End If
-        End Select
-    End If
-End With
-'Actualiza
-Call UpdateUserInv(False, UserIndex, Slot)
-Exit Sub
+    'Actualiza
+    Call UpdateUserInv(False, UserIndex, Slot)
+    Exit Sub
+
 ErrHandler:
-Debug.Print errordesc
-Call LogError("EquiparInvItem Slot:" & Slot & " - Error: " & Err.Number & " - Error Description : " & Err.Description & "- " & errordesc)
+    Debug.Print errorDesc
+    Call LogError("EquiparInvItem Slot:" & Slot & " - Error: " & Err.Number & " - Error Description : " & Err.Description & "- " & errorDesc)
 End Sub
 
 Public Sub EquipAura(ByVal Slot As Integer, ByRef inventory As t_Inventario, ByVal UserIndex As Integer)
@@ -3591,7 +3573,7 @@ Dim eSkinType                   As e_OBJType
 
                 For i = 1 To MAX_SKINSINVENTORY_SLOTS
                     If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexArmourEquipped Then
-                        Call DesequiparSkin(UserIndex, i)
+                        Call DesequiparSkin(UserIndex, i, False)
                         Exit For
                     End If
                 Next i
@@ -3613,12 +3595,14 @@ Dim eSkinType                   As e_OBJType
                 End If
 
             Case e_OBJType.otSkinsSpells
+                If Not IsValidSkinSpellIndex(obj.HechizoIndex) Then Exit Sub
+
                 'Buscamos otros skins de este mismo hechizo equipados y lo desequipamos.
                 For i = 1 To MAX_SKINSINVENTORY_SLOTS
                     If .Invent_Skins.Object(i).ObjIndex > 0 Then
                         If ObjData(.Invent_Skins.Object(i).ObjIndex).OBJType = e_OBJType.otSkinsSpells Then
                             If ObjData(.Invent_Skins.Object(i).ObjIndex).HechizoIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).HechizoIndex And Slot <> i Then
-                                Call DesequiparSkin(UserIndex, i)
+                                Call DesequiparSkin(UserIndex, i, False)
                                 Exit For
                             End If
                         End If
@@ -3628,17 +3612,15 @@ Dim eSkinType                   As e_OBJType
                 'Equipamos ahora nuestro nuevo skin
                 .Invent_Skins.Object(Slot).Equipped = True
                 .Invent_Skins.Object(Slot).Type = e_OBJType.otSkinsSpells
-
-                If ObjData(.Invent_Skins.Object(Slot).ObjIndex).HechizoIndex > 0 Then
-                    .Stats.UserSkinsHechizos(ObjData(.Invent_Skins.Object(Slot).ObjIndex).HechizoIndex) = ObjData(.Invent_Skins.Object(Slot).ObjIndex).CreaFX
-                End If
+                
+                .Stats.UserSkinsHechizos(obj.HechizoIndex) = obj.CreaFX
 
             Case e_OBJType.otSkinsHelmets
             
                 'If .invent.EquippedHelmetObjIndex > 0 Then
                     For i = 1 To MAX_SKINSINVENTORY_SLOTS
                         If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexHelmetEquipped Then
-                            Call DesequiparSkin(UserIndex, i)
+                            Call DesequiparSkin(UserIndex, i, False)
                             Exit For
                         End If
                     Next i
@@ -3671,7 +3653,9 @@ Dim eSkinType                   As e_OBJType
                                 
                                 ' Asignar cambios y aplicar actualización visual
                                 .Char.head = nuevoHead
-                                .OrigChar.CascoAnim = ObjData(.invent.EquippedHelmetObjIndex).CascoAnim
+                                If .invent.EquippedHelmetObjIndex > 0 Then
+                                    .OrigChar.CascoAnim = ObjData(.invent.EquippedHelmetObjIndex).CascoAnim
+                                End If
                                 .Char.CascoAnim = nuevoCasco
     
                                 bNeedChangeUserChar = True
@@ -3684,17 +3668,14 @@ Dim eSkinType                   As e_OBJType
                 
             Case e_OBJType.otSkinsWings
 
-                For i = 1 To MAX_SKINSINVENTORY_SLOTS
-                    If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexWindsEquipped Then
-                        Call DesequiparSkin(UserIndex, i)
-                        Exit Sub
-                    End If
-                Next i
+                If .Invent_Skins.SlotBackpackEquipped > 0 And .Invent_Skins.SlotBackpackEquipped <> Slot Then
+                    Call DesequiparSkin(UserIndex, .Invent_Skins.SlotBackpackEquipped, False)
+                End If
 
                 'Lo equipa
                 If Len(obj.CreaGRH) <> 0 Then
                     .Char.Body_Aura = obj.CreaGRH
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.Body_Aura, False, 2))
+                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageAuraToChar(.Char.charindex, .Char.Body_Aura, False, e_AuraType.e_AuraBody))
                 End If
 
                 .Invent_Skins.Object(Slot).Equipped = True
@@ -3713,7 +3694,7 @@ Dim eSkinType                   As e_OBJType
             
                 For i = 1 To MAX_SKINSINVENTORY_SLOTS
                     If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexBoatEquipped Then
-                        Call DesequiparSkin(UserIndex, i)
+                        Call DesequiparSkin(UserIndex, i, False)
                         Exit For
                     End If
                 Next i
@@ -3742,7 +3723,7 @@ Dim eSkinType                   As e_OBJType
             
                 For i = 1 To MAX_SKINSINVENTORY_SLOTS
                     If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexShieldEquipped Then
-                        Call DesequiparSkin(UserIndex, i)
+                        Call DesequiparSkin(UserIndex, i, False)
                         Exit For
                     End If
                 Next i
@@ -3767,7 +3748,7 @@ Dim eSkinType                   As e_OBJType
             
                 For i = 1 To MAX_SKINSINVENTORY_SLOTS
                     If .Invent_Skins.Object(i).Equipped And .Invent_Skins.Object(i).ObjIndex = .Invent_Skins.ObjIndexWeaponEquipped Then
-                        Call DesequiparSkin(UserIndex, i)
+                        Call DesequiparSkin(UserIndex, i, False)
                         Exit For
                     End If
                 Next i
@@ -3880,264 +3861,37 @@ HaveThisSkin_Error:
     Call Logging.TraceError(Err.Number, Err.Description, "InvUsuario.HaveThisSkin of Módulo", Erl())
 End Function
 
-Function CanEquipSkin(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal bFromInvent As Boolean) As Boolean
+Function CanEquipSkin(ByVal UserIndex As Integer, ByVal Slot As Byte) As Boolean
 
-Dim bCanUser                    As Boolean
-Dim bDonante                    As Boolean
-Dim eSkinType                   As e_OBJType
+Dim skinObjIndex                As Integer
+Dim requiredObjIndex            As Integer
 
     On Error GoTo CanEquipSkin_Error
 
-    If Slot <= 0 Then Exit Function
+    If Slot < 1 Or Slot > MAX_SKINSINVENTORY_SLOTS Then Exit Function
 
-    With UserList(UserIndex)
+    skinObjIndex = UserList(UserIndex).Invent_Skins.Object(Slot).ObjIndex
 
-        If bFromInvent Then
-            If .invent.Object(Slot).ObjIndex = 0 Then Exit Function
-            bCanUser = ClasePuedeUsarItem(UserIndex, .invent.Object(Slot).ObjIndex) And SexoPuedeUsarItem(UserIndex, .invent.Object(Slot).ObjIndex) And RazaPuedeUsarItem(UserIndex, .invent.Object(Slot).ObjIndex) And FaccionPuedeUsarItem(UserIndex, .invent.Object(Slot).ObjIndex) And LevelCanUseItem(UserIndex, ObjData(.invent.Object(Slot).ObjIndex))
+    If Not IsSkinUsableByUser(UserIndex, skinObjIndex) Then Exit Function
+
+    If Not IsSkinBaseItemEquipped(UserIndex, skinObjIndex) Then
+        requiredObjIndex = ObjData(skinObjIndex).RequiereObjeto
+
+        If requiredObjIndex >= LBound(ObjData) And requiredObjIndex <= UBound(ObjData) And requiredObjIndex > 0 Then
+            Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(requiredObjIndex).Name) 'Msg2099=Para equipar este skin, debes tener equipado
         Else
-            bCanUser = ClasePuedeUsarItem(UserIndex, .Invent_Skins.Object(Slot).ObjIndex) And SexoPuedeUsarItem(UserIndex, .Invent_Skins.Object(Slot).ObjIndex) And FaccionPuedeUsarItem(UserIndex, .Invent_Skins.Object(Slot).ObjIndex)
+            Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
         End If
 
-        eSkinType = ObjData(.Invent_Skins.Object(Slot).ObjIndex).OBJType
+        Exit Function
+    End If
 
-        If Not bCanUser Then
-            'Añadir el cartel que haga falta
-            'Call WriteConsoleMsg(UserIndex, "{315}", e_FontTypeNames.FONTTYPE_INFO)
-            Exit Function
-        End If
-        '        Revisar si en el futuro pretenden agregar ítems exclusivos para los PATREON, así debería ser la feature, opcional para algunos ítems el requerimiento de Patreon (en este caso Donantes, hay q cambiar los nombres)
-        '        If Slot > 0 And Slot <= MAX_INVENTORY_SLOTS Then
-        '            If .invent.Object(Slot).ObjIndex > 0 Then
-        '                If ObjData(.invent.Object(Slot).ObjIndex).Donante = 0 And ObjData(.invent.Object(Slot).ObjIndex).ValorDonante = 0 Then
-        '                    bDonante = False
-        '                Else
-        '                    bDonante = True
-        '                End If
-        '            End If
-        '        End If
-        '
-        '        If Not IsSuscribed(UserIndex) Then
-        '            If bDonante Then
-        '                Call WriteConsoleMsg(UserIndex, "Para equipar este skin, debes tener una suscripción activa.", FontTypeNames.FONTTYPE_PARTY)
-        '                Exit Function
-        '            End If
-        '        End If
-        Select Case eSkinType
-            Case e_OBJType.otSkinsArmours
-                If .invent.EquippedArmorSlot > 0 Then
-                    If bFromInvent Then
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedArmorObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    Else
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedArmorObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    End If
-                Else
-                    Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
-                    Exit Function
-                End If
-
-            Case e_OBJType.otSkinsWings
-
-                If bFromInvent Then
-                    If SkinRequireObject(UserIndex, Slot) Then
-                        If .invent.EquippedBackpackObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                            CanEquipSkin = True
-                            Exit Function
-                        Else
-                            Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                            Exit Function
-                        End If
-                    Else
-                        CanEquipSkin = True
-                        Exit Function
-                    End If
-                Else
-                    If SkinRequireObject(UserIndex, Slot) Then
-                        If .invent.EquippedBackpackObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                            CanEquipSkin = True
-                            Exit Function
-                        Else
-                           Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                            Exit Function
-                        End If
-                    Else
-                        CanEquipSkin = True
-                        Exit Function
-                    End If
-                End If
-
-            Case e_OBJType.otSkinsHelmets
-
-                If .invent.EquippedHelmetSlot > 0 Then
-                    If bFromInvent Then
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedHelmetObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    Else
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedHelmetObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    End If
-                Else
-                    Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
-                    Exit Function
-                End If
-                
-            Case e_OBJType.otSkinsSpells
-                CanEquipSkin = True
-                Exit Function
-
-            Case e_OBJType.otSkinsBoats
-                
-                If .invent.EquippedShipObjIndex > 0 Or .flags.Navegando = 1 Then
-                    If bFromInvent Then
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedShipObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    Else
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedShipObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    End If
-                Else
-                    Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
-                    Exit Function
-                End If
-
-            Case e_OBJType.otSkinsShields
-                If .invent.EquippedShieldObjIndex > 0 Then
-                    If bFromInvent Then
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedShieldObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    Else
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedShieldObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    End If
-                Else
-                    Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
-                    Exit Function
-                End If
-
-            Case e_OBJType.otSkinsWeapons
-
-                If .invent.EquippedWeaponObjIndex > 0 Then
-                    If bFromInvent Then
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedWeaponObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    Else
-                        If SkinRequireObject(UserIndex, Slot) Then
-                            If .invent.EquippedWeaponObjIndex = ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto Then
-                                CanEquipSkin = True
-                                Exit Function
-                            Else
-                                Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, ObjData(ObjData(.Invent_Skins.Object(Slot).ObjIndex).RequiereObjeto).name) 'Msg2099=Para equipar este skin, debes tener equipado
-                                Exit Function
-                            End If
-                        Else
-                            CanEquipSkin = True
-                            Exit Function
-                        End If
-                    End If
-                Else
-                    Call WriteLocaleMsg(UserIndex, MSG_EQUIPAR_SKIN_DEBES_TENER_EQUIPADO_OBJETO_ESE_TIPO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja) 'Msg2100=Para equipar este skin, debes tener equipado un objeto de ese tipo.
-                    Exit Function
-                End If
-        End Select
-    End With
-    On Error GoTo 0
+    CanEquipSkin = True
     Exit Function
+
 CanEquipSkin_Error:
     CanEquipSkin = False
-    Call Logging.TraceError(Err.Number, Err.Description, "InvUsuario.CanEquipSkin of Módulo InvUsuario User: " & UserList(UserIndex).name & " UserIndex: " & UserIndex & " Skin Slot: " & Slot & " eSkinType: " & eSkinType, Erl())
-
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.CanEquipSkin User: " & UserList(UserIndex).Name & " Slot: " & Slot, Erl)
 End Function
 
 Sub UpdateSingleItemInv(ByVal UserIndex As Integer, ByVal Slot As Byte, Optional ByVal UpdateFullInfo As Boolean = True)
@@ -4175,12 +3929,131 @@ Public Function SkinRequireObject(ByVal UserIndex As Integer, ByVal Slot As Byte
 
    On Error GoTo 0
    Exit Function
-
 SkinRequireObject_Error:
-
     Call Logging.TraceError(Err.Number, Err.Description, "InvUsuario.SkinRequireObject", Erl())
-    
 End Function
+
+Public Function IsValidSkinObjIndex(ByVal ObjIndex As Long) As Boolean
+    On Error GoTo IsValidSkinObjIndex_Err
+
+    If ObjIndex < LBound(ObjData) Or ObjIndex > UBound(ObjData) Then Exit Function
+
+    Select Case ObjData(ObjIndex).OBJType
+        Case e_OBJType.otSkinsWings, e_OBJType.otSkinsArmours, e_OBJType.otSkinsShields, _
+             e_OBJType.otSkinsHelmets, e_OBJType.otSkinsWeapons, e_OBJType.otSkinsBoats, _
+             e_OBJType.otSkinsSpells
+            IsValidSkinObjIndex = True
+    End Select
+    Exit Function
+
+IsValidSkinObjIndex_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsValidSkinObjIndex", Erl)
+End Function
+
+Public Function IsSkinUsableByUser(ByVal UserIndex As Integer, ByVal skinObjIndex As Integer) As Boolean
+
+    On Error GoTo IsSkinUsableByUser_Err
+
+    If Not IsValidSkinObjIndex(skinObjIndex) Then Exit Function
+
+    If Not ClasePuedeUsarItem(UserIndex, skinObjIndex) Then Exit Function
+    If Not SexoPuedeUsarItem(UserIndex, skinObjIndex) Then Exit Function
+    If Not RazaPuedeUsarItem(UserIndex, skinObjIndex) Then Exit Function
+    If Not FaccionPuedeUsarItem(UserIndex, skinObjIndex) Then Exit Function
+    If Not LevelCanUseItem(UserIndex, ObjData(skinObjIndex)) Then Exit Function
+
+    IsSkinUsableByUser = True
+    Exit Function
+
+IsSkinUsableByUser_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsSkinUsableByUser", Erl)
+End Function
+
+Public Function IsSkinBaseItemEquipped(ByVal UserIndex As Integer, ByVal skinObjIndex As Integer) As Boolean
+
+Dim baseObjIndex                As Integer
+Dim isBaseRequired              As Boolean
+
+    On Error GoTo IsSkinBaseItemEquipped_Err
+
+    If Not IsValidSkinObjIndex(skinObjIndex) Then Exit Function
+
+    With UserList(UserIndex)
+        Select Case ObjData(skinObjIndex).OBJType
+            Case e_OBJType.otSkinsSpells
+                IsSkinBaseItemEquipped = True
+                Exit Function
+
+            Case e_OBJType.otSkinsArmours
+                baseObjIndex = .invent.EquippedArmorObjIndex
+                isBaseRequired = True
+
+            Case e_OBJType.otSkinsHelmets
+                baseObjIndex = .invent.EquippedHelmetObjIndex
+                isBaseRequired = True
+
+            Case e_OBJType.otSkinsShields
+                baseObjIndex = .invent.EquippedShieldObjIndex
+                isBaseRequired = True
+
+            Case e_OBJType.otSkinsWeapons
+                baseObjIndex = .invent.EquippedWeaponObjIndex
+                isBaseRequired = True
+
+            Case e_OBJType.otSkinsBoats
+                baseObjIndex = .invent.EquippedShipObjIndex
+                isBaseRequired = (.flags.Navegando = 0)
+
+            Case e_OBJType.otSkinsWings
+                baseObjIndex = .invent.EquippedBackpackObjIndex
+                isBaseRequired = False
+
+            Case Else
+                Exit Function
+        End Select
+    End With
+
+    If isBaseRequired And baseObjIndex = 0 Then Exit Function
+
+    If ObjData(skinObjIndex).RequiereObjeto > 0 Then
+        If baseObjIndex <> ObjData(skinObjIndex).RequiereObjeto Then Exit Function
+    End If
+
+    IsSkinBaseItemEquipped = True
+    Exit Function
+
+IsSkinBaseItemEquipped_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsSkinBaseItemEquipped", Erl)
+End Function
+
+Public Function IsSkinRequirementMet(ByVal UserIndex As Integer, ByVal Slot As Byte) As Boolean
+
+Dim skinObjIndex                As Integer
+
+    On Error GoTo IsSkinRequirementMet_Err
+
+    If Slot < 1 Or Slot > MAX_SKINSINVENTORY_SLOTS Then Exit Function
+
+    skinObjIndex = UserList(UserIndex).Invent_Skins.Object(Slot).ObjIndex
+
+    IsSkinRequirementMet = IsSkinUsableByUser(UserIndex, skinObjIndex) And IsSkinBaseItemEquipped(UserIndex, skinObjIndex)
+    Exit Function
+
+IsSkinRequirementMet_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsSkinRequirementMet", Erl)
+End Function
+
+Public Function IsValidSkinSpellIndex(ByVal spellIndex As Integer) As Boolean
+    On Error GoTo IsValidSkinSpellIndex_Err
+
+    IsValidSkinSpellIndex = (spellIndex >= 1 And spellIndex <= MAX_SKINSSPELLS_SLOTS)
+
+    Exit Function
+
+IsValidSkinSpellIndex_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsValidSkinSpellIndex", Erl)
+End Function
+
 Public Sub EquipArrow(ByVal UserIndex As Integer, ByVal Slot As Integer)
     On Error GoTo EquipArrow_Error
     Dim bowIndex  As Integer

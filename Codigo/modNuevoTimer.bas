@@ -200,6 +200,23 @@ Public Function IntervaloPermiteUsarClick(ByVal UserIndex As Integer, Optional B
     End With
 End Function
 
+Public Function IntervalAllowsSkinEquip(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IntervalAllowsSkinEquip_Err
+
+    Dim nowRaw As Long: nowRaw = GetTickCountRaw()
+
+    With UserList(UserIndex)
+        If TicksElapsed(.Counters.TimerEquipSkin, nowRaw) >= SKIN_EQUIP_INTERVAL_MS Then
+            .Counters.TimerEquipSkin = nowRaw
+            IntervalAllowsSkinEquip = True
+        End If
+    End With
+
+    Exit Function
+IntervalAllowsSkinEquip_Err:
+    Call TraceError(Err.Number, Err.Description, "modNuevoTimer.IntervalAllowsSkinEquip", Erl)
+End Function
+
 Public Function IntervaloPermiteUsarArcos(ByVal UserIndex As Integer, Optional ByVal Actualizar As Boolean = True) As Boolean
     On Error GoTo IntervaloPermiteUsarArcos_Err
     Dim nowRaw As Long: nowRaw = GetTickCountRaw()

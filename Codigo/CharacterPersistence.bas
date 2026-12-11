@@ -1627,80 +1627,75 @@ ErrorHandler:
 End Sub
 
 Function LoadSkinsInventory(ByVal UserIndex As Integer) As Boolean
+    Dim RS                          As ADODB.Recordset
+    Dim slotIndex                   As Integer
+    Dim skinObjIndex                As Long
+    Dim spellIndex                  As Integer
+    Dim isEquippedInDB              As Boolean
+    Dim isSlotSentBySkinEquip       As Boolean
 
-Dim bFixed                      As Boolean
-Dim i                           As Integer
-Dim tID                         As Long
-Dim sQuery                      As String
-Dim RS                          As ADODB.Recordset
+    On Error GoTo LoadSkinsInventory_Err
 
-    On Error GoTo ErrHandler
     If Not IsPatreon(UserIndex) Then Exit Function
 
     With UserList(UserIndex)
+        Set RS = Query("SELECT skin_id, skin_equipped FROM inventory_item_skins WHERE user_id = ?", .Id)
+        If RS Is Nothing Then Exit Function
 
-        sQuery = "SELECT type_skin, skin_id, skin_equipped FROM inventory_item_skins WHERE user_id=" & .Id
-        Set RS = Query(sQuery, .Id)
+        slotIndex = 0
 
-        '@ Existe el Skins?
-        If RS.EOF Or RS.BOF Then
-            LoadSkinsInventory = False
-            Set RS = Nothing
-            Exit Function
-        End If
+        Do While Not RS.EOF
+            skinObjIndex = CLng(RS.Fields("skin_id"))
+            isEquippedInDB = CBool(RS.Fields("skin_equipped"))
 
-        If RS.RecordCount > 0 Then
-            i = 1
-            Do While Not RS.EOF
-                If CInt(RS.Fields("skin_id")) > 0 Then
-                    .Invent_Skins.Object(i).ObjIndex = CInt(RS.Fields("skin_id"))
+            If IsValidSkinObjIndex(skinObjIndex) Then
+                'Las filas que no entran quedan en la DB: el guardado solo hace upsert, no se pierden.
+                If slotIndex >= MAX_SKINSINVENTORY_SLOTS Then Exit Do
 
-                    Select Case ObjData(.Invent_Skins.Object(i).ObjIndex).OBJType
+                slotIndex = slotIndex + 1
+                isSlotSentBySkinEquip = False
 
-                        Case e_OBJType.otSkinsSpells
-                            If ObjData(.Invent_Skins.Object(i).ObjIndex).HechizoIndex > 0 And CBool(RS.Fields("skin_equipped")) Then
-                                .Invent_Skins.Object(i).Equipped = True
-                                .Invent_Skins.Object(i).Type = e_OBJType.otSkinsSpells
-                                .Stats.UserSkinsHechizos(ObjData(.Invent_Skins.Object(i).ObjIndex).HechizoIndex) = ObjData(.Invent_Skins.Object(i).ObjIndex).CreaFX
-                            End If
+                .Invent_Skins.Object(slotIndex).ObjIndex = skinObjIndex
+                .Invent_Skins.Object(slotIndex).Type = ObjData(skinObjIndex).OBJType
+                .Invent_Skins.Object(slotIndex).Equipped = False
+                .Invent_Skins.Object(slotIndex).Deleted = False
 
-                        Case Else
-
-                            If CBool(RS.Fields("skin_equipped")) Then
-                                .Invent_Skins.Object(i).Type = ObjData(.Invent_Skins.Object(i).ObjIndex).OBJType
-                                If CanEquipSkin(UserIndex, i, False) Then
-                                    Call SkinEquip(UserIndex, i, .Invent_Skins.Object(i).ObjIndex, True)
-                                End If
-                            End If
-
-                    End Select
-
-                    Call WriteChangeSkinSlot(UserIndex, ObjData(.Invent_Skins.Object(i).ObjIndex).OBJType, i)
-
-                Else
-                    .Invent_Skins.Object(i).ObjIndex = 0
-                    .Invent_Skins.Object(i).Equipped = False
+                If isEquippedInDB Then
+                    If ObjData(skinObjIndex).OBJType = e_OBJType.otSkinsSpells Then
+                        spellIndex = ObjData(skinObjIndex).HechizoIndex
+                        If IsValidSkinSpellIndex(spellIndex) Then
+                            .Invent_Skins.Object(slotIndex).Equipped = True
+                            .Stats.UserSkinsHechizos(spellIndex) = ObjData(skinObjIndex).CreaFX
+                        End If
+                    ElseIf IsSkinRequirementMet(UserIndex, slotIndex) Then
+                        Call SkinEquip(UserIndex, slotIndex, skinObjIndex, True)
+                        isSlotSentBySkinEquip = True
+                    End If
                 End If
-                i = i + 1
-                RS.MoveNext
-            Loop
-            .Invent_Skins.count = RS.RecordCount
-        Else
-            .Invent_Skins.count = 0
-        End If
+
+                If Not isSlotSentBySkinEquip Then
+                    Call WriteChangeSkinSlot(UserIndex, ObjData(skinObjIndex).OBJType, slotIndex)
+                End If
+            End If
+
+            Call RS.MoveNext
+        Loop
+
+        .Invent_Skins.count = slotIndex
+        Call RS.Close
     End With
 
     Set RS = Nothing
     LoadSkinsInventory = True
-
     Exit Function
 
-ErrHandler:
-
+LoadSkinsInventory_Err:
+    If Not RS Is Nothing Then
+        If RS.State = adStateOpen Then Call RS.Close
+    End If
     Set RS = Nothing
     LoadSkinsInventory = False
-    Call Logging.TraceError(Err.Number, Err.Description, "CharacterPersistence.LoadSkinsInventory of Módulo Nick: " & UserList(UserIndex).name, Erl())
-
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.LoadSkinsInventory", Erl)
 End Function
 
 Function SaveInventorySkins(ByVal UserIndex As Integer) As Boolean

@@ -375,7 +375,7 @@ Dim tStr                        As String
         
         If .Invent_Skins.SlotBackpackEquipped > 0 Then
             If .Invent_Skins.Object(.Invent_Skins.SlotBackpackEquipped).ObjIndex = .Invent_Skins.ObjIndexBackpackEquipped And .Invent_Skins.ObjIndexBackpackEquipped > 0 Then
-                If CanEquipSkin(UserIndex, .Invent_Skins.SlotBackpackEquipped, False) Then
+                If CanEquipSkin(UserIndex, .Invent_Skins.SlotBackpackEquipped) Then
                     Call SkinEquip(UserIndex, .Invent_Skins.SlotBackpackEquipped, .Invent_Skins.Object(.Invent_Skins.SlotBackpackEquipped).ObjIndex)
                 End If
             End If

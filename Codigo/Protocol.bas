@@ -3556,11 +3556,16 @@ Dim eSkinType                   As e_OBJType
         Else
             If itemSlot > MAX_SKINSINVENTORY_SLOTS Or itemSlot < 1 Then Exit Sub
             If .Invent_Skins.Object(itemSlot).ObjIndex = 0 Then Exit Sub
+            If Not IntervalAllowsSkinEquip(UserIndex) Then Exit Sub
             If .Invent_Skins.Object(itemSlot).Equipped Then
-                Call DesequiparSkin(UserIndex, itemSlot)
+                ' Msg654=Pierdes el efecto del mimetismo.
+                Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
+                Call DesequiparSkin(UserIndex, itemSlot, True)
                 Exit Sub
             End If
-            If CanEquipSkin(UserIndex, itemSlot, False) Then
+            If CanEquipSkin(UserIndex, itemSlot) Then
+                ' Msg654=Pierdes el efecto del mimetismo.
+                Call EndMimetism(UserIndex, MSG_PIERDES_EFECTO_MIMETISMO)
                 Call SkinEquip(UserIndex, itemSlot, .Invent_Skins.Object(itemSlot).ObjIndex)
             End If
         End If
