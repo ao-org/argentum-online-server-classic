@@ -1307,11 +1307,9 @@ Dim Ropaje                      As Integer
                 .invent.Object(Slot).Equipped = 1
                 .invent.EquippedBackpackObjIndex = .invent.Object(Slot).ObjIndex
                 .invent.EquippedBackpackSlot = Slot
-                If .flags.Montado = 0 And .flags.Navegando = 0 Then
-                    .Char.BackpackAnim = Ropaje
-                    Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, _
-                                        .Char.BackpackAnim)
-                End If
+                .Char.backpackAnim = Ropaje
+                Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, _
+                                    .Char.backpackAnim)
 
             Case e_OBJType.otCompanion
                 errorDesc = "Companion"

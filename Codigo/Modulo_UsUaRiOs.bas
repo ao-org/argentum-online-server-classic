@@ -930,10 +930,12 @@ Sub ChangeUserChar(ByVal UserIndex As Integer, _
         .BackpackAnim = BackPack
     
         If .charindex > 0 Then
+            Dim visibleBackpack As Integer
+            visibleBackpack = GetVisibleBackpackAnim(UserIndex, BackPack)
             If UserList(UserIndex).flags.AdminInvisible = 0 Then
-                Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageCharacterChange(body, head, Heading, .charindex, Arma, Escudo, Cart, BackPack, .FX, .loops, Casco, False, UserList(UserIndex).flags.Navegando))
+                Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageCharacterChange(body, head, Heading, .charindex, Arma, Escudo, Cart, visibleBackpack, .FX, .loops, Casco, False, UserList(UserIndex).flags.Navegando))
             Else
-                Call SendData(SendTarget.ToAdminAreaButIndex, UserIndex, PrepareMessageCharacterChange(body, head, Heading, .charindex, Arma, Escudo, Cart, BackPack, .FX, .loops, Casco, False, UserList(UserIndex).flags.Navegando))
+                Call SendData(SendTarget.ToAdminAreaButIndex, UserIndex, PrepareMessageCharacterChange(body, head, Heading, .charindex, Arma, Escudo, Cart, visibleBackpack, .FX, .loops, Casco, False, UserList(UserIndex).flags.Navegando))
             End If
         End If
     End With
@@ -943,6 +945,20 @@ Sub ChangeUserChar(ByVal UserIndex As Integer, _
 ChangeUserChar_Err:
     Call TraceError(Err.Number, Err.Description, "UsUaRiOs.ChangeUserChar", Erl)
 End Sub
+
+Public Function GetVisibleBackpackAnim(ByVal UserIndex As Integer, ByVal equippedBackpack As Integer) As Integer
+    On Error GoTo GetVisibleBackpackAnim_Err
+    With UserList(UserIndex)
+        If .flags.Montado <> 0 Or .flags.Navegando <> 0 Then
+            GetVisibleBackpackAnim = NoBackPack
+        Else
+            GetVisibleBackpackAnim = equippedBackpack
+        End If
+    End With
+    Exit Function
+GetVisibleBackpackAnim_Err:
+    Call TraceError(Err.Number, Err.Description, "UsUaRiOs.GetVisibleBackpackAnim", Erl)
+End Function
 
 Sub EraseUserChar(ByVal UserIndex As Integer, ByVal Desvanecer As Boolean, Optional ByVal FueWarp As Boolean = False)
     On Error GoTo ErrorHandler
@@ -976,11 +992,6 @@ End Sub
 
 Sub RefreshCharStatus(ByVal UserIndex As Integer)
     On Error GoTo RefreshCharStatus_Err
-    '*************************************************
-    'Author: Tararira
-    'Last modified: 6/04/2007
-    'Refreshes the status and tag of UserIndex.
-    '*************************************************
     Dim klan As String, name As String
     Dim displayName As String
     displayName = GetUserDisplayNameOrReal(UserIndex)
@@ -1064,7 +1075,7 @@ Sub MakeUserChar(ByVal toMap As Boolean, _
                     End If
                 End If
                 Call WriteCharacterCreate(sndIndex, .Char.body, .Char.head, .Char.Heading, .Char.charindex, x, y, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CartAnim, _
-                        .Char.BackpackAnim, .Char.FX, 999, .Char.CascoAnim, TempName, .Faccion.Status, .flags.Privilegios, .Char.ParticulaFx, .Char.Head_Aura, .Char.Arma_Aura, _
+                        GetVisibleBackpackAnim(UserIndex, .Char.backpackAnim), .Char.FX, 999, .Char.CascoAnim, TempName, .faccion.Status, .flags.Privilegios, .Char.ParticulaFx, .Char.Head_Aura, .Char.Arma_Aura, _
                         .Char.Body_Aura, .Char.DM_Aura, .Char.RM_Aura, .Char.Otra_Aura, .Char.Escudo_Aura, .Char.speeding, 0, appear, .Grupo.Lider.ArrayIndex, .GuildIndex, _
                         clan_nivel, .Stats.MinHp, .Stats.MaxHp, .Stats.MinMAN, .Stats.MaxMAN, 0, False, .flags.Navegando, .Stats.tipoUsuario, .flags.CurrentTeam, _
                         .flags.tiene_bandera, clanAlineacion:=clanAlineacion)
