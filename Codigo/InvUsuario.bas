@@ -1307,11 +1307,9 @@ Dim Ropaje                      As Integer
                 .invent.Object(Slot).Equipped = 1
                 .invent.EquippedBackpackObjIndex = .invent.Object(Slot).ObjIndex
                 .invent.EquippedBackpackSlot = Slot
-                If .flags.Montado = 0 And .flags.Navegando = 0 Then
-                    .Char.BackpackAnim = Ropaje
-                    Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, _
-                                        .Char.BackpackAnim)
-                End If
+                .Char.backpackAnim = Ropaje
+                Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, _
+                                    .Char.backpackAnim)
 
             Case e_OBJType.otCompanion
                 errorDesc = "Companion"
@@ -1963,7 +1961,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         .Stats.UserAtributos(e_Atributos.Agilidad) = MinimoInt(.Stats.UserAtributos(e_Atributos.Agilidad) + RandomNumber(obj.MinModificador, obj.MaxModificador), .Stats.UserAtributosBackUP(e_Atributos.Agilidad) * 2)
                         Call WriteFYA(UserIndex)
                         ' Consumir pocion solo si el usuario no esta en zona de uso libre
-                        If Not IsConsumableFreeZone(UserIndex) Then
+                        If Not IsPotionConsumptionFree(UserIndex, obj) Then
                             ' Quitamos el ítem del inventario
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                         End If
@@ -1977,7 +1975,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         'Usa el item
                         .Stats.UserAtributos(e_Atributos.Fuerza) = MinimoInt(.Stats.UserAtributos(e_Atributos.Fuerza) + RandomNumber(obj.MinModificador, obj.MaxModificador), .Stats.UserAtributosBackUP(e_Atributos.Fuerza) * 2)
                         ' Consumir pocion solo si el usuario no esta en zona de uso libre
-                        If Not IsConsumableFreeZone(UserIndex) Then
+                        If Not IsPotionConsumptionFree(UserIndex, obj) Then
                             ' Quitamos el ítem del inventario
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                         End If
@@ -2000,7 +1998,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         ' Modifica la salud del jugador
                         Call UserMod.ModifyHealth(UserIndex, HealingAmount)
                         ' Consumir pocion solo si el usuario no esta en zona de uso libre
-                        If Not IsConsumableFreeZone(UserIndex) Then
+                        If Not IsPotionConsumptionFree(UserIndex, obj) Then
                             ' Quitamos el ítem del inventario
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                         End If
@@ -2017,7 +2015,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         .Stats.MinMAN = IIf(.Stats.MinMAN > 20000, 20000, .Stats.MinMAN + Porcentaje(.Stats.MaxMAN, porcentajeRec))
                         If .Stats.MinMAN > .Stats.MaxMAN Then .Stats.MinMAN = .Stats.MaxMAN
                         ' Consumir pocion solo si el usuario no esta en zona de uso libre
-                        If Not IsConsumableFreeZone(UserIndex) Then
+                        If Not IsPotionConsumptionFree(UserIndex, obj) Then
                             ' Quitamos el ítem del inventario
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                         End If
@@ -2075,7 +2073,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                         .Stats.MinSta = .Stats.MinSta + RandomNumber(obj.MinModificador, obj.MaxModificador)
                         If .Stats.MinSta > .Stats.MaxSta Then .Stats.MinSta = .Stats.MaxSta
                         'Quitamos del inv el item
-                        If Not IsConsumableFreeZone(UserIndex) Then
+                        If Not IsPotionConsumptionFree(UserIndex, obj) Then
                             ' Quitamos el ítem del inventario
                             Call QuitarUserInvItem(UserIndex, Slot, 1)
                         End If
@@ -2894,6 +2892,21 @@ Public Function IsConsumableFreeZone(ByVal UserIndex As Integer) As Boolean
     isTrainingZone = (currentMap = MAP_MESON_HOSTIGADO And isTriggerZone And isTierUser)
     ' Si esta en alguna de las zonas anteriores, no se consume la poción
     IsConsumableFreeZone = (isHouseZone Or isCastleZone Or isSpecialZone Or isTrainingZone Or isArena)
+End Function
+
+Public Function IsPotionConsumptionFree(ByVal UserIndex As Integer, ByRef PotionData As t_ObjData) As Boolean
+    On Error GoTo IsPotionConsumptionFree_Err
+    ' Duelo de sangre: no se gasta ninguna pocion, por regla del reto
+    If IsChallengeConsumableFree(UserIndex) Then
+        IsPotionConsumptionFree = True
+        Exit Function
+    End If
+    ' Zonas especiales: solo las pociones marcadas no se consumen
+    If PotionData.NoConsumeInCombatZones = 0 Then Exit Function
+    IsPotionConsumptionFree = IsConsumableFreeZone(UserIndex)
+    Exit Function
+IsPotionConsumptionFree_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsPotionConsumptionFree", Erl)
 End Function
 
 Sub EnivarArmasConstruibles(ByVal UserIndex As Integer)

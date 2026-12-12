@@ -1264,6 +1264,7 @@ Sub LoadOBJData()
                     .SemillasProsperas = val(Leer.GetValue(ObjKey, "SemillasProsperas"))
                     .SkPociones = val(Leer.GetValue(ObjKey, "SkPociones"))
                     .Porcentaje = val(Leer.GetValue(ObjKey, "Porcentaje"))
+                    .NoConsumeInCombatZones = val(Leer.GetValue(ObjKey, "NoConsumeInCombatZones"))
                 Case e_OBJType.otShips, e_OBJType.otSkinsBoats
                     .RequiereObjeto = val(Leer.GetValue(ObjKey, "RequiereObjeto"))
                     .MaxHit = val(Leer.GetValue(ObjKey, "MaxHIT"))

@@ -2457,6 +2457,7 @@ Public Type t_ObjData
     ImprovedMeleeHitChance As Integer
     'Pociones
     TipoPocion As Byte
+    NoConsumeInCombatZones As Byte
     Porcentaje As Byte
     MaxModificador As Integer
     MinModificador As Integer
