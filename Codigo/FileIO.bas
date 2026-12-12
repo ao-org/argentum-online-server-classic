@@ -1908,7 +1908,13 @@ Public Sub CargarMapaFormatoCSM(ByVal Map As Long, ByVal MAPFl As String)
         For i = 0 To randomTeleportCount - 1
             MapInfo(Map).TransportNetwork(i).TileX = Objetos(RandomTeleports(i)).x
             MapInfo(Map).TransportNetwork(i).TileY = Objetos(RandomTeleports(i)).y
+            If Not IsValidTransportExit(Map, MapInfo(Map).TransportNetwork(i).TileX, MapInfo(Map).TransportNetwork(i).TileY) Then
+                Call LogError("Transport network portal without valid TileExit at map: " & Map & "(" & MapInfo(Map).TransportNetwork(i).TileX & ", " & MapInfo(Map).TransportNetwork(i).TileY & ")")
+            End If
         Next i
+        If randomTeleportCount = 1 Then
+            Call LogError("Transport network with a single portal at map: " & Map)
+        End If
     End If
     Exit Sub
 ErrorHandler:
@@ -2052,35 +2058,70 @@ TestCsmLayerLoading_Err:
 End Function
 #End If
 
+Private Function FindFishingPoolTile(ByVal Map As Integer, ByRef x As Integer, ByRef y As Integer) As Boolean
+    On Error GoTo FindFishingPoolTile_Err
+    Dim attempts As Integer
+    Do
+        If attempts >= FISHING_POOL_MAX_SPAWN_ATTEMPTS Then
+            Call LogError("CreateFishingPool: no free water tile found on map " & Map)
+            Exit Function
+        End If
+        attempts = attempts + 1
+        x = RandomNumber(FISHING_POOL_MIN_COORD, FISHING_POOL_MAX_COORD)
+        y = RandomNumber(FISHING_POOL_MIN_COORD, FISHING_POOL_MAX_COORD)
+    Loop While MapData(x, y, Map).ObjInfo.ObjIndex <> 0 Or Not HayAgua(Map, x, y)
+    FindFishingPoolTile = True
+    Exit Function
+FindFishingPoolTile_Err:
+    Call TraceError(Err.Number, Err.Description, "FileIO.FindFishingPoolTile", Erl)
+End Function
+
+Private Sub PlaceFishingPool(ByVal Map As Integer, ByVal x As Integer, ByVal y As Integer, ByVal fishingPoolId As Integer, ByVal notifyClients As Boolean)
+    On Error GoTo PlaceFishingPool_Err
+    Dim poolObj As t_Obj
+    If notifyClients Then
+        poolObj.ObjIndex = fishingPoolId
+        poolObj.Amount = ObjData(fishingPoolId).VidaUtil
+        Call MakeObj(poolObj, Map, x, y)
+    Else
+        MapData(x, y, Map).ObjInfo.ObjIndex = fishingPoolId
+        MapData(x, y, Map).ObjInfo.elementalTags = 0
+        MapData(x, y, Map).ObjInfo.Amount = ObjData(fishingPoolId).VidaUtil
+        MapData(x, y, Map).ObjInfo.CastleSlot = 0
+    End If
+    MapData(x, y, Map).ObjInfo.data = &H7FFFFFFF ' Ultimo uso = Max Long
+    Exit Sub
+PlaceFishingPool_Err:
+    Call TraceError(Err.Number, Err.Description, "FileIO.PlaceFishingPool", Erl)
+End Sub
+
 Sub AddFishingPoolsToMap(ByVal Map As Integer)
-    Dim i As Integer
+    On Error GoTo AddFishingPoolsToMap_Err
+    Dim i             As Integer
+    Dim x             As Integer
+    Dim y             As Integer
+    Dim fishingPoolId As Integer
+    fishingPoolId = SvrConfig.GetValue("FISHING_POOL_ID")
+    If fishingPoolId <= 0 Then Exit Sub
     For i = 1 To SvrConfig.GetValue("FISHING_TILES_ON_MAP")
-        Call CreateFishingPool(Map)
+        If FindFishingPoolTile(Map, x, y) Then
+            Call PlaceFishingPool(Map, x, y, fishingPoolId, False)
+        End If
     Next i
+    Exit Sub
+AddFishingPoolsToMap_Err:
+    Call TraceError(Err.Number, Err.Description, "FileIO.AddFishingPoolsToMap", Erl)
 End Sub
 
 Public Sub CreateFishingPool(ByVal Map As Integer)
     On Error GoTo CreateFishingPool_Err
     Dim x             As Integer
     Dim y             As Integer
-    Dim attempts      As Integer
     Dim fishingPoolId As Integer
-    Dim poolObj       As t_Obj
     fishingPoolId = SvrConfig.GetValue("FISHING_POOL_ID")
     If fishingPoolId <= 0 Then Exit Sub
-    Do
-        If attempts >= FISHING_POOL_MAX_SPAWN_ATTEMPTS Then
-            Call LogError("CreateFishingPool: no free water tile found on map " & Map)
-            Exit Sub
-        End If
-        attempts = attempts + 1
-        x = RandomNumber(FISHING_POOL_MIN_COORD, FISHING_POOL_MAX_COORD)
-        y = RandomNumber(FISHING_POOL_MIN_COORD, FISHING_POOL_MAX_COORD)
-    Loop While MapData(x, y, Map).ObjInfo.ObjIndex <> 0 Or Not HayAgua(Map, x, y)
-    poolObj.ObjIndex = fishingPoolId
-    poolObj.Amount = ObjData(fishingPoolId).VidaUtil
-    Call MakeObj(poolObj, Map, x, y)
-    MapData(x, y, Map).ObjInfo.data = &H7FFFFFFF ' Ultimo uso = Max Long
+    If Not FindFishingPoolTile(Map, x, y) Then Exit Sub
+    Call PlaceFishingPool(Map, x, y, fishingPoolId, True)
     Exit Sub
 CreateFishingPool_Err:
     Call TraceError(Err.Number, Err.Description, "FileIO.CreateFishingPool", Erl)

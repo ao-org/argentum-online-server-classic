@@ -294,15 +294,36 @@ Public Function GetTransportNextIndex(ByVal Map As Integer, ByVal PosX As Byte, 
             End If
         Next i
     End With
-    GetTransportNextIndex = -1
+    GetTransportNextIndex = TRANSPORT_INDEX_NONE
 End Function
 
 Public Function GetExitTransport(ByVal Map As Integer, ByVal ExcludeIndex As Integer) As Integer
-    Dim Output As Integer
+    On Error GoTo GetExitTransport_Err
+    Dim lastIndex As Integer
+    Dim Output    As Integer
+    lastIndex = UBound(MapInfo(Map).TransportNetwork)
+    If lastIndex = 0 And ExcludeIndex = 0 Then
+        GetExitTransport = TRANSPORT_INDEX_NONE
+        Exit Function
+    End If
     Do
-        Output = RandomNumber(0, UBound(MapInfo(Map).TransportNetwork))
+        Output = RandomNumber(0, lastIndex)
     Loop While Output = ExcludeIndex
     GetExitTransport = Output
+    Exit Function
+GetExitTransport_Err:
+    GetExitTransport = TRANSPORT_INDEX_NONE
+    Call TraceError(Err.Number, Err.Description, "GameLogic.GetExitTransport", Erl)
+End Function
+
+Public Function IsValidTransportExit(ByVal Map As Integer, ByVal TileX As Integer, ByVal TileY As Integer) As Boolean
+    On Error GoTo IsValidTransportExit_Err
+    Dim exitMap As Integer
+    exitMap = MapData(TileX, TileY, Map).tileExit.Map
+    IsValidTransportExit = (exitMap > 0 And exitMap <= NumMaps)
+    Exit Function
+IsValidTransportExit_Err:
+    Call TraceError(Err.Number, Err.Description, "GameLogic.IsValidTransportExit", Erl)
 End Function
 
 Public Sub DoTileEvents(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal x As Integer, ByVal y As Integer)
@@ -360,14 +381,22 @@ Public Sub DoTileEvents(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal 
                     Else
                         ExitPortal = GetExitTransport(Map, StartTransportIndex)
                     End If
-                    destPos = MapData(MapInfo(Map).TransportNetwork(ExitPortal).TileX, MapInfo(Map).TransportNetwork(ExitPortal).TileY, Map).TileExit
-                    If destPos.Map > 0 And destPos.Map <= NumMaps Then
+                    If ExitPortal = TRANSPORT_INDEX_NONE Then
+                        Call LogError("Invalid transport network at map: " & Map & "(" & x & ", " & y & ") - no exit portal available")
+                        Exit Sub
+                    End If
+                    Dim exitTileX As Integer
+                    Dim exitTileY As Integer
+                    exitTileX = MapInfo(Map).TransportNetwork(ExitPortal).TileX
+                    exitTileY = MapInfo(Map).TransportNetwork(ExitPortal).TileY
+                    If IsValidTransportExit(Map, exitTileX, exitTileY) Then
+                        destPos = MapData(exitTileX, exitTileY, Map).tileExit
                         .LastTransportNetwork.Map = Map
                         .LastTransportNetwork.StartIdex = StartTransportIndex
                         .LastTransportNetwork.ExitIndex = ExitPortal
                         Call WarpUserChar(UserIndex, destPos.Map, destPos.x, destPos.y, EsTeleport)
                     Else
-                        Call LogError("Invalid teleport at map: " & Map & "(" & x & ", " & y & ")")
+                        Call LogError("Invalid teleport at map: " & Map & "(" & x & ", " & y & ") -> exit portal " & ExitPortal & " at (" & exitTileX & ", " & exitTileY & ") has no valid TileExit")
                     End If
                     Exit Sub
                 End If
