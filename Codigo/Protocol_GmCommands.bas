@@ -40,8 +40,8 @@ Public Sub HandleOnline(ByVal UserIndex As Integer)
             End If
         Next i
         If EsGM(UserIndex) Then
-            Call WriteLocaleMsg(UserIndex, MSG_NUMERO_USUARIOS_CONECTADOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, count) ' Msg1468=NÃºmero de usuarios: Â¬1 conectados.
-            Call WriteLocaleMsg(UserIndex, MSG_RECORD_USUARIOS_SIMULTANEO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, RecordUsuarios) ' Msg1469=Record de usuarios en simultaneo: Â¬1.
+            Call WriteLocaleMsg(UserIndex, MSG_NUMERO_USUARIOS_CONECTADOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, count) ' Msg1468=Número de usuarios: ¬1 conectados.
+            Call WriteLocaleMsg(UserIndex, MSG_RECORD_USUARIOS_SIMULTANEO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, RecordUsuarios) ' Msg1469=Record de usuarios en simultaneo: ¬1.
         Else
             ' Msg526=Comando deshabilitado para tu rango.
             Call WriteLocaleMsg(UserIndex, MSG_COMANDO_DESHABILITADO_RANGO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
@@ -54,7 +54,6 @@ End Sub
 
 ' Handles the "Help" message.
 Public Sub HandleHelp(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo HandleHelp_Err
     Call SendHelp(UserIndex)
     Exit Sub
@@ -64,7 +63,6 @@ End Sub
 
 ' Handles the "RequestStats" message.
 Public Sub HandleRequestStats(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo HandleRequestStats_Err
     Call SendUserStatsTxt(UserIndex, UserIndex)
     Exit Sub
@@ -74,7 +72,6 @@ End Sub
 
 ' Handles the "RequestMOTD" message.
 Public Sub HandleRequestMOTD(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo HandleRequestMOTD_Err
     Call SendMOTD(UserIndex)
     Exit Sub
@@ -84,7 +81,6 @@ End Sub
 
 ' Handles the "UpTime" message.
 Public Sub HandleUpTime(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo HandleUpTime_Err
     Dim Time      As Long
     Dim UpTimeStr As String
@@ -102,7 +98,7 @@ Public Sub HandleUpTime(ByVal UserIndex As Integer)
     Else
         UpTimeStr = Time & " dÃ­as, " & UpTimeStr
     End If
-    Call WriteLocaleMsg(UserIndex, MSG_SERVER_ONLINE, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)  ' Msg1470=Server Online: Â¬1
+    Call WriteLocaleMsg(UserIndex, MSG_SERVER_ONLINE, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)  ' Msg1470=Server Online: ¬1
     Exit Sub
 HandleUpTime_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleUpTime", Erl)
@@ -110,7 +106,6 @@ End Sub
 
 ' Handles the "RoleMasterRequest" message.
 Public Sub HandleRoleMasterRequest(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim request As String
@@ -118,7 +113,7 @@ Public Sub HandleRoleMasterRequest(ByVal UserIndex As Integer)
         If LenB(request) <> 0 Then
             ' Msg527=Su solicitud ha sido enviada.
             Call WriteLocaleMsg(UserIndex, MSG_SU_SOLICITUD_HA_SIDO_ENVIADA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-            Call SendData(SendTarget.ToRolesMasters, 0, PrepareMessageLocaleMsg(MSG_PREGUNTA_ROL, .name & "Â¬" & request, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) ' Msg1825=Â¬1 PREGUNTA ROL: Â¬2
+            Call SendData(SendTarget.ToRolesMasters, 0, PrepareMessageLocaleMsg(MSG_PREGUNTA_ROL, .name & "¬" & request, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) ' Msg1825=¬1 PREGUNTA ROL: ¬2
         End If
     End With
     Exit Sub
@@ -127,7 +122,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandlePunishments(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim name As String
@@ -136,7 +130,7 @@ Public Sub HandlePunishments(ByVal UserIndex As Integer)
         If LenB(name) = 0 Then Exit Sub
         If UserList(UserIndex).name <> name Then
             If (.flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.Admin Or e_PlayerType.Dios)) = 0 Then
-                ' Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+                ' Msg528=Servidor » Comando deshabilitado para tu cargo.
                 Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
                 Exit Sub
             End If
@@ -159,7 +153,7 @@ Public Sub HandlePunishments(ByVal UserIndex As Integer)
             If PersonajeExiste(name) Then
                 TargetUserName = name
             Else
-                Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_EXISTE_1471, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)  ' Msg1471=El personaje Â¬1 no existe.
+                Call WriteLocaleMsg(UserIndex, MSG_NO_PERSONAJE_EXISTE_1471, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)  ' Msg1471=El personaje ¬1 no existe.
                 Exit Sub
             End If
         Else
@@ -284,7 +278,7 @@ Public Sub HandleDenounce(ByVal UserIndex As Integer)
         name = reader.ReadString8()
         If LenB(name) = 0 Then Exit Sub
         If EsGmChar(name) Then
-            ' Msg531=No podÃ©s denunciar a un administrador.
+            ' Msg531=No podés denunciar a un administrador.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_DENUNCIAR_ADMINISTRADOR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -296,7 +290,7 @@ Public Sub HandleDenounce(ByVal UserIndex As Integer)
             Exit Sub
         End If
         Dim Denuncia As String, HayChat As Boolean
-        Denuncia = "[Ãšltimos mensajes de " & UserList(tUser.ArrayIndex).name & "]" & vbNewLine
+        Denuncia = "[Últimos mensajes de " & UserList(tUser.ArrayIndex).name & "]" & vbNewLine
         Dim i As Integer
         For i = 1 To UBound(UserList(tUser.ArrayIndex).flags.ChatHistory)
             If LenB(UserList(tUser.ArrayIndex).flags.ChatHistory(i)) <> 0 Then
@@ -305,12 +299,12 @@ Public Sub HandleDenounce(ByVal UserIndex As Integer)
             End If
         Next
         If Not HayChat Then
-            ' Msg533=El usuario no ha escrito nada. RecordÃ¡ que las denuncias invÃ¡lidas pueden ser motivo de advertencia.
+            ' Msg533=El usuario no ha escrito nada. Recordá¡ que las denuncias inválidas pueden ser motivo de advertencia.
             Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_HA_ESCRITO_NADA_RECORDA_DENUNCIAS_INVALIDAS_PUEDEN, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
         Call Ayuda.Push(.name, Denuncia, "Denuncia a " & UserList(tUser.ArrayIndex).name)
-        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_RECIBIDO_NUEVA_DENUNCIA_PARTE, .name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1826=Se ha recibido una nueva denuncia de parte de Â¬1.
+        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_RECIBIDO_NUEVA_DENUNCIA_PARTE, .name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1826=Se ha recibido una nueva denuncia de parte de ¬1.
         ' Msg534=Tu denuncia fue recibida por el equipo de soporte.
         Call WriteLocaleMsg(UserIndex, MSG_DENUNCIA_FUE_RECIBIDA_EQUIPO_SOPORTE_534, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         Call LogConsulta(.name & " (Denuncia a " & UserList(tUser.ArrayIndex).name & ")" & vbNewLine & Denuncia)
@@ -328,7 +322,7 @@ Public Sub HandleGMMessage(ByVal UserIndex As Integer)
         If EsGM(UserIndex) Then
             Call LogGM(GetUserRealName(UserIndex), "Mensaje a Gms: " & Message)
             If LenB(Message) <> 0 Then
-                Call SendData(SendTarget.ToAdmins, 0, PrepareMessageConsoleMsg(.name & " Â» " & Message, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
+                Call SendData(SendTarget.ToAdmins, 0, PrepareMessageConsoleMsg(.name & " » " & message, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
             End If
         End If
     End With
@@ -339,7 +333,6 @@ End Sub
 
 Public Sub HandleShowName(ByVal UserIndex As Integer)
     On Error GoTo HandleShowName_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.Dios Or e_PlayerType.Admin Or e_PlayerType.RoleMaster)) Then
             .showName = Not .showName 'Show / Hide the name
@@ -352,7 +345,6 @@ HandleShowName_Err:
 End Sub
 
 Public Sub HandleGoNearby(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -367,12 +359,12 @@ Public Sub HandleGoNearby(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios)) Or Ayuda.Existe(username) Then
             tUser = NameIndex(username)
             If Not IsValidUserRef(tUser) Then
-                ' Si estÃ¡ offline, comparamos privilegios offline, para no revelar si estÃ¡ el gm conectado
+                ' Si está offline, comparamos privilegios offline, para no revelar si está el gm conectado
                 If CompararPrivilegios(.flags.Privilegios, UserDarPrivilegioLevel(username)) >= 0 Then
                     ' Msg535=Usuario offline.
                     Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 Else
-                    ' Msg536=No podÃ©s ir cerca de un GM de mayor jerarquÃ­a.
+                    ' Msg536=No podés ir cerca de un GM de mayor jerarquía.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_IR_CERCA_GM_MAYOR_JERARQUIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
             Else
@@ -387,7 +379,7 @@ Public Sub HandleGoNearby(ByVal UserIndex As Integer)
                                         Exit Sub
                                     End If
                                     If LegalPos(UserList(tUser.ArrayIndex).pos.Map, x, y, True, True) Then
-                                        Call WriteLocaleMsg(UserIndex, MSG_TELETRANSPORTASTE_CERCA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1472=Te teletransportaste cerca de Â¬1.
+                                        Call WriteLocaleMsg(UserIndex, MSG_TELETRANSPORTASTE_CERCA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1472=Te teletransportaste cerca de ¬1.
                                         Call WarpUserChar(UserIndex, UserList(tUser.ArrayIndex).pos.Map, x, y, True)
                                         Found = True
                                         Exit For
@@ -400,16 +392,16 @@ Public Sub HandleGoNearby(ByVal UserIndex As Integer)
                     Next i
                     'No space found??
                     If Not Found Then
-                        ' Msg537=Todos los lugares estÃ¡n ocupados.
+                        ' Msg537=Todos los lugares están ocupados.
                         Call WriteLocaleMsg(UserIndex, MSG_TODOS_LUGARES_ESTAN_OCUPADOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                     End If
                 Else
-                    ' Msg538=No podÃ©s ir cerca de un GM de mayor jerarquÃ­a.
+                    ' Msg538=No podés ir cerca de un GM de mayor jerarquía.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_IR_CERCA_GM_MAYOR_JERARQUIA_538, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
             End If
         Else
-            ' Msg539=Servidor Â» No podÃ©s ir cerca de ningun Usuario si no pidio SOS.
+            ' Msg539=Servidor » No podés ir cerca de ningun Usuario si no pidio SOS.
             Call WriteLocaleMsg(UserIndex, MSG_NO_SERVIDOR_PODES_IR_CERCA_NINGUN_USUARIO_SI_PIDIO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -419,7 +411,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleWhere(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -438,7 +429,7 @@ Public Sub HandleWhere(ByVal UserIndex As Integer)
                 End If
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -449,7 +440,6 @@ End Sub
 
 Public Sub HandleCreaturesInMap(ByVal UserIndex As Integer)
     On Error GoTo HandleCreaturesInMap_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         Dim Map As Integer
         Dim i, j As Long
@@ -464,7 +454,7 @@ Public Sub HandleCreaturesInMap(ByVal UserIndex As Integer)
             For i = 1 To LastNPC
                 'VB isn't lazzy, so we put more restrictive condition first to speed up the process
                 If NpcList(i).pos.Map = Map Then
-                    'Ã­esta vivo?
+                    '¿Está vivo?
                     If NpcList(i).flags.NPCActive And NpcList(i).Hostile = 1 Then
                         If NPCcount1 = 0 Then
                             ReDim List1(0) As String
@@ -527,7 +517,7 @@ Public Sub HandleCreaturesInMap(ByVal UserIndex As Integer)
             ' Msg738=Otros Npcs en mapa:
             Call WriteLocaleMsg(UserIndex, MSG_OTROS_NPCS_MAPA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_WARNING)
             If NPCcount2 = 0 Then
-                ' Msg739=No hay mÃ¡s NPCS
+                ' Msg739=No hay más NPCS
                 Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_MAS_NPCS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Else
                 For j = 0 To NPCcount2 - 1
@@ -544,7 +534,6 @@ End Sub
 
 Public Sub HandleWarpMeToTarget(ByVal UserIndex As Integer)
     On Error GoTo HandleWarpMeToTarget_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If .flags.Privilegios And e_PlayerType.User Then Exit Sub
         Call WarpUserChar(UserIndex, .flags.TargetMap, .flags.TargetX, .flags.TargetY, True)
@@ -556,7 +545,6 @@ HandleWarpMeToTarget_Err:
 End Sub
 
 Public Sub HandleWarpChar(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -581,7 +569,7 @@ Public Sub HandleWarpChar(ByVal UserIndex As Integer)
                 Exit Sub
             End If
         End If
-        'Â¿Para que te vas a transportar a la misma posicion?
+        '¿Para que te vas a transportar a la misma posicion?
         If .pos.Map = Map And .pos.x = x And .pos.y = y Then Exit Sub
         If MapaValido(Map) And LenB(username) <> 0 Then
             If UCase$(username) <> "YO" Then
@@ -612,7 +600,7 @@ Public Sub HandleWarpChar(ByVal UserIndex As Integer)
                     Call WarpUserChar(tUser.ArrayIndex, Map, x, y, True)
                 End If
                 If tUser.ArrayIndex <> UserIndex Then
-                    Call LogGM(GetUserRealName(UserIndex), "TransportÃ³ a " & UserList(tUser.ArrayIndex).name & " hacia " & "Mapa" & Map & " X:" & x & " Y:" & y)
+                    Call LogGM(GetUserRealName(UserIndex), "Transportó a " & UserList(tUser.ArrayIndex).name & " hacia " & "Mapa" & Map & " X:" & X & " Y:" & Y)
                 End If
             End If
         End If
@@ -623,7 +611,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleSilence(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -639,11 +626,11 @@ Public Sub HandleSilence(ByVal UserIndex As Integer)
                         If minutos > 0 Then
                             Call SilenciarUserDatabase(username, minutos)
                             Call SavePenaDatabase(username, .name & ": silencio por " & Time & " minutos. " & Date & " " & Time)
-                            Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_SILENCIADO_OFFLINE_MINUTOS, .name & "Â¬" & username & "Â¬" & minutos, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1827=AdministraciÃ³n Â» Â¬1 ha silenciado a Â¬2 (offline) por Â¬3 minutos.
+                            Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_SILENCIADO_OFFLINE_MINUTOS, .name & "¬" & username & "¬" & minutos, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1827=Administración » ¬1 ha silenciado a ¬2 (offline) por ¬3 minutos.
                             Call LogGM(GetUserRealName(UserIndex), "Silenciar a " & UserList(tUser.ArrayIndex).name & " por " & minutos & " minutos.")
                         Else
                             Call DesilenciarUserDatabase(username)
-                            Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_DESILENCIADO_OFFLINE, .name & "Â¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1828=AdministraciÃ³n Â» Â¬1 ha desilenciado a Â¬2 (offline).
+                            Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_DESILENCIADO_OFFLINE, .name & "¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1828=Administración » ¬1 ha desilenciado a ¬2 (offline).
                             Call LogGM(GetUserRealName(UserIndex), "Desilenciar a " & UserList(tUser.ArrayIndex).name & ".")
                         End If
                     Else
@@ -660,13 +647,13 @@ Public Sub HandleSilence(ByVal UserIndex As Integer)
                     UserList(tUser.ArrayIndex).flags.MinutosRestantes = minutos
                     UserList(tUser.ArrayIndex).flags.SegundosPasados = 0
                     Call SavePenaDatabase(username, .name & ": silencio por " & Time & " minutos. " & Date & " " & Time)
-                    Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_SILENCIADO_MINUTOS, .name & "Â¬" & UserList(tUser.ArrayIndex).name & "Â¬" & minutos, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1829=AdministraciÃ³n Â» Â¬1 ha silenciado a Â¬2 por Â¬3 minutos.
-                    'Msg949= Has sido silenciado por los administradores, no podrÃ¡s hablar con otros usuarios. Utilice /GM para pedir ayuda.
+                    Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_SILENCIADO_MINUTOS, .name & "¬" & UserList(tUser.ArrayIndex).name & "¬" & minutos, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1829=Administración » ¬1 ha silenciado a ¬2 por ¬3 minutos.
+                    'Msg949= Has sido silenciado por los administradores, no podrás hablar con otros usuarios. Utilice /GM para pedir ayuda.
                     Call WriteLocaleMsg(tUser.ArrayIndex, MSG_HAS_SIDO_SILENCIADO_POR_LOS_ADMINISTRADORES_NO_PODRAS_HABLAR_CON_OTROS_USUARIOS_UTILICE_GM_PARA_PEDIR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
                     Call LogGM(GetUserRealName(UserIndex), "Silenciar a " & UserList(tUser.ArrayIndex).name & " por " & minutos & " minutos.")
                 Else
                     UserList(tUser.ArrayIndex).flags.Silenciado = 1
-                    Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_DESILENCIADO, .name & "Â¬" & UserList(tUser.ArrayIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1830=AdministraciÃ³n Â» Â¬1 ha desilenciado a Â¬2.
+                    Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_DESILENCIADO, .name & "¬" & UserList(tUser.ArrayIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1830=Administración » ¬1 ha desilenciado a ¬2.
                     'Msg950= Has sido desilenciado.
                     Call WriteLocaleMsg(tUser.ArrayIndex, MSG_HAS_SIDO_DESILENCIADO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
                     Call LogGM(GetUserRealName(UserIndex), "Desilenciar a " & UserList(tUser.ArrayIndex).name & ".")
@@ -684,7 +671,6 @@ End Sub
 
 Public Sub HandleSOSShowList(ByVal UserIndex As Integer)
     On Error GoTo HandleSOSShowList_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If .flags.Privilegios And e_PlayerType.User Then Exit Sub
         Call WriteShowSOSForm(UserIndex)
@@ -695,7 +681,6 @@ HandleSOSShowList_Err:
 End Sub
 
 Public Sub HandleSOSRemove(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -708,7 +693,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleGoToChar(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -720,7 +704,7 @@ Public Sub HandleGoToChar(ByVal UserIndex As Integer)
             If LenB(username) <> 0 Then
                 tUser = NameIndex(username)
                 If Not IsValidUserRef(tUser) Then
-                    ' Msg562=El jugador no estÃ¡ online.
+                    ' Msg562=El jugador no está online.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_JUGADOR_ONLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                     Exit Sub
                 End If
@@ -729,8 +713,8 @@ Public Sub HandleGoToChar(ByVal UserIndex As Integer)
                 If Not IsValidUserRef(tUser) Then Exit Sub
             End If
             If CompararPrivilegiosUser(tUser.ArrayIndex, UserIndex) > 0 Then
-                Call WriteLocaleMsg(UserIndex, MSG_HA_AVISADO_QUIERES_IR_SU_POSICION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)  ' Msg1473=Se le ha avisado a Â¬1 que quieres ir a su posiciÃ³n.
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_QUIERE_TRANSPORTARSE_UBICACION_ESCRIBE_SUM_TRAERLO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1850=Â¬1 quiere transportarse a tu ubicaciÃ³n. Escribe /sum Â¬1 para traerlo.
+                Call WriteLocaleMsg(UserIndex, MSG_HA_AVISADO_QUIERES_IR_SU_POSICION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)  ' Msg1473=Se le ha avisado a ¬1 que quieres ir a su posición.
+                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_QUIERE_TRANSPORTARSE_UBICACION_ESCRIBE_SUM_TRAERLO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1850=¬1 quiere transportarse a tu ubicación. Escribe /sum ¬1 para traerlo.
                 Exit Sub
             End If
             x = UserList(tUser.ArrayIndex).pos.x
@@ -738,13 +722,13 @@ Public Sub HandleGoToChar(ByVal UserIndex As Integer)
             Call FindLegalPos(UserIndex, UserList(tUser.ArrayIndex).pos.Map, x, y)
             Call WarpUserChar(UserIndex, UserList(tUser.ArrayIndex).pos.Map, x, y, True)
             If .flags.AdminInvisible = 0 Then
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TRANSPORTADO_HACIA_DONDE_ENCUENTRAS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1851=Â¬1 se ha transportado hacia donde te encuentras.
+                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TRANSPORTADO_HACIA_DONDE_ENCUENTRAS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1851=¬1 se ha transportado hacia donde te encuentras.
             End If
-            Call WriteLocaleMsg(UserIndex, MSG_TRANSPORTADO_HACIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1474=Te has transportado hacia Â¬1.
+            Call WriteLocaleMsg(UserIndex, MSG_TRANSPORTADO_HACIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(tUser.ArrayIndex)) ' Msg1474=Te has transportado hacia ¬1.
             Call LogGM(GetUserRealName(UserIndex), "/IRA " & username & " Mapa:" & UserList(tUser.ArrayIndex).pos.Map & " X:" & UserList(tUser.ArrayIndex).pos.x & " Y:" & UserList( _
                     tUser.ArrayIndex).pos.y)
         Else
-            'Msg951= Servidor Â» Comando deshabilitado para tu cargo. solo puedes ir a Usuarios que piden SOS.
+            'Msg951= Servidor » Comando deshabilitado para tu cargo. solo puedes ir a Usuarios que piden SOS.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO_SOLO_PUEDES_IR_USUARIOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -755,7 +739,6 @@ End Sub
 
 Public Sub HandleInvisible(ByVal UserIndex As Integer)
     On Error GoTo HandleInvisible_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If .flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero) Then Exit Sub
         Call DoAdminInvisible(UserIndex)
@@ -767,7 +750,6 @@ End Sub
 
 Public Sub HandleGMPanel(ByVal UserIndex As Integer)
     On Error GoTo HandleGMPanel_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If .flags.Privilegios And e_PlayerType.User Then Exit Sub
         Call WriteShowGMPanelForm(UserIndex)
@@ -779,15 +761,12 @@ End Sub
 
 Public Sub HandleRequestUserList(ByVal UserIndex As Integer)
     On Error GoTo HandleRequestUserList_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
-    'Last Modification: 01/09/07
-    'Last modified by: Lucas Tavolaro Ortiz (Tavo)
     Dim i       As Long
     Dim names() As String
     Dim count   As Long
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -808,12 +787,11 @@ End Sub
 
 Public Sub HandleWorking(ByVal UserIndex As Integer)
     On Error GoTo HandleWorking_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     Dim i     As Long
     Dim Users As String
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg952= Servidor Â» /TRABAJANDO es un comando deshabilitado para tu cargo.
+            'Msg952= Servidor » /TRABAJANDO es un comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_TRABAJANDO_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -837,12 +815,11 @@ End Sub
 
 Public Sub HandleHiding(ByVal UserIndex As Integer)
     On Error GoTo HandleHiding_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     Dim i     As Long
     Dim Users As String
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -853,7 +830,7 @@ Public Sub HandleHiding(ByVal UserIndex As Integer)
         Next i
         If LenB(Users) <> 0 Then
             Users = Left$(Users, Len(Users) - 2)
-            Call WriteLocaleMsg(UserIndex, MSG_USUARIOS_OCULTANDOSE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, Users)   ' Msg1476=Usuarios ocultandose: Â¬1
+            Call WriteLocaleMsg(UserIndex, MSG_USUARIOS_OCULTANDOSE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, Users)   ' Msg1476=Usuarios ocultandose: ¬1
         Else
             'Msg954= No hay usuarios ocultandose
             Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_USUARIOS_OCULTANDOSE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -865,7 +842,6 @@ HandleHiding_Err:
 End Sub
 
 Public Sub HandleJail(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -888,14 +864,14 @@ Public Sub HandleJail(ByVal UserIndex As Integer)
             Else
                 tUser = NameIndex(username)
                 If Not IsValidUserRef(tUser) Then
-                    'Msg956= El usuario no estÃ¡ online.
+                    'Msg956= El usuario no está online.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_ONLINE_956, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 Else
                     If EsGM(tUser.ArrayIndex) Then
-                        'Msg957= No podÃ©s encarcelar a administradores.
+                        'Msg957= No podés encarcelar a administradores.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_ENCARCELAR_ADMINISTRADORES, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                     ElseIf jailTime > SvrConfig.GetValue("MaxJailTime") Then
-                        'Msg958= No podÃ©s encarcelar por mÃ¡s de Â¬1 minutos.
+                        'Msg958= No podés encarcelar por más de ¬1 minutos.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_ENCARCELAR_MAS_MINUTOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, SvrConfig.GetValue("MaxJailTime"))
                     Else
                         If (InStrB(username, "\") <> 0) Then
@@ -910,12 +886,12 @@ Public Sub HandleJail(ByVal UserIndex As Integer)
                             End If
                         End If
                         Call Encarcelar(tUser.ArrayIndex, jailTime, .name)
-                        Call LogGM(GetUserRealName(UserIndex), " encarcelÃ³ a " & username)
+                        Call LogGM(GetUserRealName(UserIndex), " encarceló a " & username)
                     End If
                 End If
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -926,7 +902,6 @@ End Sub
 
 Public Sub HandleKillNPC(ByVal UserIndex As Integer)
     On Error GoTo HandleKillNPC_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If .flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero) Then
             'Msg959= Solo los Administradores y Dioses pueden usar este comando.
@@ -936,7 +911,7 @@ Public Sub HandleKillNPC(ByVal UserIndex As Integer)
         If IsValidNpcRef(.flags.TargetNPC) Then
             Dim tNPC As Integer
             tNPC = .flags.TargetNPC.ArrayIndex
-            Call WriteLocaleMsg(UserIndex, MSG_RMATAS_POSIBLE_RESPAWN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, tNPC) ' Msg1477=RMatas (con posible respawn) a: Â¬1
+            Call WriteLocaleMsg(UserIndex, MSG_RMATAS_POSIBLE_RESPAWN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, tNPC) ' Msg1477=RMatas (con posible respawn) a: ¬1
             Dim auxNPC As t_Npc
             auxNPC = NpcList(tNPC)
             Call QuitarNPC(tNPC, eGMCommand)
@@ -960,13 +935,13 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
         Reason = reader.ReadString8()
         ' Tenes que ser Admin, Dios o Semi-Dios
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios Or e_PlayerType.Consejero)) = 0 Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
         ' Me fijo que esten todos los parametros.
         If Len(username) = 0 Or Len(Trim$(Reason)) = 0 Then
-            'Msg961= Formato invÃ¡lido. /advertencia nick@motivo
+            'Msg961= Formato inválido. /advertencia nick@motivo
             Call WriteLocaleMsg(UserIndex, MSG_FORMATO_INVALIDO_ADVERTENCIA_NICK_MOTIVO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
@@ -987,16 +962,16 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
         If PersonajeExiste(username) Then
             Call SaveWarnDatabase(username, "ADVERTENCIA: " & Reason & " " & Date & " " & Time, .name)
             ' Para el GM
-            Call WriteLocaleMsg(UserIndex, MSG_ADVERTIDO_1478, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username) ' Msg1478=Has advertido a Â¬1
-            Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_ADVERTIDO, .name & "Â¬" & username & "Â¬" & Reason, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1831=Â¬1 ha advertido a Â¬2 por Â¬3.
+            Call WriteLocaleMsg(UserIndex, MSG_ADVERTIDO_1478, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username) ' Msg1478=Has advertido a ¬1
+            Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_ADVERTIDO, .name & "¬" & username & "¬" & Reason, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1831=¬1 ha advertido a ¬2 por ¬3.
             Call LogGM(GetUserRealName(UserIndex), " advirtio a " & username & " por " & Reason)
             ' Si esta online...
             If IsValidUserRef(tUser) Then
                 ' Actualizo el valor en la memoria.
                 UserList(tUser.ArrayIndex).Stats.Advertencias = UserList(tUser.ArrayIndex).Stats.Advertencias + 1
                 ' Para el usuario advertido
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_HAS_SIDO_ADVERTIDO_POR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, .name)  ' Msg1479=Has sido advertido por Â¬1
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TENES_ADVERTENCIAS_ACTUALMENTE, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, UserList(tUser.ArrayIndex).Stats.Advertencias)   ' Msg1480=TenÃ©s Â¬1 advertencias actualmente.
+                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_HAS_SIDO_ADVERTIDO_POR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, .name)  ' Msg1479=Has sido advertido por ¬1
+                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_TENES_ADVERTENCIAS_ACTUALMENTE, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, UserList(tUser.ArrayIndex).Stats.Advertencias)   ' Msg1480=Tenés ¬1 advertencias actualmente.
                 ' Cuando acumulas cierta cantidad de advertencias...
                 Select Case UserList(tUser.ArrayIndex).Stats.Advertencias
                     Case 3
@@ -1050,7 +1025,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
             If UserIndex <> tUser.ArrayIndex Then Exit Sub
         End If
         If Not IsValidUserRef(tUser) Then
-            Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1481, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1481=Usuario offline: Â¬1
+            Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1481, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1481=Usuario offline: ¬1
             Exit Sub
         End If
         Select Case opcion
@@ -1065,13 +1040,13 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                     Call CheckUserLevel(tUser.ArrayIndex)
                     Call WriteUpdateExp(tUser.ArrayIndex)
                 Else
-                    ' Msg542=El usuario es nivel mÃ¡ximo.
+                    ' Msg542=El usuario es nivel máximo.
                     Call WriteLocaleMsg(UserIndex, MSG_USUARIO_NIVEL_MAXIMO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 End If
             Case e_EditOptions.eo_Body
                 If Not IsValidUserRef(tUser) Then
                     Call SaveUserBodyDatabase(username, val(Arg1))
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username)  ' Msg1482=Usuario Offline Alterado: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username)  ' Msg1482=Usuario Offline Alterado: ¬1
                 Else
                     Call ChangeUserChar(tUser.ArrayIndex, val(Arg1), UserList(tUser.ArrayIndex).Char.head, UserList(tUser.ArrayIndex).Char.Heading, UserList( _
                             tUser.ArrayIndex).Char.WeaponAnim, UserList(tUser.ArrayIndex).Char.ShieldAnim, UserList(tUser.ArrayIndex).Char.CascoAnim, UserList( _
@@ -1099,7 +1074,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
             Case e_EditOptions.eo_Head
                 If tUser.ArrayIndex <= 0 Then
                     Call SaveUserHeadDatabase(username, val(Arg1))
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1483, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1483=Usuario Offline Alterado: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1483, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1483=Usuario Offline Alterado: ¬1
                 Else
                     Call ChangeUserChar(tUser.ArrayIndex, UserList(tUser.ArrayIndex).Char.body, val(Arg1), UserList(tUser.ArrayIndex).Char.Heading, UserList( _
                             tUser.ArrayIndex).Char.WeaponAnim, UserList(tUser.ArrayIndex).Char.ShieldAnim, UserList(tUser.ArrayIndex).Char.CascoAnim, UserList( _
@@ -1123,7 +1098,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                 If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then Exit Sub
                 If val(Arg1) > STAT_MAXELV Then
                     Arg1 = CStr(STAT_MAXELV)
-                    Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_TENER_NIVEL_SUPERIOR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, STAT_MAXELV)  ' Msg1484=No podÃ©s tener un nivel superior a Â¬1.
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_TENER_NIVEL_SUPERIOR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, STAT_MAXELV)  ' Msg1484=No podés tener un nivel superior a ¬1.
                 End If
                 UserList(tUser.ArrayIndex).Stats.ELV = val(Arg1)
                 Call WriteUpdateUserStats(UserIndex)
@@ -1148,7 +1123,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                 Else
                     If Not IsValidUserRef(tUser) Then
                         Call SaveUserSkillDatabase(username, LoopC, val(Arg2))
-                        Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1485, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1485=Usuario Offline Alterado: Â¬1
+                        Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1485, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1485=Usuario Offline Alterado: ¬1
                     Else
                         UserList(tUser.ArrayIndex).Stats.UserSkills(LoopC) = val(Arg2)
                         UserList(tUser.ArrayIndex).Stats.SkillDirty(LoopC) = True
@@ -1158,13 +1133,13 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                 If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then Exit Sub
                 If Not IsValidUserRef(tUser) Then
                     Call SaveUserSkillsLibres(username, val(Arg1))
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1486, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1486=Usuario Offline Alterado: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_ALTERADO_1486, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1486=Usuario Offline Alterado: ¬1
                 Else
                     UserList(tUser.ArrayIndex).Stats.SkillPts = val(Arg1)
                 End If
             Case e_EditOptions.eo_Sex
                 If Not IsValidUserRef(tUser) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1487, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1487=Usuario offline: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1487, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1487=Usuario offline: ¬1
                 Else
                     Arg1 = UCase$(Arg1)
                     If (Arg1 = "MUJER") Then
@@ -1175,7 +1150,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                 End If
             Case e_EditOptions.eo_Raza
                 If Not IsValidUserRef(tUser) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1488, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1488=Usuario offline: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1488, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1488=Usuario offline: ¬1
                 Else
                     Arg1 = UCase$(Arg1)
                     If (Arg1 = "HUMANO") Then
@@ -1195,7 +1170,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
             Case e_EditOptions.eo_Vida
                 If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then Exit Sub
                 If Not IsValidUserRef(tUser) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1489, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1489=Usuario offline: Â¬1
+                    Call WriteLocaleMsg(UserIndex, MSG_USUARIO_OFFLINE_1489, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, username) ' Msg1489=Usuario offline: ¬1
                 Else
                     tmpLong = val(Arg1)
                     If tmpLong > 0 Then
@@ -1257,7 +1232,7 @@ Public Sub HandleEditChar(ByVal UserIndex As Integer)
                 If ValidDescription(Arg1) Then
                     UserList(tUser.ArrayIndex).Desc = Arg1
                 Else
-                    ' Msg545=Caracteres invÃ¡lidos en la descripciÃ³n.
+                    ' Msg545=Caracteres inválidos en la descripción.
                     Call WriteLocaleMsg(UserIndex, MSG_CARACTERES_INVALIDOS_DESCRIPCION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
             Case e_EditOptions.eo_Hogar
@@ -1376,8 +1351,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleRequestCharInfo(ByVal UserIndex As Integer)
-    'Author: Fredy Horacio Treboux (liquid)
-    'Last Modification: 01/08/07
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim targetName As String
@@ -1393,7 +1366,7 @@ Public Sub HandleRequestCharInfo(ByVal UserIndex As Integer)
                 End If
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1404,7 +1377,6 @@ End Sub
 
 ' Handles the "RequestCharStats" message.
 Public Sub HandleRequestCharStats(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1417,7 +1389,7 @@ Public Sub HandleRequestCharStats(ByVal UserIndex As Integer)
                 Call SendUserMiniStatsTxt(UserIndex, tUser.ArrayIndex)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1439,10 +1411,10 @@ Public Sub HandleRequestCharGold(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin)) Then
             Call LogGM(GetUserRealName(UserIndex), "/BAL " & username)
             If IsValidUserRef(tUser) Then
-                Call WriteLocaleMsg(UserIndex, MSG_USUARIO_TIENE_BANCO, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_SUBASTA, username & "Â¬" & UserList(tUser.ArrayIndex).Stats.Banco) 'Msg1612=El usuario Â¬1 tiene Â¬2 en el banco
+                Call WriteLocaleMsg(UserIndex, MSG_USUARIO_TIENE_BANCO, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_SUBASTA, username & "¬" & UserList(tUser.ArrayIndex).Stats.Banco) 'Msg1612=El usuario ¬1 tiene ¬2 en el banco
             End If
         Else
-            ' Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            ' Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1466,7 +1438,7 @@ Public Sub HandleRequestCharInventory(ByVal UserIndex As Integer)
                 Call SendUserInvTxt(UserIndex, tUser.ArrayIndex)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1476,7 +1448,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleRequestCharBank(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1492,7 +1463,7 @@ Public Sub HandleRequestCharBank(ByVal UserIndex As Integer)
                 Call SendUserBovedaTxt(UserIndex, tUser.ArrayIndex)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1502,7 +1473,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleRequestCharSkills(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1524,7 +1494,7 @@ Public Sub HandleRequestCharSkills(ByVal UserIndex As Integer)
                 Call SendUserSkillsTxt(UserIndex, tUser.ArrayIndex)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1534,7 +1504,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleReviveChar(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1555,16 +1524,16 @@ Public Sub HandleReviveChar(ByVal UserIndex As Integer)
                     If .flags.Muerto = 1 Then
                         If UserList(UserIndex).flags.Privilegios And e_PlayerType.SemiDios Then
                             If MapInfo(.pos.Map).Seguro = 0 Or EsMapaEvento(.pos.Map) = False Then
-                                'Msg962= Servidor Â» No puedes revivir en una zona insegura.
+                                'Msg962= Servidor » No puedes revivir en una zona insegura.
                                 Call WriteLocaleMsg(UserIndex, MSG_NO_SERVIDOR_PUEDES_REVIVIR_ZONA_INSEGURA, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
                                 Exit Sub
                             End If
                         End If
                         .flags.Muerto = 0
                         Call RevivirUsuario(tUser.ArrayIndex)
-                        Call WriteLocaleMsg(tUser.ArrayIndex, MSG_RESUCITADO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR, GetUserDisplayName(UserIndex)) ' Msg1853=Â¬1 te ha resucitado.
+                        Call WriteLocaleMsg(tUser.ArrayIndex, MSG_RESUCITADO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR, GetUserDisplayName(UserIndex)) ' Msg1853=¬1 te ha resucitado.
                     Else
-                        Call WriteLocaleMsg(tUser.ArrayIndex, MSG_CURADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR, GetUserDisplayName(UserIndex)) ' Msg1854=Â¬1 te ha curado.
+                        Call WriteLocaleMsg(tUser.ArrayIndex, MSG_CURADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR, GetUserDisplayName(UserIndex)) ' Msg1854=¬1 te ha curado.
                     End If
                     .Stats.MinHp = .Stats.MaxHp
                     .Stats.MinMAN = .Stats.MaxMAN
@@ -1577,7 +1546,7 @@ Public Sub HandleReviveChar(ByVal UserIndex As Integer)
                 Call LogGM(GetUserRealName(UserIndex), "Resucito a " & username)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1588,13 +1557,12 @@ End Sub
 
 Public Sub HandleOnlineGM(ByVal UserIndex As Integer)
     On Error GoTo HandleOnlineGM_Err
-    'Author: Fredy Horacio Treboux (liquid)
     Dim i    As Long
     Dim list As String
     Dim priv As e_PlayerType
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -1620,10 +1588,9 @@ End Sub
 
 Public Sub HandleOnlineMap(ByVal UserIndex As Integer)
     On Error GoTo HandleOnlineMap_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -1638,7 +1605,7 @@ Public Sub HandleOnlineMap(ByVal UserIndex As Integer)
             End If
         Next LoopC
         If Len(list) > 2 Then list = Left$(list, Len(list) - 2)
-        Call WriteLocaleMsg(UserIndex, MSG_USUARIOS_MAPA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, list) ' Msg1491=Usuarios en el mapa: Â¬1
+        Call WriteLocaleMsg(UserIndex, MSG_USUARIOS_MAPA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, list) ' Msg1491=Usuarios en el mapa: ¬1
     End With
     Exit Sub
 HandleOnlineMap_Err:
@@ -1647,11 +1614,10 @@ End Sub
 
 Public Sub HandleForgive(ByVal UserIndex As Integer)
     On Error GoTo HandleForgive_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         'Se asegura que el target es un npc
         If Not IsValidNpcRef(.flags.TargetNPC) Then
-            'Msg964= Primero tenÃ©s que seleccionar al sacerdote.
+            'Msg964= Primero tenés que seleccionar al sacerdote.
             Call WriteLocaleMsg(UserIndex, MSG_PRIMERO_TENES_SELECCIONAR_SACERDOTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Exit Sub
         End If
@@ -1662,7 +1628,7 @@ Public Sub HandleForgive(ByVal UserIndex As Integer)
         priest = NpcList(.flags.TargetNPC.ArrayIndex)
         'Make sure it's close enough
         If Distancia(.pos, priest.pos) > 3 Then
-            'Msg965= El sacerdote no puede escuchar tus pecados debido a que estÃ¡s demasiado lejos.
+            'Msg965= El sacerdote no puede escuchar tus pecados debido a que estás demasiado lejos.
             Call WriteLocaleMsg(UserIndex, MSG_NO_SACERDOTE_PUEDE_ESCUCHAR_TUS_PECADOS_DEBIDO_DEMASIADO_LEJOS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
@@ -1671,7 +1637,7 @@ Public Sub HandleForgive(ByVal UserIndex As Integer)
             Exit Sub
         End If
         If .faccion.Status = e_Facciones.Caos Or .faccion.Status = e_Facciones.concilio Then
-            Call WriteLocaleChatOverHead(UserIndex, MSG_DIOS_NO_TE_PERDONARA_MIENTRAS_SEAS_FIEL_AL_DEMONIO, vbNullString, priest.Char.charindex, vbWhite) ' Msg1343=Â¡Â¡Dios no te perdonarÃ¡ mientras seas fiel al Demonio!!
+            Call WriteLocaleChatOverHead(UserIndex, MSG_DIOS_NO_TE_PERDONARA_MIENTRAS_SEAS_FIEL_AL_DEMONIO, vbNullString, priest.Char.charindex, vbWhite) ' Msg1343=¡Dios no te perdonará¡ mientras seas fiel al Demonio!!
             Exit Sub
         End If
         If .GuildIndex <> 0 Then
@@ -1683,11 +1649,11 @@ Public Sub HandleForgive(ByVal UserIndex As Integer)
         If .Faccion.ciudadanosMatados > 0 Then
             Dim Donacion As Long
             Donacion = .Faccion.ciudadanosMatados * SvrConfig.GetValue("GoldMult") * SvrConfig.GetValue("CostoPerdonPorCiudadano")
-            Call WriteLocaleChatOverHead(UserIndex, MSG_HAS_MATADO_A_CIUDADANOS_INOCENTES_DIOS_NO_PUEDE_PERDONARTE_LO_QUE_HAS_HECHO_PERO_SI_HACES_UNA_GENEROSA, Donacion, priest.Char.charindex, vbWhite) ' Msg1345=Has matado a ciudadanos inocentes, Dios no puede perdonarte lo que has hecho. Pero si haces una generosa donaciÃ³n de, digamos, Â¬1 monedas de oro, tal vez cambie de opiniÃ³n...
+            Call WriteLocaleChatOverHead(UserIndex, MSG_HAS_MATADO_A_CIUDADANOS_INOCENTES_DIOS_NO_PUEDE_PERDONARTE_LO_QUE_HAS_HECHO_PERO_SI_HACES_UNA_GENEROSA, Donacion, priest.Char.charindex, vbWhite) ' Msg1345=Has matado a ciudadanos inocentes, Dios no puede perdonarte lo que has hecho. Pero si haces una generosa donación de, digamos, ¬1 monedas de oro, tal vez cambie de opinión...
             Exit Sub
         Else
             Donacion = SvrConfig.GetValue("CostoPerdonPorCiudadano") / 2
-            Call WriteLocaleChatOverHead(UserIndex, MSG_PARA_VOLVER_A_SER_UN_CIUDADANO_DEBERAS_DONAR_MONEDAS_DE_ORO, Donacion, priest.Char.charindex, vbWhite)  ' Msg1346=Para volver a ser un ciudadano deberÃ¡s Donar Â¬1 monedas de oro.
+            Call WriteLocaleChatOverHead(UserIndex, MSG_PARA_VOLVER_A_SER_UN_CIUDADANO_DEBERAS_DONAR_MONEDAS_DE_ORO, Donacion, priest.Char.charindex, vbWhite)  ' Msg1346=Para volver a ser un ciudadano deberás Donar ¬1 monedas de oro.
             Exit Sub
         End If
     End With
@@ -1715,13 +1681,13 @@ Public Sub HandleKick(ByVal UserIndex As Integer)
                     ' Msg558=No podes echar a alguien con jerarquia mayor a la tuya.
                     Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_ECHAR_ALGUIEN_JERARQUIA_MAYOR_TUYA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 Else
-                    Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_ECHO, .name & "Â¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) 'Msg1702=Servidor Â» Â¬1 echo a Â¬2.
+                    Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_ECHO, .name & "¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) 'Msg1702=Servidor » ¬1 echo a ¬2.
                     Call CloseSocket(tUser.ArrayIndex)
                     Call LogGM(GetUserRealName(UserIndex), "Echo a " & username)
                 End If
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1742,14 +1708,14 @@ Public Sub HandleExecute(ByVal UserIndex As Integer)
             If IsValidUserRef(tUser) Then
                 Call CustomScenarios.UserDie(UserIndex)
                 Call UserMod.UserDie(tUser.ArrayIndex)
-                Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_EJECUTADO, .name & "Â¬" & UserList(tUser.ArrayIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_EJECUCION)) ' Msg1832=Â¬1 ha ejecutado a Â¬2.
+                Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_EJECUTADO, .name & "¬" & UserList(tUser.ArrayIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_EJECUCION)) ' Msg1832=¬1 ha ejecutado a ¬2.
                 Call LogGM(GetUserRealName(UserIndex), " ejecuto a " & username)
             Else
-                ' Msg559=No estÃ¡ online
+                ' Msg559=No está online
                 Call WriteLocaleMsg(UserIndex, MSG_NO_ONLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1760,7 +1726,6 @@ End Sub
 
 
 Public Sub HandleBanChar(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1770,7 +1735,7 @@ Public Sub HandleBanChar(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios)) Then
             Call BanPJ(UserIndex, username, Reason)
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1780,7 +1745,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleUnbanChar(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -1794,13 +1758,13 @@ Public Sub HandleUnbanChar(ByVal UserIndex As Integer)
                     Call SavePenaDatabase(username, .name & ": UNBAN. " & Date & " " & Time)
                     Call UnBanDatabase(username)
                     Call LogGM(GetUserRealName(UserIndex), "/UNBAN a " & username)
-                    Call WriteLocaleMsg(UserIndex, MSG_DESBANEADO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING, username) 'Msg1613=Â¬1 desbaneado.
+                    Call WriteLocaleMsg(UserIndex, MSG_DESBANEADO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING, username) 'Msg1613=¬1 desbaneado.
                 Else
-                    Call WriteLocaleMsg(UserIndex, MSG_NO_BANEADO_IMPOSIBLE_DESBANEAR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING, username) 'Msg1614=Â¬1 no esta baneado. Imposible desbanear.
+                    Call WriteLocaleMsg(UserIndex, MSG_NO_BANEADO_IMPOSIBLE_DESBANEAR, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING, username) 'Msg1614=¬1 no esta baneado. Imposible desbanear.
                 End If
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1811,10 +1775,9 @@ End Sub
 
 Public Sub HandleNPCFollow(ByVal UserIndex As Integer)
     On Error GoTo HandleNPCFollow_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -1868,8 +1831,8 @@ Public Sub HandleSummonChar(ByVal UserIndex As Integer)
                 Exit Sub
             End If
             If CompararPrivilegiosUser(tUser.ArrayIndex, UserIndex) > 0 Then
-                Call WriteLocaleMsg(UserIndex, MSG_HA_AVISADO_QUIERES_TRAERLO_POSICION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, (GetUserDisplayName(tUser.ArrayIndex))) ' Msg1492=Se le ha avisado a Â¬1 que quieres traerlo a tu posiciÃ³n.
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_QUIERE_TRANSPORTARTE_UBICACION_ESCRIBE_IRA_IR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1855=Â¬1 quiere transportarte a su ubicaciÃ³n. Escribe /ira Â¬1 para ir.
+                Call WriteLocaleMsg(UserIndex, MSG_HA_AVISADO_QUIERES_TRAERLO_POSICION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, (GetUserDisplayName(tUser.ArrayIndex))) ' Msg1492=Se le ha avisado a ¬1 que quieres traerlo a tu posición.
+                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_QUIERE_TRANSPORTARTE_UBICACION_ESCRIBE_IRA_IR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex)) ' Msg1855=¬1 quiere transportarte a su ubicación. Escribe /ira ¬1 para ir.
                 Exit Sub
             End If
             Dim NotConsejero As Boolean
@@ -1921,11 +1884,11 @@ Public Sub HandleSpawnListRequest(ByVal UserIndex As Integer)
         If .flags.Privilegios And e_PlayerType.User Then
             Exit Sub
         ElseIf .flags.Privilegios And e_PlayerType.Consejero Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         ElseIf .flags.Privilegios And (e_PlayerType.SemiDios) Then
-            'Msg970= Servidor Â» La cantidad de NPCs disponible para tu rango estÃ¡ limitada.
+            'Msg970= Servidor » La cantidad de NPCs disponible para tu rango está limitada.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_CANTIDAD_NPCS_DISPONIBLE_RANGO_LIMITADA, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
         Call WriteSpawnList(UserIndex, UserList(UserIndex).flags.Privilegios And e_PlayerType.Admin Or e_PlayerType.Dios)
@@ -1937,7 +1900,6 @@ End Sub
 
 Public Sub HandleSpawnCreature(ByVal UserIndex As Integer)
     On Error GoTo HandleSpawnCreature_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim Npc As Integer
         Npc = reader.ReadInt16()
@@ -1950,7 +1912,7 @@ Public Sub HandleSpawnCreature(ByVal UserIndex As Integer)
             End If
             Call LogGM(GetUserRealName(UserIndex), "Sumoneo " & Declaraciones.SpawnList(Npc).NpcName)
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -1961,10 +1923,9 @@ End Sub
 
 Public Sub HandleResetNPCInventory(ByVal UserIndex As Integer)
     On Error GoTo HandleResetNPCInventory_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -1979,10 +1940,9 @@ End Sub
 
 Public Sub HandleCleanWorld(ByVal UserIndex As Integer)
     On Error GoTo HandleCleanWorld_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -1995,7 +1955,6 @@ HandleCleanWorld_Err:
 End Sub
 
 Public Sub HandleServerMessage(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim Message As String
@@ -2008,7 +1967,7 @@ Public Sub HandleServerMessage(ByVal UserIndex As Integer)
                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_BROADCAST_SERVER_SENDER, Message, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -2018,8 +1977,6 @@ ErrHandler:
 End Sub
 
 Public Sub HandleNickToIP(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
-    'Pablo (ToxicWaste): Agrego para uqe el /nick2ip tambien diga los nicks en esa ip por pedido de la DGM.
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -2036,7 +1993,7 @@ Public Sub HandleNickToIP(ByVal UserIndex As Integer)
             End If
             If IsValidUserRef(tUser) Then
                 If UserList(tUser.ArrayIndex).flags.Privilegios And priv Then
-                    Call WriteLocaleMsg(UserIndex, MSG_IP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username & "Â¬" & UserList(tUser.ArrayIndex).ConnectionDetails.IP)  ' Msg1494=El ip de Â¬1 es Â¬2
+                    Call WriteLocaleMsg(UserIndex, MSG_IP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username & "¬" & UserList(tUser.ArrayIndex).ConnectionDetails.IP)  ' Msg1494=El ip de ¬1 es ¬2
                     Dim IP    As String
                     Dim lista As String
                     Dim LoopC As Long
@@ -2051,14 +2008,14 @@ Public Sub HandleNickToIP(ByVal UserIndex As Integer)
                         End If
                     Next LoopC
                     If LenB(lista) <> 0 Then lista = Left$(lista, Len(lista) - 2)
-                    Call WriteLocaleMsg(UserIndex, MSG_PERSONAJES_IP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, IP & "Â¬" & lista)   ' Msg1495=Los personajes con ip Â¬1 son: Â¬2
+                    Call WriteLocaleMsg(UserIndex, MSG_PERSONAJES_IP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, IP & "¬" & lista)   ' Msg1495=Los personajes con ip ¬1 son: ¬2
                 End If
             Else
                 'Msg972= No hay ningun personaje con ese nick
                 Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_NINGUN_PERSONAJE_ESE_NICK, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -2069,7 +2026,6 @@ End Sub
 
 Public Sub HandleIPToNick(ByVal UserIndex As Integer)
     On Error GoTo HandleIPToNick_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim IP    As String
         Dim LoopC As Long
@@ -2080,7 +2036,7 @@ Public Sub HandleIPToNick(ByVal UserIndex As Integer)
         IP = IP & reader.ReadInt8() & "."
         IP = IP & reader.ReadInt8()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2100,7 +2056,7 @@ Public Sub HandleIPToNick(ByVal UserIndex As Integer)
             End If
         Next LoopC
         If LenB(lista) <> 0 Then lista = Left$(lista, Len(lista) - 2)
-        Call WriteLocaleMsg(UserIndex, MSG_PERSONAJES_IP_1496, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, IP & "Â¬" & lista)  ' Msg1496=Los personajes con ip Â¬1 son: Â¬2
+        Call WriteLocaleMsg(UserIndex, MSG_PERSONAJES_IP_1496, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, IP & "¬" & lista)  ' Msg1496=Los personajes con ip ¬1 son: ¬2
     End With
     Exit Sub
 HandleIPToNick_Err:
@@ -2109,7 +2065,6 @@ End Sub
 
 Public Sub HandleTeleportCreate(ByVal UserIndex As Integer)
     On Error GoTo HandleTeleportCreate_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim Mapa   As Integer
         Dim x      As Byte
@@ -2122,7 +2077,7 @@ Public Sub HandleTeleportCreate(ByVal UserIndex As Integer)
         Radio = reader.ReadInt8()
         Motivo = reader.ReadString8()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2136,7 +2091,7 @@ Public Sub HandleTeleportCreate(ByVal UserIndex As Integer)
             Exit Sub
         End If
         If MapData(x, y, Mapa).TileExit.Map > 0 Then
-            'Msg974= No podÃ©s crear un teleport que apunte a la entrada de otro.
+            'Msg974= No podés crear un teleport que apunte a la entrada de otro.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_CREAR_TELEPORT_APUNTE_ENTRADA_OTRO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
@@ -2164,14 +2119,13 @@ End Sub
 
 Public Sub HandleTeleportDestroy(ByVal UserIndex As Integer)
     On Error GoTo HandleTeleportDestroy_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim Mapa As Integer
         Dim x    As Byte
         Dim y    As Byte
         '/dt
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2208,10 +2162,9 @@ End Sub
 
 Public Sub HandleRainToggle(ByVal UserIndex As Integer)
     On Error GoTo HandleRainToggle_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2326,10 +2279,9 @@ End Sub
 
 Public Sub HandleDestroyAllItemsInArea(ByVal UserIndex As Integer)
     On Error GoTo HandleDestroyAllItemsInArea_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2355,10 +2307,9 @@ End Sub
 
 Public Sub HandleItemsInTheFloor(ByVal UserIndex As Integer)
     On Error GoTo HandleItemsInTheFloor_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2456,7 +2407,7 @@ Public Sub HandleAskTrigger(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.RoleMaster)) Then Exit Sub
         tTrigger = MapData(.pos.x, .pos.y, .pos.Map).trigger
         Call LogGM(GetUserRealName(UserIndex), "Miro el trigger en " & .pos.Map & "," & .pos.x & "," & .pos.y & ". Era " & tTrigger)
-        Call WriteLocaleMsg(UserIndex, MSG_TRIGGER, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, "MAP " & .pos.Map & "," & .pos.x & "," & .pos.y & ". = " & tTrigger) ' Msg1498=Trigger Â¬1
+        Call WriteLocaleMsg(UserIndex, MSG_TRIGGER, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, "MAP " & .pos.Map & "," & .pos.X & "," & .pos.Y & ". = " & tTrigger) ' Msg1498=Trigger ¬1
     End With
     Exit Sub
 HandleAskTrigger_Err:
@@ -2481,7 +2432,7 @@ Public Sub HandleCreateItem(ByVal UserIndex As Integer)
         If (.flags.Privilegios And e_PlayerType.Dios) <> 0 And ObjData(tObj).Agarrable = 1 Then Exit Sub
         ' Si hace mas de 10000, lo sacamos cagando.
         If Cuantos > GetMaxInvOBJ() Then
-            Call WriteLocaleMsg(UserIndex, MSG_SOLO_PODES_CREAR_HASTA_UNIDADES, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, CStr(GetMaxInvOBJ())) ' Msg1499=Solo podÃ©s crear hasta Â¬1 unidades
+            Call WriteLocaleMsg(UserIndex, MSG_SOLO_PODES_CREAR_HASTA_UNIDADES, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, CStr(GetMaxInvOBJ())) ' Msg1499=Solo podés crear hasta ¬1 unidades
             Exit Sub
         End If
         ' El indice proporcionado supera la cantidad minima o total de items existentes en el juego?
@@ -2497,15 +2448,15 @@ Public Sub HandleCreateItem(ByVal UserIndex As Integer)
         If ObjData(tObj).Agarrable = 0 Then
             ' Trato de meterlo en el inventario.
             If MeterItemEnInventario(UserIndex, Objeto) Then
-                Call WriteLocaleMsg(UserIndex, MSG_YOU_CREATED_ITEM, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, (ObjData(tObj).name & "Â¬" & CStr(Cuantos)))
+                Call WriteLocaleMsg(UserIndex, MSG_YOU_CREATED_ITEM, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, (ObjData(tObj).name & "¬" & CStr(Cuantos)))
             Else
                 'Msg980= No tenes espacio en tu inventario para crear el item.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_INVENTARIO_CREAR_ITEM, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
                 ' Si no hay espacio y es Admin, lo tiro al piso.
                 If (.flags.Privilegios And e_PlayerType.Admin) <> 0 Then
                     Call TirarItemAlPiso(.pos, Objeto)
-                    Call WriteLocaleMsg(UserIndex, MSG_ATENCION_CREASTE_VER_REYARB, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, Cuantos & "Â¬" & _
-                            " ITEMS, TIRE E INGRESE /DEST EN CONSOLA PARA DESTRUIR LOS QUE NO NECESITE!!")    ' Msg1501=ATENCION: CREASTE [Â¬1Â¬2 ver ReyarB
+                    Call WriteLocaleMsg(UserIndex, MSG_ATENCION_CREASTE_VER_REYARB, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, Cuantos & "¬" & _
+                            " ITEMS, TIRE E INGRESE /DEST EN CONSOLA PARA DESTRUIR LOS QUE NO NECESITE!!")    ' Msg1501=ATENCION: CREASTE ¬1 ¬2 ver ReyarB
                 End If
             End If
         Else
@@ -2513,8 +2464,8 @@ Public Sub HandleCreateItem(ByVal UserIndex As Integer)
             ' Si no hay espacio y es Admin, lo tiro al piso.
             If (.flags.Privilegios And e_PlayerType.Admin) <> 0 Then
                 Call TirarItemAlPiso(.pos, Objeto)
-                Call WriteLocaleMsg(UserIndex, MSG_ATENCION_CREASTE_VER_REYARB_1502, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, Cuantos & "Â¬" & _
-                        " ITEMS, TIRE E INGRESE /DEST EN CONSOLA PARA DESTRUIR LOS QUE NO NECESITE!!")  ' Msg1502=ATENCION: CREASTE [Â¬1Â¬2 ver ReyarB
+                Call WriteLocaleMsg(UserIndex, MSG_ATENCION_CREASTE_VER_REYARB_1502, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, Cuantos & "¬" & _
+                        " ITEMS, TIRE E INGRESE /DEST EN CONSOLA PARA DESTRUIR LOS QUE NO NECESITE!!")  ' Msg1502=ATENCION: CREASTE ¬1 ¬2 ver ReyarB
             End If
         End If
         Call LogGM(GetUserRealName(UserIndex), "/CI: " & tObj & " Cantidad : " & Cuantos)
@@ -2526,10 +2477,9 @@ End Sub
 
 Public Sub HandleDestroyItems(ByVal UserIndex As Integer)
     On Error GoTo HandleDestroyItems_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2544,12 +2494,11 @@ End Sub
 
 Public Sub HandleForceMIDIAll(ByVal UserIndex As Integer)
     On Error GoTo HandleForceMIDIAll_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim midiID As Byte
         midiID = reader.ReadInt8()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2563,12 +2512,11 @@ End Sub
 
 Public Sub HandleForceWAVEAll(ByVal UserIndex As Integer)
     On Error GoTo HandleForceWAVEAll_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         Dim waveID As Byte
         waveID = reader.ReadInt8()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2601,7 +2549,7 @@ Public Sub HandleRemovePunishment(ByVal UserIndex As Integer)
                     username = Replace(username, "/", "")
                 End If
                 If PersonajeExiste(username) Then
-                    Call LogGM(GetUserRealName(UserIndex), "Borro la pena " & punishment & " de " & username & " y la cambiÃ³ por: " & NewText)
+                    Call LogGM(GetUserRealName(UserIndex), "Borro la pena " & punishment & " de " & username & " y la cambió por: " & NewText)
                     Call CambiarPenaDatabase(username, punishment, .name & ": <" & NewText & "> " & Date & " " & Time)
                     'Msg982= Pena Modificada.
                     Call WriteLocaleMsg(UserIndex, MSG_PENA_MODIFICADA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
@@ -2616,10 +2564,9 @@ End Sub
 
 Public Sub HandleTile_BlockedToggle(ByVal UserIndex As Integer)
     On Error GoTo HandleTile_BlockedToggle_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2638,11 +2585,10 @@ End Sub
 
 Public Sub HandleKillNPCNoRespawn(ByVal UserIndex As Integer)
     On Error GoTo HandleKillNPCNoRespawn_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
     With UserList(UserIndex)
         If Not EsGM(UserIndex) Then Exit Sub
         If .flags.Privilegios And e_PlayerType.Consejero Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2657,12 +2603,10 @@ End Sub
 
 Public Sub HandleKillAllNearbyNPCs(ByVal UserIndex As Integer)
     On Error GoTo HandleKillAllNearbyNPCs_Err
-    'Author: Nicolas Matias Gonzalez (NIGO)
-    'ReyarB
     With UserList(UserIndex)
         If Not EsGM(UserIndex) Then Exit Sub
         If (.flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2686,7 +2630,6 @@ End Sub
 
 Public Sub HandleChangeMOTD(ByVal UserIndex As Integer)
     On Error GoTo HandleChangeMOTD_Err
-    'Author: Juan MartÃ­n sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.RoleMaster Or e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios)) Then Exit Sub
         Dim auxiliaryString As String
@@ -2739,13 +2682,12 @@ End Sub
 
 Public Sub HandleCreateNPC(ByVal UserIndex As Integer)
     On Error GoTo HandleCreateNPC_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         Dim NpcIndex As Integer
         NpcIndex = reader.ReadInt16()
         If Not EsGM(UserIndex) Then Exit Sub
         If .flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2761,13 +2703,12 @@ End Sub
 
 Public Sub HandleCreateNPCWithRespawn(ByVal UserIndex As Integer)
     On Error GoTo HandleCreateNPCWithRespawn_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         Dim NpcIndex As Integer
         NpcIndex = reader.ReadInt16()
         If Not EsGM(UserIndex) Then Exit Sub
         If .flags.Privilegios And (e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.Dios) Then
-            'Msg985= Servidor Â» Comando deshabilitado para tu cargo. Si el motivo es probar algo ya saben ir a Test
+            'Msg985= Servidor » Comando deshabilitado para tu cargo. Si el motivo es probar algo ya saben ir a Test
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO_SI_MOTIVO_PROBAR_ALGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -2782,7 +2723,6 @@ HandleCreateNPCWithRespawn_Err:
 End Sub
 
 Public Sub HandleAlterName(ByVal UserIndex As Integer)
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         'Reads the userName and newUser Packets
@@ -2801,17 +2741,17 @@ Public Sub HandleAlterName(ByVal UserIndex As Integer)
         tUser = NameIndex(username)
         If IsValidUserRef(tUser) Then
             If UserList(tUser.ArrayIndex).GuildIndex > 0 Then
-                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_VER_REYARB, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)   ' Msg1503=El personaje Â¬1Â¬2 ver ReyarB
+                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_VER_REYARB, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)   ' Msg1503=El personaje ¬1 ¬2 ver ReyarB
                 Exit Sub
             End If
         Else
             If Not PersonajeExiste(username) Then
-                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_INEXISTENTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username) ' Msg1504=El personaje Â¬1 es inexistente.
+                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_INEXISTENTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username) ' Msg1504=El personaje ¬1 es inexistente.
                 Exit Sub
             End If
             GuildIndex = GetUserGuildIndexDatabase(username)
             If GuildIndex > 0 Then
-                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_VER_REYARB_1505, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)    ' Msg1505=El personaje Â¬1Â¬2 ver ReyarB
+                Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_VER_REYARB_1505, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)    ' Msg1505=El personaje ¬1 ¬2 ver ReyarB
                 Exit Sub
             End If
         End If
@@ -2824,7 +2764,7 @@ Public Sub HandleAlterName(ByVal UserIndex As Integer)
         'Msg988= Transferencia exitosa
         Call WriteLocaleMsg(UserIndex, MSG_TRANSFERENCIA_EXITOSA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
         Call SavePenaDatabase(username, .name & ": nombre cambiado de """ & username & """ a """ & NewName & """. " & Date & " " & Time)
-        Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_CAMBIO_NOMBRE_USUARIO, .name & "Â¬" & username & "Â¬" & NewName, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1834=AdministraciÃ³n Â» Â¬1 cambiÃ³ el nombre del usuario "Â¬2" por "Â¬3".
+        Call SendData(SendTarget.ToGM, 0, PrepareMessageLocaleMsg(MSG_ADMINISTRACION_CAMBIO_NOMBRE_USUARIO, .name & "¬" & username & "¬" & NewName, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1834=Administración » ¬1 cambió el nombre del usuario "¬2" por "¬3".
         Call LogGM(GetUserRealName(UserIndex), "Ha cambiado de nombre al usuario """ & username & """. Ahora se llama """ & NewName & """.")
         If IsValidUserRef(tUser) Then
             UserList(tUser.ArrayIndex).name = NewName
@@ -2851,18 +2791,17 @@ End Sub
 
 Public Sub HandleChangeMapInfoPK(ByVal UserIndex As Integer)
     On Error GoTo HandleChangeMapInfoPK_Err
-    'Author: Lucas Tavolaro Ortiz (Tavo)
     With UserList(UserIndex)
         Dim isMapPk As Boolean
         isMapPk = reader.ReadBool()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
         Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la informacion sobre si es seguro el mapa.")
         MapInfo(.pos.Map).Seguro = IIf(isMapPk, 1, 0)
-        Call WriteLocaleMsg(UserIndex, MSG_MAP_SAFE_STATUS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(isMapPk, "No", "SÃ­"))
+        Call WriteLocaleMsg(UserIndex, MSG_MAP_SAFE_STATUS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(isMapPk, "No", "SÃ­"))
     End With
     Exit Sub
 HandleChangeMapInfoPK_Err:
@@ -2871,13 +2810,11 @@ End Sub
 
 Public Sub HandleChangeMapInfoBackup(ByVal UserIndex As Integer)
     On Error GoTo HandleChangeMapInfoBackup_Err
-    'Author: Lucas Tavolaro Ortiz (Tavo)
-    'Last modified by: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         Dim doTheBackUp As Boolean
         doTheBackUp = reader.ReadBool()
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.RoleMaster)) Then Exit Sub
-        Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la informaciÃ³n sobre el BackUp")
+        Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la información sobre el BackUp")
         'Change the boolean to byte in a fast way
         If doTheBackUp Then
             MapInfo(.pos.Map).backup_mode = 1
@@ -2886,7 +2823,7 @@ Public Sub HandleChangeMapInfoBackup(ByVal UserIndex As Integer)
         End If
         'Change the boolean to string in a fast way
         Call WriteVar(MapPath & "mapa" & .pos.Map & ".dat", "Mapa" & .pos.Map, "backup", MapInfo(.pos.Map).backup_mode)
-        Call WriteLocaleMsg(UserIndex, MSG_MAP_BACKUP_STATUS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(doTheBackUp, "SÃ­", "No"))
+        Call WriteLocaleMsg(UserIndex, MSG_MAP_BACKUP_STATUS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(doTheBackUp, "SÃ­", "No"))
     End With
     Exit Sub
 HandleChangeMapInfoBackup_Err:
@@ -2904,24 +2841,24 @@ Public Sub HandleChangeMapInfoRestricted(ByVal UserIndex As Integer)
             Select Case UCase$(tStr)
                 Case "NEWBIE"
                     MapInfo(.pos.Map).Newbie = Not MapInfo(.pos.Map).Newbie
-                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NEWBIE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(MapInfo(.pos.Map).Newbie, "SÃ­", "No"))  ' Msg1508=Mapa Â¬1: Newbie = Â¬2
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricciÃ³n del mapa " & .pos.Map & ": Newbie = " & MapInfo(.pos.Map).Newbie)
+                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NEWBIE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(MapInfo(.pos.Map).Newbie, "SÃ­", "No"))  ' Msg1508=Mapa ¬1: Newbie = ¬2
+                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricción del mapa " & .pos.Map & ": Newbie = " & MapInfo(.pos.Map).Newbie)
                 Case "SINMAGIA"
                     MapInfo(.pos.Map).SinMagia = Not MapInfo(.pos.Map).SinMagia
-                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_SINMAGIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(MapInfo(.pos.Map).SinMagia, "SÃ­", "No"))  ' Msg1509=Mapa Â¬1: SinMagia = Â¬2
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricciÃ³n del mapa " & .pos.Map & ": SinMagia = " & MapInfo(.pos.Map).SinMagia)
+                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_SINMAGIA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(MapInfo(.pos.Map).SinMagia, "SÃ­", "No"))  ' Msg1509=Mapa ¬1: SinMagia = ¬2
+                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricción del mapa " & .pos.Map & ": SinMagia = " & MapInfo(.pos.Map).SinMagia)
                 Case "NOPKS"
                     MapInfo(.pos.Map).NoPKs = Not MapInfo(.pos.Map).NoPKs
-                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NOPKS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(MapInfo(.pos.Map).NoPKs, "SÃ­", "No"))  ' Msg1510=Mapa Â¬1: NoPKs = Â¬2
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricciÃ³n del mapa " & .pos.Map & ": NoPKs = " & MapInfo(.pos.Map).NoPKs)
+                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NOPKS, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(MapInfo(.pos.Map).NoPKs, "SÃ­", "No"))  ' Msg1510=Mapa ¬1: NoPKs = ¬2
+                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricción del mapa " & .pos.Map & ": NoPKs = " & MapInfo(.pos.Map).NoPKs)
                 Case "NOCIUD"
                     MapInfo(.pos.Map).NoCiudadanos = Not MapInfo(.pos.Map).NoCiudadanos
-                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NOCIUDADANOS, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, CStr(.pos.Map) & "Â¬" & IIf(MapInfo(.pos.Map).NoCiudadanos, "SÃ­", "No"))  ' Msg1511=Mapa Â¬1: NoCiudadanos = Â¬2
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricciÃ³n del mapa " & .pos.Map & ": NoCiudadanos = " & MapInfo(.pos.Map).NoCiudadanos)
+                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_NOCIUDADANOS, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, CStr(.pos.Map) & "¬" & IIf(MapInfo(.pos.Map).NoCiudadanos, "SÃ­", "No"))  ' Msg1511=Mapa ¬1: NoCiudadanos = ¬2
+                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricción del mapa " & .pos.Map & ": NoCiudadanos = " & MapInfo(.pos.Map).NoCiudadanos)
                 Case "SININVI"
                     MapInfo(.pos.Map).SinInviOcul = Not MapInfo(.pos.Map).SinInviOcul
-                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_SININVI, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & IIf(MapInfo(.pos.Map).SinInviOcul, "SÃ­", "No"))  ' Msg1512=Mapa Â¬1: SinInvi = Â¬2
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricciÃ³n del mapa " & .pos.Map & ": SinInvi = " & MapInfo(.pos.Map).SinInviOcul)
+                    Call WriteLocaleMsg(UserIndex, MSG_MAPA_SININVI, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & IIf(MapInfo(.pos.Map).SinInviOcul, "SÃ­", "No"))  ' Msg1512=Mapa ¬1: SinInvi = ¬2
+                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la restricción del mapa " & .pos.Map & ": SinInvi = " & MapInfo(.pos.Map).SinInviOcul)
                 Case Else
                     'Msg989= Opciones para restringir: 'NEWBIE', 'SINMAGIA', 'SININVI', 'NOPKS', 'NOCIUD'
                     Call WriteLocaleMsg(UserIndex, MSG_OPCIONES_RESTRINGIR_NEWBIE_SINMAGIA_SININVI_NOPKS_NOCIUD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
@@ -2991,11 +2928,11 @@ Public Sub HandleChangeMapInfoLand(ByVal UserIndex As Integer)
                 Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la informacion del Terreno del mapa.")
                 MapInfo(UserList(UserIndex).pos.Map).terrain = tStr
                 Call WriteVar(MapPath & "mapa" & UserList(UserIndex).pos.Map & ".dat", "Mapa" & UserList(UserIndex).pos.Map, "Terreno", tStr)
-                Call WriteLocaleMsg(UserIndex, MSG_MAPA_TERRENO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & tStr)  ' Msg1513=Mapa Â¬1 Terreno: Â¬2
+                Call WriteLocaleMsg(UserIndex, MSG_MAPA_TERRENO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & tStr)  ' Msg1513=Mapa ¬1 Terreno: ¬2
             Else
                 'Msg990= Opciones para terreno: 'BOSQUE', 'NIEVE', 'DESIERTO', 'CIUDAD', 'CAMPO', 'DUNGEON'
                 Call WriteLocaleMsg(UserIndex, MSG_OPCIONES_TERRENO_BOSQUE_NIEVE_DESIERTO_CIUDAD_CAMPO_DUNGEON, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-                'Msg991= Igualmente, el Ã­nico Ã­til es 'NIEVE' ya que al ingresarlo, la gente muere de frio en el Mapa
+                'Msg991= Igualmente, el único útil es 'NIEVE' ya que al ingresarlo, la gente muere de frio en el Mapa
                 Call WriteLocaleMsg(UserIndex, MSG_IGUALMENTE_INICO_ITIL_NIEVE_INGRESARLO_GENTE_MUERE_FRIO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             End If
         End If
@@ -3017,7 +2954,7 @@ Public Sub HandleChangeMapInfoZone(ByVal UserIndex As Integer)
                 Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la informacion de la Zona del mapa.")
                 MapInfo(UserList(UserIndex).pos.Map).zone = tStr
                 Call WriteVar(MapPath & "mapa" & UserList(UserIndex).pos.Map & ".dat", "Mapa" & UserList(UserIndex).pos.Map, "Zona", tStr)
-                Call WriteLocaleMsg(UserIndex, MSG_MAPA_ZONA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "Â¬" & tStr)  ' Msg1514=Mapa Â¬1 Zona: Â¬2
+                Call WriteLocaleMsg(UserIndex, MSG_MAPA_ZONA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(.pos.Map) & "¬" & tStr)  ' Msg1514=Mapa ¬1 Zona: ¬2
             Else
                 'Msg992= Opciones para terreno: 'BOSQUE', 'NIEVE', 'DESIERTO', 'CIUDAD', 'CAMPO', 'DUNGEON'
                 Call WriteLocaleMsg(UserIndex, MSG_OPCIONES_TERRENO_BOSQUE_NIEVE_DESIERTO_CIUDAD_CAMPO_DUNGEON_992, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -3067,10 +3004,9 @@ End Sub
 
 Public Sub HandleSaveChars(ByVal UserIndex As Integer)
     On Error GoTo HandleSaveChars_Err
-    'Author: Lucas Tavolaro Ortiz (Tavo)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.SemiDios Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -3134,7 +3070,6 @@ HandleIgnored_Err:
 End Sub
 
 Public Sub HandleCheckSlot(ByVal UserIndex As Integer)
-    'Author: Pablo (ToxicWaste)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         'Reads the UserName and Slot Packets
@@ -3149,14 +3084,14 @@ Public Sub HandleCheckSlot(ByVal UserIndex As Integer)
         If IsValidUserRef(tUser) Then
             If Slot > 0 And Slot <= UserList(UserIndex).CurrentInventorySlots Then
                 If UserList(tUser.ArrayIndex).invent.Object(Slot).ObjIndex > 0 Then
-                    Call WriteLocaleMsg(UserIndex, MSG_OBJETO_CANTIDAD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(Slot) & "Â¬" & username & "Â¬" & UserList(tUser.ArrayIndex).invent.Object( _
-                            Slot).amount)  ' Msg1515= Objeto Â¬1) Â¬2 Cantidad:Â¬3
+                    Call WriteLocaleMsg(UserIndex, MSG_OBJETO_CANTIDAD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, CStr(Slot) & "¬" & username & "¬" & UserList(tUser.ArrayIndex).invent.Object( _
+                            Slot).Amount)  ' Msg1515= Objeto ¬1) ¬2 Cantidad:¬3
                 Else
                     'Msg1000= No hay Objeto en slot seleccionado
                     Call WriteLocaleMsg(UserIndex, MSG_NO_HAY_OBJETO_SLOT_SELECCIONADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                 End If
             Else
-                'Msg1001= Slot InvÃ­lido.
+                'Msg1001= Slot Inválido.
                 Call WriteLocaleMsg(UserIndex, MSG_SLOT_INVILIDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             End If
         Else
@@ -3196,7 +3131,7 @@ Public Sub HandleGlobalMessage(ByVal UserIndex As Integer)
         If .flags.Silenciado = 1 Then
             Call WriteLocaleMsg(UserIndex, MSG_ADMINS_MUTED_YOU, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_VENENO, .flags.MinutosRestantes)
         ElseIf elapsedMs < IntervaloMensajeGlobal Then
-            ' Msg548=No puedes escribir mensajes globales tan rÃ¡pido.
+            ' Msg548=No puedes escribir mensajes globales tan rápido.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_ESCRIBIR_MENSAJES_GLOBALES_TAN_RAPIDO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_WARNING)
         Else
             UserList(UserIndex).Counters.MensajeGlobal = nowRaw
@@ -3278,10 +3213,10 @@ Public Sub HandleGiveItem(ByVal UserIndex As Integer)
             If ObjIndex < 1 Or ObjIndex > NumObjDatas Then Exit Sub
             ' El nombre del objeto es nulo?
             If LenB(ObjData(ObjIndex).name) = 0 Then Exit Sub
-            ' EstÃ¡ online?
+            ' Está online?
             tUser = NameIndex(username)
             If Not IsValidUserRef(tUser) Then
-                Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_CONECTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)  ' Msg1516=El usuario Â¬1 no estÃ¡ conectado.
+                Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_CONECTADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)  ' Msg1516=El usuario ¬1 no está conectado.
                 Exit Sub
             End If
             Dim Objeto As t_Obj
@@ -3289,8 +3224,8 @@ Public Sub HandleGiveItem(ByVal UserIndex As Integer)
             Objeto.ObjIndex = ObjIndex
             ' Trato de meterlo en el inventario.
             If MeterItemEnInventario(tUser.ArrayIndex, Objeto) Then
-                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_OTORGADO, .name & "Â¬" & UserList(tUser.ArrayIndex).name & "Â¬" & Cantidad & "Â¬" & ObjData(ObjIndex).name & _
-                        "Â¬" & Motivo, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_ROSA)) 'Msg1743=Â¬1 ha otorgado a Â¬2 Â¬3 Â¬4: Â¬5
+                Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_OTORGADO, .name & "¬" & UserList(tUser.ArrayIndex).name & "¬" & Cantidad & "¬" & ObjData(ObjIndex).name & _
+                        "¬" & Motivo, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_ROSA)) 'Msg1743=¬1 ha otorgado a ¬2 ¬3 ¬4: ¬5
             Else
                 Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_TIENE_ESPACIO_INVENTARIO, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja) ' Msg550=El usuario no tiene espacio en el inventario.
             End If
@@ -3298,7 +3233,7 @@ Public Sub HandleGiveItem(ByVal UserIndex As Integer)
             Call LogGM(GetUserRealName(UserIndex), "/DAR " & username & " - Item: " & ObjData(ObjIndex).name & "(" & ObjIndex & ") Cantidad : " & Cantidad)
             Call LogPremios(.name, username, ObjIndex, Cantidad, Motivo)
         Else
-            ' Msg551=Servidor Â» Comando deshabilitado para tu cargo, debes pedir a un Admin que lo de.
+            ' Msg551=Servidor » Comando deshabilitado para tu cargo, debes pedir a un Admin que lo de.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO_DEBES_PEDIR_ADMIN, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -3346,7 +3281,7 @@ Public Sub HandleQuestionGM(ByVal UserIndex As Integer)
         End If
         UserList(UserIndex).Counters.LastGmMessage = nowRaw
         Call Ayuda.Push(.name, Consulta, TipoDeConsulta)
-        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_RECIBIDO_NUEVO_MENSAJE_SOPORTE, UserList(UserIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1836=Se ha recibido un nuevo mensaje de soporte de Â¬1.
+        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_RECIBIDO_NUEVO_MENSAJE_SOPORTE, UserList(UserIndex).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1836=Se ha recibido un nuevo mensaje de soporte de ¬1.
         .Counters.CounterGmMessages = 0
         ' Msg553=Tu mensaje fue recibido por el equipo de soporte.
         Call WriteLocaleMsg(UserIndex, MSG_MENSAJE_FUE_RECIBIDO_EQUIPO_SOPORTE, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
@@ -3376,7 +3311,7 @@ Public Sub HandleCuentaRegresiva(ByVal UserIndex As Integer)
         Dim j As Integer
         If Not .flags.Privilegios And e_PlayerType.User Then
             CuentaRegresivaTimer = Seconds
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EMPEZANDO_CUENTA_REGRESIVA_SEGUNDOS, Seconds, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) 'Msg1689=Â¡Empezando cuenta regresiva desde: Â¬1 segundos...!
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EMPEZANDO_CUENTA_REGRESIVA_SEGUNDOS, Seconds, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) 'Msg1689=¡Empezando cuenta regresiva desde: ¬1 segundos...!
             For i = StartX To EndX
                 For j = StartY To EndY
                     If InMapBounds(.pos.Map, i, j) Then
@@ -3399,7 +3334,7 @@ Public Sub HandlePossUser(ByVal UserIndex As Integer)
         Dim username As String
         username = reader.ReadString8()
         If Not InStrB(username, "(") Then Exit Sub
-        'Modifico la forma en que se usa el destrabar, ahora solamente lo puedo destrabar si estÃ¡ online.
+        'Modifico la forma en que se usa el destrabar, ahora solamente lo puedo destrabar si está online.
         If (.flags.Privilegios And (e_PlayerType.User)) = 0 Then
             Dim tUser As t_UserReference
             username = Split(username, "(")(0)
@@ -3411,15 +3346,15 @@ Public Sub HandlePossUser(ByVal UserIndex As Integer)
                 Call ClosestLegalPos(UserList(tUser.ArrayIndex).pos, nPos, False, True)
                 Call FindLegalPos(tUser.ArrayIndex, UserList(tUser.ArrayIndex).pos.Map, CByte(UserList(tUser.ArrayIndex).pos.x), CByte(UserList(tUser.ArrayIndex).pos.y))
                 Call WarpUserChar(tUser.ArrayIndex, nPos.Map, nPos.x, nPos.y, True)
-                Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_ACCION_REALIZADA_EXITO_NUEVA_POSICION, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username & "Â¬" & nPos.Map & "Â¬" & nPos.x & "Â¬" & nPos.y) ' Msg1517=Servidor Â» AcciÃ³n realizada con exito! La nueva posicion de Â¬1 es: Â¬2-Â¬3-Â¬4.
+                Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_ACCION_REALIZADA_EXITO_NUEVA_POSICION, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username & "¬" & nPos.Map & "¬" & nPos.X & "¬" & nPos.Y) ' Msg1517=Servidor » Acción realizada con exito! La nueva posicion de ¬1 es: ¬2-¬3-¬4.
                 'ver porque si el usuario esta online lo dice igual
             Else
-                ' Msg554=Servidor Â» El usuario debe estar deslogueado para dicha solicitud!
+                ' Msg554=Servidor » El usuario debe estar deslogueado para dicha solicitud!
                 Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_USUARIO_DEBE_ESTAR_DESLOGUEADO_DICHA_SOLICITUD, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
                 'avisar al usuario que un gm lo destrabara pero debe desloguear
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -3430,10 +3365,9 @@ End Sub
 
 Public Sub HandleNieveToggle(ByVal UserIndex As Integer)
     On Error GoTo HandleNieveToggle_Err
-    'Author: Pablo Mercavides
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -3447,10 +3381,9 @@ End Sub
 
 Public Sub HandleNieblaToggle(ByVal UserIndex As Integer)
     On Error GoTo HandleNieblaToggle_Err
-    'Author: Pablo Mercavides
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -3482,7 +3415,6 @@ HandleGenio_Err:
 End Sub
 
 Public Sub HandleBanCuenta(ByVal UserIndex As Integer)
-    'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
         Dim username As String
@@ -3492,7 +3424,7 @@ Public Sub HandleBanCuenta(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) Then
             Call BanearCuenta(UserIndex, username, Reason)
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -3510,13 +3442,13 @@ Public Sub HandleUnBanCuenta(ByVal UserIndex As Integer)
         UserNameOEmail = reader.ReadString8()
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) Then
             If DesbanearCuenta(UserIndex, UserNameOEmail) Then
-                Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_DESBANEADO_CUENTA, .name & "Â¬" & UserNameOEmail, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING)) 'Msg1703=Servidor Â» Â¬1 ha desbaneado la cuenta de Â¬2.
+                Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_DESBANEADO_CUENTA, .name & "¬" & UserNameOEmail, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING)) 'Msg1703=Servidor » ¬1 ha desbaneado la cuenta de ¬2.
             Else
                 ' Msg556=No se ha podido desbanear la cuenta.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_HA_PODIDO_DESBANEAR_CUENTA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -3539,7 +3471,7 @@ Public Sub HandleCerrarCliente(ByVal UserIndex As Integer)
                 ' Msg557=El usuario no esta online.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_ONLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Else
-                Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_CERRO_CLIENTE, .name & "Â¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) 'Msg1704=Â¬1 cerro el cliente de Â¬2.
+                Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_CERRO_CLIENTE, .name & "¬" & username, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) 'Msg1704=¬1 cerro el cliente de ¬2.
                 Call WriteCerrarleCliente(tUser.ArrayIndex)
                 Call LogGM(GetUserRealName(UserIndex), "Cerro el cliene de:" & username)
             End If
@@ -3551,13 +3483,12 @@ ErrHandler:
 End Sub
 
 Public Sub HandleEventoInfo(ByVal UserIndex As Integer)
-    'Author: Pablo Mercavides
     On Error GoTo HandleEventoInfo_Err
     With UserList(UserIndex)
         If EventoActivo Then
-            Call WriteLocaleMsg(UserIndex, MSG_TIEMPO_RESTANTE_MINUTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "Â¬" & TiempoRestanteEvento) 'Msg1615=Â¬1. Tiempo restante: Â¬2 minuto(s).
+            Call WriteLocaleMsg(UserIndex, MSG_TIEMPO_RESTANTE_MINUTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "¬" & TiempoRestanteEvento) 'Msg1615=¬1. Tiempo restante: ¬2 minuto(s).
         Else
-            ' Msg729=Eventos> Actualmente no hay ningÃºn evento en curso.
+            ' Msg729=Eventos> Actualmente no hay ningún evento en curso.
             Call WriteLocaleMsg(UserIndex, MSG_NO_EVENTOS_ACTUALMENTE_HAY_NINGUN_EVENTO_CURSO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
         End If
         Dim i           As Byte
@@ -3582,9 +3513,9 @@ Public Sub HandleEventoInfo(ByVal UserIndex As Integer)
             Next i
         End If
         If encontre Then
-            Call WriteLocaleMsg(UserIndex, MSG_EVENTOS_PROXIMO_EVENTO_INICIARA_HORAS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "Â¬" & HoraProximo)  ' Msg1518=Eventos> El proximo evento Â¬1 iniciara a las Â¬2:00 horas.
+            Call WriteLocaleMsg(UserIndex, MSG_EVENTOS_PROXIMO_EVENTO_INICIARA_HORAS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "¬" & HoraProximo)  ' Msg1518=Eventos> El proximo evento ¬1 iniciara a las ¬2:00 horas.
         Else
-            ' Msg730=Eventos> No hay eventos prÃ³ximos.
+            ' Msg730=Eventos> No hay eventos próximos.
             Call WriteLocaleMsg(UserIndex, MSG_NO_EVENTOS_HAY_EVENTOS_PROXIMOS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
         End If
     End With
@@ -3620,7 +3551,7 @@ Public Sub HandleCrearEvento(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_HAY_EVENTO_CURSO_FINALICELO_FINEVENTO_PRIMERO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
             End If
         Else
-            ' Msg733=Servidor Â» Solo Administradores pueder crear estos eventos.
+            ' Msg733=Servidor » Solo Administradores pueder crear estos eventos.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_SOLO_ADMINISTRADORES_PUEDER_CREAR_EVENTOS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
         End If
     End With
@@ -3642,7 +3573,7 @@ Public Sub HandleBanTemporal(ByVal UserIndex As Integer)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios)) Then
             Call Admin.BanTemporal(username, dias, Reason, UserList(UserIndex).name)
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With
@@ -3773,8 +3704,8 @@ Public Sub HandleBusquedaTesoro(ByVal UserIndex As Integer)
                         Call PerderTesoro
                     Else
                         If BusquedaTesoroActiva Then
-                            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TREASURE_EVENT_ALREADY_ACTIVE_MAP_HINT, GetMapName(TesoroNumMapa) & "Â¬" & TesoroNumMapa, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA_TESORO_ENCUENTRA_1519, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1519=Ya hay una busqueda del tesoro activa. El tesoro se encuentra en: Â¬1-Â¬2-Â¬3
+                            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TREASURE_EVENT_ALREADY_ACTIVE_MAP_HINT, GetMapName(TesoroNumMapa) & "¬" & TesoroNumMapa, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA_TESORO_ENCUENTRA_1519, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1519=Ya hay una busqueda del tesoro activa. El tesoro se encuentra en: ¬1-¬2-¬3
                         Else
                             Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) ' Msg734=Ya hay una busqueda del tesoro activa.
                         End If
@@ -3784,8 +3715,8 @@ Public Sub HandleBusquedaTesoro(ByVal UserIndex As Integer)
                         Call PerderRegalo
                     Else
                         If BusquedaRegaloActiva Then
-                            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_MAGIC_ITEM_EVENT_ALREADY_ACTIVE_MAP_HINT, GetMapName(RegaloNumMapa) & "Â¬" & RegaloNumMapa, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA_TESORO_ENCUENTRA_1520, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1520=Ya hay una busqueda del tesoro activa. El tesoro se encuentra en: Â¬1-Â¬2-Â¬3
+                            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_MAGIC_ITEM_EVENT_ALREADY_ACTIVE_MAP_HINT, GetMapName(RegaloNumMapa) & "¬" & RegaloNumMapa, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA_TESORO_ENCUENTRA_1520, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1520=Ya hay una busqueda del tesoro activa. El tesoro se encuentra en: ¬1-¬2-¬3
                         Else
                             Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) ' Msg734=Ya hay una busqueda del tesoro activa.
                         End If
@@ -3801,14 +3732,14 @@ Public Sub HandleBusquedaTesoro(ByVal UserIndex As Integer)
                     Else
                         If BusquedaNpcActiva Then
                             Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_NPC_EVENT_ALREADY_ACTIVE_MAP_HINT, NpcList(npc_index_evento).pos.Map, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
-                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_NPC_ACTIVO_TESORO_ENCUENTRA_1521, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1521=Ya hay una busqueda de npc activo. El tesoro se encuentra en: Â¬1-Â¬2-Â¬3
+                            Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_NPC_ACTIVO_TESORO_ENCUENTRA_1521, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)  ' Msg1521=Ya hay una busqueda de npc activo. El tesoro se encuentra en: ¬1-¬2-¬3
                         Else
                             Call WriteLocaleMsg(UserIndex, MSG_HAY_BUSQUEDA_TESORO_ACTIVA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) ' Msg734=Ya hay una busqueda del tesoro activa.
                         End If
                     End If
             End Select
         Else
-            Call WriteLocaleMsg(UserIndex, MSG_NO_SERVIDOR_HABILITADO_HACER_EVENTOS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) ' Msg735=Servidor Â» No estas habilitado para hacer Eventos.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_SERVIDOR_HABILITADO_HACER_EVENTOS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) ' Msg735=Servidor » No estas habilitado para hacer Eventos.
         End If
     End With
     Exit Sub
@@ -3827,10 +3758,9 @@ End Sub
 
 Public Sub HandleFinEvento(ByVal UserIndex As Integer)
     On Error GoTo HandleDenounce_Err
-    'Author: Juan MartÃ­n Sotuyo Dodero (Maraxus)
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.User Or e_PlayerType.Consejero Or e_PlayerType.RoleMaster)) Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
@@ -3853,19 +3783,19 @@ Public Sub HandleCreateEvent(ByVal UserIndex As Integer)
         name = reader.ReadString8()
         If LenB(name) = 0 Then Exit Sub
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) = 0 Then
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             Exit Sub
         End If
         Select Case UCase$(name)
             Case "INVASION BANDER"
                 Call IniciarEvento(TipoEvento.Invasion, 1)
-                Call LogGM(GetUserRealName(UserIndex), "ForzÃ³ el evento InvasiÃ³n en Banderbille.")
+                Call LogGM(GetUserRealName(UserIndex), "Forzó el evento Invasión en Banderbille.")
             Case "INVASION CARCEL"
                 Call IniciarEvento(TipoEvento.Invasion, 2)
-                Call LogGM(GetUserRealName(UserIndex), "ForzÃ³ el evento InvasiÃ³n en Carcel.")
+                Call LogGM(GetUserRealName(UserIndex), "Forzó el evento Invasión en Carcel.")
             Case Else
-                Call WriteLocaleMsg(UserIndex, MSG_NO_EXISTE_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, name) 'Msg1616=No existe el evento "Â¬1".
+                Call WriteLocaleMsg(UserIndex, MSG_NO_EXISTE_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, name) 'Msg1616=No existe el evento "¬1".
         End Select
     End With
     Exit Sub
@@ -3905,7 +3835,7 @@ End Sub
 Public Sub HandleCancelarEvento(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
     If (UserList(UserIndex).flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios)) = 0 Then
-        'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+        'Msg528=Servidor » Comando deshabilitado para tu cargo.
         Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         Exit Sub
     End If
@@ -3933,7 +3863,7 @@ Public Sub HandleEventoFaccionario(ByVal UserIndex As Integer)
     On Error GoTo HandleEventoFaccionario_Err:
     If (UserList(UserIndex).flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) Then
         EnEventoFaccionario = Not EnEventoFaccionario
-        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_EVENTO_FACCIONARIO, IIf(EnEventoFaccionario, "iniciado", "finalizado"), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) ' Msg1837=Servidor Â» Se ha Â¬1 el evento faccionario.
+        Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_EVENTO_FACCIONARIO, IIf(EnEventoFaccionario, "iniciado", "finalizado"), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) ' Msg1837=Servidor » Se ha ¬1 el evento faccionario.
     End If
     Exit Sub
 HandleEventoFaccionario_Err:
@@ -3973,11 +3903,11 @@ Public Sub HandleLobbyCommand(ByVal UserIndex As Integer)
     With UserList(UserIndex)
         If .flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios) Then
             If Not HandleRemoteLobbyCommand(Command, Params, UserIndex, GlobalLobbyIndex) Then
-                'Msg1005= Servidor Â» No se pudo procesar el comando.
+                'Msg1005= Servidor » No se pudo procesar el comando.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_SERVIDOR_PUDO_PROCESAR_COMANDO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
             End If
         Else
-            'Msg528=Servidor Â» Comando deshabilitado para tu cargo.
+            'Msg528=Servidor » Comando deshabilitado para tu cargo.
             Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
         End If
     End With

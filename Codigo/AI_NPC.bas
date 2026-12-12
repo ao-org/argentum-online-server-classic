@@ -1210,7 +1210,7 @@ Private Sub HacerCaminata(ByVal NpcIndex As Integer)
                     .CaminataActual = 1
                 End If
             End If
-            ' Si por alguna razÃƒÂ³n estamos en el destino, seguimos con la siguiente caminata
+            ' Si por alguna razón estamos en el destino, seguimos con la siguiente caminata
         Else
             .CaminataActual = .CaminataActual + 1
             ' Si pasamos el ultimo, volvemos al primero
