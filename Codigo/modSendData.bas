@@ -853,7 +853,7 @@ Public Sub SendToAreaByPos(ByVal Map As Integer, ByVal AreaX As Integer, ByVal A
         End If
     Next LoopC
 SendToAreaByPos_Err:
-    Call Buffer.Clear
+    If Not buffer Is Nothing Then Call buffer.Clear
     If (Err.Number <> 0) Then
         Call TraceError(Err.Number, Err.Description, "modSendData.SendToAreaByPos", Erl)
     End If

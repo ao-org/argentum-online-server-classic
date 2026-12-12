@@ -1310,7 +1310,7 @@ Public Const PERCENT_BASE                As Integer = 100
 Public Const MAX_MENSAJES_FORO   As Byte = 35
 Public Const MAXUSERHECHIZOS     As Byte = 40
 
-
+Public Const TRANSPORT_INDEX_NONE As Integer = -1
 
 ' La utilidad de esto es casi nula, sólo se revisa si fue a la cabeza...
 Public Enum e_PartesCuerpo
