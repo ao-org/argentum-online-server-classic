@@ -1149,13 +1149,13 @@ Private Sub Automatic_Event_Timer()
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Lunes")
         Case 3 'martes
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Martes")
-        Case 4 'miÃ©rcoles
+        Case 4 'miércoles
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Miercoles")
         Case 5 'jueves
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Jueves")
         Case 6 'viernes
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Viernes")
-        Case 7 'sÃ¡bado
+        Case 7 'sábado
             EventOfTheDay = SvrConfig.GetValue("AUTOEVENTDAYCALENDAR_Sabado")
     End Select
     'no hay evento programado para hoy
