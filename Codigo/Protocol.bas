@@ -5629,21 +5629,27 @@ End Sub
 Private Sub HandleAntiMacroMessage(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
     With UserList(UserIndex)
-        Dim username As String
-        Dim mensaje  As String
-        Dim tUser    As t_UserReference
+        Dim username  As String
+        Dim messageId As Integer
+        Dim targetName As String
+        Dim tUser     As t_UserReference
         username = reader.ReadString8()
-        mensaje = reader.ReadString8()
         If EsGM(UserIndex) Then
-            If LenB(username) = 0 Or LenB(mensaje) = 0 Then
-                'Msg2173= Utilice /MENSAJEANTIMACRO nick@mensaje
+            If LenB(username) = 0 Then
+                'Msg2173= Utilice /MENSAJEANTIMACRO nick
                 Call WriteLocaleMsg(UserIndex, MSG_USE_MESSAGE_ANTI_MACRO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             Else
                 tUser = NameIndex(username)
                 If IsValidUserRef(tUser) Then
-                    Call LogGM(GetUserRealName(UserIndex), "Registró control anti-macro a " & username & ": " & mensaje)
+                    targetName = GetUserRealName(tUser.ArrayIndex)
+                    messageId = RandomNumber(MSG_ANTI_MACRO_QUESTION_FIRST, MSG_ANTI_MACRO_QUESTION_LAST)
+                    Call WriteLocaleMsg(tUser.ArrayIndex, messageId, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_CENTINELA, targetName)
+                    Call WriteShowMessageBox(tUser.ArrayIndex, messageId, targetName)
+                    Call WriteLocaleMsg(UserIndex, messageId, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, targetName)
+                    Call LogGM(GetUserRealName(UserIndex), "Registró control anti-macro a " & targetName & " (mensaje " & messageId & ")")
                 Else
-                    Call LogGM(GetUserRealName(UserIndex), "Intentó enviar mensaje anti-macro a " & username & " pero el usuario no está conectado o no es válido. Mensaje: " & mensaje)
+                    Call WriteLocaleMsg(UserIndex, MSG_ANTI_MACRO_USER_OFFLINE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
+                    Call LogGM(GetUserRealName(UserIndex), "Intentó enviar mensaje anti-macro a " & username & " pero el usuario no está conectado o no es válido.")
                 End If
             End If
         End If
