@@ -1610,3 +1610,6 @@ Public Const MSG_BLOOD_DUEL_ELO_WON   As Integer = 2394
 Public Const MSG_BLOOD_DUEL_ELO_LOST  As Integer = 2395
 Public Const MSG_USER_ELO             As Integer = 2396
 
+Public Const MSG_ANTI_MACRO_QUESTION_FIRST As Integer = 2397
+Public Const MSG_ANTI_MACRO_QUESTION_LAST  As Integer = 2411
+Public Const MSG_ANTI_MACRO_USER_OFFLINE   As Integer = 2412
