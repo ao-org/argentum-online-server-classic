@@ -4386,7 +4386,9 @@ Private Sub HandleGuildKickMember(ByVal UserIndex As Integer)
             Dim expulsado As t_UserReference
             expulsado = NameIndex(username)
             'Msg1152= Has sido expulsado del clan.
-            Call WriteLocaleMsg(expulsado.ArrayIndex, MSG_HAS_SIDO_EXPULSADO_DEL_CLAN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            If IsValidUserRef(expulsado) Then
+                Call WriteLocaleMsg(expulsado.ArrayIndex, MSG_HAS_SIDO_EXPULSADO_DEL_CLAN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            End If
             Call SendData(SendTarget.ToGuildMembers, GuildIndex, PrepareMessageLocaleMsg(MSG_EXPULSADO_CLAN, username, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) ' Msg1810=¬1 fue expulsado del clan.
             Call SendData(SendTarget.ToGuildMembers, GuildIndex, PrepareMessagePlayWave(45, NO_3D_SOUND, NO_3D_SOUND))
         Else
@@ -6360,7 +6362,11 @@ Public Sub HandleRemoveCharFromGuild(ByVal UserIndex As Integer)
         username = reader.ReadString8()
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.RoleMaster)) Then
             Call LogGM(GetUserRealName(UserIndex), "/RAJARCLAN " & username)
-            GuildIndex = modGuilds.m_EcharMiembroDeClan(UserIndex, username)
+            Dim CharId As Long
+            CharId = GetCharacterIdWithName(username)
+            If CharId > 0 Then
+                GuildIndex = modGuilds.m_EcharMiembroDeClan(UserIndex, CharId)
+            End If
             If GuildIndex = 0 Then
                 'Msg1224= No pertenece a ningún clan o es fundador.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_PERTENECE_NINGUN_CLAN_FUNDADOR, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
