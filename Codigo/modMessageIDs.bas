@@ -1613,3 +1613,8 @@ Public Const MSG_USER_ELO             As Integer = 2396
 Public Const MSG_ANTI_MACRO_QUESTION_FIRST As Integer = 2397
 Public Const MSG_ANTI_MACRO_QUESTION_LAST  As Integer = 2411
 Public Const MSG_ANTI_MACRO_USER_OFFLINE   As Integer = 2412
+
+Public Const MSG_SKIN_REMOVE_ONLY_SAFE_ZONE As Integer = 2416
+Public Const MSG_SKIN_REMOVE_NOT_WHILE_DEAD As Integer = 2417
+Public Const MSG_SKIN_REMOVE_NOT_EQUIPPED   As Integer = 2418
+Public Const MSG_SKIN_REMOVED_SUCCESSFULLY  As Integer = 2419

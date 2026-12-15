@@ -8594,9 +8594,8 @@ Private Sub HandleDeleteItem(ByVal UserIndex As Integer)
                 Exit Sub
             End If
         Else
-            'Msg2255= Funcion deshabilitada momentaneamente / Function disabled temporarily.
-            Call WriteLocaleMsg(UserIndex, MSG_SKIN_DELETE_DISABLED_TEMP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-            Exit Sub
+            If Not IntervalAllowsSkinEquip(UserIndex) Then Exit Sub
+            Call ReturnSkinToInventory(UserIndex, Slot)
         End If
     End With
 

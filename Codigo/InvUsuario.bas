@@ -521,6 +521,96 @@ MeterItemEnInventario_Err:
     Call TraceError(Err.Number, Err.Description, "InvUsuario.MeterItemEnInventario", Erl)
 End Function
 
+Public Function GetBaseInventorySlotForItem(ByVal UserIndex As Integer, ByVal ObjIndex As Integer, ByVal amount As Long) As Integer
+    On Error GoTo GetBaseInventorySlotForItem_Err
+    Dim inventorySlot As Integer
+    Dim firstEmptySlot As Integer
+    GetBaseInventorySlotForItem = 0
+    firstEmptySlot = 0
+    With UserList(UserIndex)
+        For inventorySlot = 1 To MAX_USERINVENTORY_SLOTS
+            If .invent.Object(inventorySlot).ObjIndex = ObjIndex Then
+                If .invent.Object(inventorySlot).amount + amount <= GetMaxInvOBJ() Then
+                    GetBaseInventorySlotForItem = inventorySlot
+                    Exit Function
+                End If
+            ElseIf .invent.Object(inventorySlot).ObjIndex = 0 And firstEmptySlot = 0 Then
+                firstEmptySlot = inventorySlot
+            End If
+        Next inventorySlot
+    End With
+    GetBaseInventorySlotForItem = firstEmptySlot
+    Exit Function
+GetBaseInventorySlotForItem_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.GetBaseInventorySlotForItem", Erl)
+End Function
+
+Public Sub ReturnSkinToInventory(ByVal UserIndex As Integer, ByVal Slot As Byte)
+    On Error GoTo ReturnSkinToInventory_Err
+    Dim skinObjIndex  As Integer
+    Dim skinObjType   As e_OBJType
+    Dim inventorySlot As Integer
+
+    If Slot < 1 Or Slot > MAX_SKINSINVENTORY_SLOTS Then Exit Sub
+
+    With UserList(UserIndex)
+        If .Id <= 0 Then Exit Sub
+        skinObjIndex = .Invent_Skins.Object(Slot).ObjIndex
+        If skinObjIndex <= 0 Or .Invent_Skins.Object(Slot).Deleted Then Exit Sub
+
+        If MapInfo(.pos.Map).Seguro = 0 Or EsMapaEvento(.pos.Map) Then
+            'Msg2416= Solo puedes retirar skins en zona segura.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_ONLY_SAFE_ZONE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If .flags.Muerto = 1 Then
+            'Msg2417= No puedes retirar skins estando muerto.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_NOT_WHILE_DEAD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        If .Invent_Skins.Object(Slot).Equipped Then
+            'Msg2418= No puedes retirar un skin estando equipado.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_NOT_EQUIPPED, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+
+        inventorySlot = GetBaseInventorySlotForItem(UserIndex, skinObjIndex, SKIN_RETURNED_ITEM_AMOUNT)
+        If inventorySlot = 0 Then
+            Call WriteLocaleMsg(UserIndex, MsgInventoryIsFull, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+
+        skinObjType = ObjData(skinObjIndex).OBJType
+
+        'Primero se borra en la base: si algo falla despues, se pierde el objeto pero nunca se duplica.
+        Call Execute("DELETE FROM inventory_item_skins WHERE user_id = ? AND skin_id = ?;", .Id, skinObjIndex)
+
+        .Invent_Skins.Object(Slot).ObjIndex = 0
+        .Invent_Skins.Object(Slot).Equipped = False
+        .Invent_Skins.Object(Slot).Type = 0
+        .Invent_Skins.Object(Slot).Deleted = False
+        Call WriteChangeSkinSlot(UserIndex, skinObjType, Slot)
+
+        If .invent.Object(inventorySlot).ObjIndex = 0 Then
+            .invent.Object(inventorySlot).ObjIndex = skinObjIndex
+            .invent.Object(inventorySlot).amount = SKIN_RETURNED_ITEM_AMOUNT
+            .invent.Object(inventorySlot).Equipped = 0
+            .invent.Object(inventorySlot).elementalTags = 0
+            .invent.NroItems = .invent.NroItems + 1
+        Else
+            .invent.Object(inventorySlot).amount = .invent.Object(inventorySlot).amount + SKIN_RETURNED_ITEM_AMOUNT
+        End If
+        .flags.ModificoInventario = True
+        Call UpdateUserInv(False, UserIndex, inventorySlot)
+
+        'Msg2419= Skin retirado correctamente.
+        Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVED_SUCCESSFULLY, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+    End With
+    Exit Sub
+ReturnSkinToInventory_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.ReturnSkinToInventory", Erl)
+End Sub
+
 Function HayLugarEnInventario(ByVal UserIndex As Integer, ByVal TargetItemIndex As Integer, ByVal ItemCount) As Boolean
     On Error GoTo HayLugarEnInventario_err
     Dim x    As Integer
@@ -3861,10 +3951,9 @@ Dim i                           As Byte
             If .Invent_Skins.Object(i).ObjIndex = 0 Or .Invent_Skins.Object(i).Deleted Then
                 .Invent_Skins.Object(i).ObjIndex = SkinIndex
                 .Invent_Skins.Object(i).Equipped = False
-                If Not .Invent_Skins.Object(i).Deleted Then
-                    .Invent_Skins.count = .Invent_Skins.count + 1
-                Else
-                    .Invent_Skins.Object(i).Deleted = False
+                .Invent_Skins.Object(i).Deleted = False
+                If i > .Invent_Skins.count Then
+                    .Invent_Skins.count = i
                 End If
                 If SkinIndex > 0 Then
                     Call WriteChangeSkinSlot(UserIndex, ObjData(SkinIndex).OBJType, i)
