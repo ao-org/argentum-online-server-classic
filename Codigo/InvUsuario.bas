@@ -559,18 +559,18 @@ Public Sub ReturnSkinToInventory(ByVal UserIndex As Integer, ByVal Slot As Byte)
         If skinObjIndex <= 0 Or .Invent_Skins.Object(Slot).Deleted Then Exit Sub
 
         If MapInfo(.pos.Map).Seguro = 0 Or EsMapaEvento(.pos.Map) Then
-            'Msg1285= Solo puedes eliminar items en zona segura.
-            Call WriteLocaleMsg(UserIndex, MSG_SOLO_PUEDES_ELIMINAR_ITEMS_ZONA_SEGURA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            'Msg2416= Solo puedes retirar skins en zona segura.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_ONLY_SAFE_ZONE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
         If .flags.Muerto = 1 Then
-            'Msg1286= No puede eliminar items cuando estas muerto.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDE_ELIMINAR_ITEMS_CUANDO_MUERTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            'Msg2417= No puedes retirar skins estando muerto.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_NOT_WHILE_DEAD, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
         If .Invent_Skins.Object(Slot).Equipped Then
-            'Msg1288= No puedes eliminar un objeto estando equipado.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_ELIMINAR_OBJETO_ESTANDO_EQUIPADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            'Msg2418= No puedes retirar un skin estando equipado.
+            Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVE_NOT_EQUIPPED, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
 
@@ -603,8 +603,8 @@ Public Sub ReturnSkinToInventory(ByVal UserIndex As Integer, ByVal Slot As Byte)
         .flags.ModificoInventario = True
         Call UpdateUserInv(False, UserIndex, inventorySlot)
 
-        'Msg1287= Objeto eliminado correctamente.
-        Call WriteLocaleMsg(UserIndex, MSG_OBJETO_ELIMINADO_CORRECTAMENTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        'Msg2419= Skin retirado correctamente.
+        Call WriteLocaleMsg(UserIndex, MSG_SKIN_REMOVED_SUCCESSFULLY, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
     End With
     Exit Sub
 ReturnSkinToInventory_Err:
