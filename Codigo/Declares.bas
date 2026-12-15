@@ -1574,6 +1574,7 @@ Public Const MAX_INVENTORY_SLOTS     As Byte = 42
 Public Const MAX_SKINSINVENTORY_SLOTS As Byte = 66
 Public Const MAX_SKINSSPELLS_SLOTS    As Integer = 350
 Public Const SKIN_EQUIP_INTERVAL_MS   As Long = 500
+Public Const SKIN_RETURNED_ITEM_AMOUNT As Integer = 1
 
 Public Const COMPANION_FLAG_FLYING As Byte = 1
 
