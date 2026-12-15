@@ -145,7 +145,7 @@ Public Function m_EcharMiembroDeClan(ByVal Expulsador As Integer, ByVal ExpellUs
                 If m_EsGuildLeader(ExpellUserId, GI) Then guilds(GI).SetLeader (guilds(GI).Fundador)
                 Call guilds(GI).DesConectarMiembro(UserReference.ArrayIndex)
                 Call guilds(GI).ExpulsarMiembro(ExpellUserId)
-                Call LogClanes(ExpelledName & " ha sido expulsado de " & guilds(GI).GuildName & " Expulsador = " & Expulsador)
+                Call LogClanes(ExpelledName & " ha sido expulsado de " & guilds(GI).GuildName & " Expulsador = " & GetUserRealName(Expulsador))
                 UserList(UserReference.ArrayIndex).GuildIndex = 0
                 Map = UserList(UserReference.ArrayIndex).pos.Map
                 If MapInfo(Map).SoloClanes And MapInfo(Map).Salida.Map <> 0 Then
@@ -168,7 +168,7 @@ Public Function m_EcharMiembroDeClan(ByVal Expulsador As Integer, ByVal ExpellUs
             If m_PuedeSalirDeClan(ExpellUserId, GI, Expulsador) Then
                 If m_EsGuildLeader(ExpellUserId, GI) Then guilds(GI).SetLeader (guilds(GI).Fundador)
                 Call guilds(GI).ExpulsarMiembro(ExpellUserId)
-                Call LogClanes(ExpelledName & " ha sido expulsado de " & guilds(GI).GuildName & " Expulsador = " & Expulsador)
+                Call LogClanes(ExpelledName & " ha sido expulsado de " & guilds(GI).GuildName & " Expulsador = " & GetUserRealName(Expulsador))
                 Map = GetMapDatabase(ExpelledName)
                 If MapInfo(Map).SoloClanes And MapInfo(Map).Salida.Map <> 0 Then
                     Call SetPositionDatabase(ExpelledName, MapInfo(Map).Salida.Map, MapInfo(Map).Salida.x, MapInfo(Map).Salida.y)
@@ -756,8 +756,12 @@ Public Function a_RechazarAspirante(ByVal UserIndex As Integer, ByRef nombre As 
         refError = 2035 'No perteneces a ningún clan.
         Exit Function
     End If
+    If Not m_EsGuildLeader(UserList(UserIndex).Id, GI) Then
+        refError = 2012 'No eres el líder de tu clan.
+        Exit Function
+    End If
     Call guilds(GI).RetirarAspirante(nombre)
-    refError = 2036 'Fue rechazada tu solicitud de ingreso a ¬1.
+    refError = 2036 & "¬" & guilds(GI).GuildName 'Fue rechazada tu solicitud de ingreso a ¬1.
     a_RechazarAspirante = True
     Exit Function
 a_RechazarAspirante_Err:
@@ -978,6 +982,30 @@ Public Function a_AceptarAspirante(ByVal UserIndex As Integer, ByRef Aspirante A
 a_AceptarAspirante_Err:
     Call TraceError(Err.Number, Err.Description, "modGuilds.a_AceptarAspirante", Erl)
 End Function
+
+Public Sub WriteGuildErrorMsg(ByVal UserIndex As Integer, ByVal errorStr As String)
+    On Error GoTo WriteGuildErrorMsg_Err
+    Dim separatorPos As Long
+    Dim messageId    As Integer
+    Dim messageExtra As String
+    If LenB(errorStr) = 0 Then Exit Sub
+    separatorPos = InStr(1, errorStr, Chr$(172))
+    If separatorPos > 0 Then
+        messageId = CInt(val(Left$(errorStr, separatorPos - 1)))
+        messageExtra = mid$(errorStr, separatorPos + 1)
+    Else
+        messageId = CInt(val(errorStr))
+        messageExtra = vbNullString
+    End If
+    If messageId <= 0 Then
+        Call WriteConsoleMsg(UserIndex, errorStr, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+        Exit Sub
+    End If
+    Call WriteLocaleMsg(UserIndex, messageId, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, messageExtra)
+    Exit Sub
+WriteGuildErrorMsg_Err:
+    Call TraceError(Err.Number, Err.Description, "modGuilds.WriteGuildErrorMsg", Erl)
+End Sub
 
 Public Function GuildName(ByVal GuildIndex As Integer) As String
     On Error GoTo GuildName_Err

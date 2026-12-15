@@ -4330,7 +4330,7 @@ Private Sub HandleGuildAcceptNewMember(ByVal UserIndex As Integer)
             End If
         Else
             If Not modGuilds.a_AceptarAspirante(UserIndex, username, errorStr) Then
-                Call WriteConsoleMsg(UserIndex, errorStr, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+                Call modGuilds.WriteGuildErrorMsg(UserIndex, errorStr)
             Else
                 Call SendData(SendTarget.ToGuildMembers, .GuildIndex, PrepareMessageLocaleMsg(MSG_SIDO_ACEPTADO_MIEMBRO_CLAN, username, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) ' Msg1809=[¬1] ha sido aceptado como miembro del clan.
             End If
@@ -4355,11 +4355,14 @@ Private Sub HandleGuildRejectNewMember(ByVal UserIndex As Integer)
         username = reader.ReadString8()
         Reason = reader.ReadString8()
         If Not modGuilds.a_RechazarAspirante(UserIndex, username, errorStr) Then
-            Call WriteConsoleMsg(UserIndex, errorStr, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+            Call modGuilds.WriteGuildErrorMsg(UserIndex, errorStr)
         Else
             tUser = NameIndex(username)
             If IsValidUserRef(tUser) Then
-                Call WriteConsoleMsg(tUser.ArrayIndex, errorStr & " : " & Reason, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+                Call modGuilds.WriteGuildErrorMsg(tUser.ArrayIndex, errorStr)
+                If LenB(Reason) > 0 Then
+                    Call WriteConsoleMsg(tUser.ArrayIndex, Reason, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+                End If
             Else
                 'hay que grabar en el char su rechazo
                 Call modGuilds.a_RechazarAspiranteChar(username, .GuildIndex, Reason)
@@ -4368,7 +4371,7 @@ Private Sub HandleGuildRejectNewMember(ByVal UserIndex As Integer)
     End With
     Exit Sub
 ErrHandler:
-    Call TraceError(Err.Number, Err.Description, "Protocol.HandleGuildAcceptNewMember", Erl)
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleGuildRejectNewMember", Erl)
 End Sub
 
 ''
@@ -4391,7 +4394,9 @@ Private Sub HandleGuildKickMember(ByVal UserIndex As Integer)
             Dim expulsado As t_UserReference
             expulsado = NameIndex(username)
             'Msg1152= Has sido expulsado del clan.
-            Call WriteLocaleMsg(expulsado.ArrayIndex, MSG_HAS_SIDO_EXPULSADO_DEL_CLAN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            If IsValidUserRef(expulsado) Then
+                Call WriteLocaleMsg(expulsado.ArrayIndex, MSG_HAS_SIDO_EXPULSADO_DEL_CLAN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            End If
             Call SendData(SendTarget.ToGuildMembers, GuildIndex, PrepareMessageLocaleMsg(MSG_EXPULSADO_CLAN, username, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) ' Msg1810=¬1 fue expulsado del clan.
             Call SendData(SendTarget.ToGuildMembers, GuildIndex, PrepareMessagePlayWave(45, NO_3D_SOUND, NO_3D_SOUND))
         Else
@@ -6365,7 +6370,11 @@ Public Sub HandleRemoveCharFromGuild(ByVal UserIndex As Integer)
         username = reader.ReadString8()
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.RoleMaster)) Then
             Call LogGM(GetUserRealName(UserIndex), "/RAJARCLAN " & username)
-            GuildIndex = modGuilds.m_EcharMiembroDeClan(UserIndex, username)
+            Dim CharId As Long
+            CharId = GetCharacterIdWithName(username)
+            If CharId > 0 Then
+                GuildIndex = modGuilds.m_EcharMiembroDeClan(UserIndex, CharId)
+            End If
             If GuildIndex = 0 Then
                 'Msg1224= No pertenece a ningún clan o es fundador.
                 Call WriteLocaleMsg(UserIndex, MSG_NO_PERTENECE_NINGUN_CLAN_FUNDADOR, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
@@ -8599,9 +8608,8 @@ Private Sub HandleDeleteItem(ByVal UserIndex As Integer)
                 Exit Sub
             End If
         Else
-            'Msg2255= Funcion deshabilitada momentaneamente / Function disabled temporarily.
-            Call WriteLocaleMsg(UserIndex, MSG_SKIN_DELETE_DISABLED_TEMP, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-            Exit Sub
+            If Not IntervalAllowsSkinEquip(UserIndex) Then Exit Sub
+            Call ReturnSkinToInventory(UserIndex, Slot)
         End If
     End With
 
