@@ -555,8 +555,12 @@ Private Sub StartChallengeFight(ByVal Sala As Integer, ByRef Players() As t_User
                 Call WriteUpdateGold(playerIndex)
                 Call WriteLocaleMsg(playerIndex, MSG_OTORGAS_MONEDAS_ORO_POZO_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, betStr) ' Msg1966=Otorgas ¬1 monedas de oro al pozo del reto.
             End If
-            Call WriteLocaleMsg(playerIndex, MSG_COMENZADO_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString) ' Msg1967=¡Ha comenzado el reto!
-            If Origin <> e_ChallengeOrigin.ChallengeOriginBloodDuel Then
+            If Origin = e_ChallengeOrigin.ChallengeOriginTournament Then
+                Call WriteLocaleMsg(PlayerIndex, MSG_TOURNAMENT_YOUR_FIGHT_STARTS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(Rules.MaxRounds)) ' Msg2413=¡Comienza tu combate! Al mejor de ¬1.
+            Else
+                Call WriteLocaleMsg(PlayerIndex, MSG_COMENZADO_RETO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString) ' Msg1967=¡Ha comenzado el reto!
+            End If
+            If Origin = e_ChallengeOrigin.ChallengeOriginNormal Then
                 Call WriteLocaleMsg(playerIndex, MSG_ADMITIR_DERROTA_ESCRIBE_ABANDONAR, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, vbNullString) ' Msg1968=Para admitir la derrota escribe /ABANDONAR.
             End If
         Next
@@ -623,11 +627,16 @@ Private Sub iniciarRonda(ByVal Sala As Integer)
     On Error GoTo iniciarRonda_Err
     Dim indiceJugador As Integer
     Dim tUser         As t_UserReference
+    ' Los lados se intercambian en cada ronda: el rival puede seguir parado en el punto de inicio
+    Call ClearChallengeStartTiles(Sala)
     With Retos.Salas(Sala)
         For indiceJugador = 0 To UBound(.Jugadores)
             tUser = .Jugadores(indiceJugador)
             If IsValidUserRef(tUser) Then
                 Call RevivirYLimpiar(tUser.ArrayIndex)
+                If .Origin = e_ChallengeOrigin.ChallengeOriginTournament Then
+                    Call RestorePlayerVitals(tUser.ArrayIndex)
+                End If
                 ' Usando el número de ronda y el índice, decidimos el lado al que corresponde
                 If (.Ronda + indiceJugador) Mod 2 = 1 Then
                     Call WarpToLegalPos(tUser.ArrayIndex, .PosIzquierda.Map, .PosIzquierda.x, .PosIzquierda.y, True)
@@ -638,13 +647,43 @@ Private Sub iniciarRonda(ByVal Sala As Integer)
                     UserList(tUser.ArrayIndex).Counters.CuentaRegresiva = Retos.TiempoConteo
                     Call WriteStopped(tUser.ArrayIndex, True)
                 End If
-                Call WriteLocaleMsg(tUser.ArrayIndex, MSG_COMIENZA_RONDA_N, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, .Ronda) ' Msg1969=Comienza la ronda Nº¬1
+                ' En el torneo, la primera ronda ya se anuncia con MSG_TOURNAMENT_YOUR_FIGHT_STARTS
+                If .Origin <> e_ChallengeOrigin.ChallengeOriginTournament Or .Ronda > 1 Then
+                    Call WriteLocaleMsg(tUser.ArrayIndex, MSG_COMIENZA_RONDA_N, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, .Ronda) ' Msg1969=Comienza la ronda ¬1.
+                End If
             End If
         Next
     End With
     Exit Sub
 iniciarRonda_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.iniciarRonda", Erl)
+End Sub
+
+' Corre a una casilla vecina a los jugadores de la sala parados en un punto de inicio
+Private Sub ClearChallengeStartTiles(ByVal Sala As Integer)
+    On Error GoTo ClearChallengeStartTiles_Err
+    Dim playerSlot   As Integer
+    Dim PlayerIndex  As Integer
+    Dim playerPos    As t_WorldPos
+    Dim isOnLeftPos  As Boolean
+    Dim isOnRightPos As Boolean
+    With Retos.Salas(Sala)
+        For playerSlot = 0 To UBound(.Jugadores)
+            If IsValidUserRef(.Jugadores(playerSlot)) Then
+                PlayerIndex = .Jugadores(playerSlot).ArrayIndex
+                playerPos = UserList(PlayerIndex).pos
+                isOnLeftPos = (playerPos.Map = .PosIzquierda.Map And playerPos.x = .PosIzquierda.x And playerPos.y = .PosIzquierda.y)
+                isOnRightPos = (playerPos.Map = .PosDerecha.Map And playerPos.x = .PosDerecha.x And playerPos.y = .PosDerecha.y)
+                If isOnLeftPos Or isOnRightPos Then
+                    ' Su propia casilla cuenta como ocupada, así que WarpToLegalPos lo deja en una vecina
+                    Call WarpToLegalPos(PlayerIndex, playerPos.Map, playerPos.x, playerPos.y, False)
+                End If
+            End If
+        Next
+    End With
+    Exit Sub
+ClearChallengeStartTiles_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ClearChallengeStartTiles", Erl)
 End Sub
 
 Public Sub MuereEnReto(ByVal UserIndex As Integer)
@@ -667,7 +706,12 @@ End Sub
 Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoReto)
     On Error GoTo ProcesarRondaGanada_Err
     Dim indiceJugador As Integer
-    Dim nombres       As String
+    Dim leftNames     As String
+    Dim rightNames    As String
+    Dim winnerNames   As String
+    Dim leftWins      As Integer
+    Dim rightWins     As Integer
+    Dim scoreText     As String
     With Retos.Salas(Sala)
         If Equipo = e_EquipoReto.Derecha Then
             .Puntaje = .Puntaje + 1
@@ -683,11 +727,20 @@ Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoR
             Exit Sub
         End If
         .Ronda = .Ronda + 1
-        nombres = ArmarNombresEquipo(Sala, Equipo)
+        leftNames = ArmarNombresEquipo(Sala, e_EquipoReto.Izquierda)
+        rightNames = ArmarNombresEquipo(Sala, e_EquipoReto.Derecha)
+        If Equipo = e_EquipoReto.Izquierda Then
+            winnerNames = leftNames
+        Else
+            winnerNames = rightNames
+        End If
+        ' Puntaje = victorias de la derecha menos victorias de la izquierda
+        leftWins = (.RoundsPlayed - .Puntaje) \ 2
+        rightWins = (.RoundsPlayed + .Puntaje) \ 2
+        scoreText = winnerNames & Chr$(172) & leftNames & Chr$(172) & leftWins & Chr$(172) & rightWins & Chr$(172) & rightNames
         For indiceJugador = 0 To UBound(.Jugadores)
             If IsValidUserRef(.Jugadores(indiceJugador)) Then
-                Call WriteLocaleMsg(.Jugadores(indiceJugador).ArrayIndex, MSG_RONDA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, nombres) ' Msg1970=Esta ronda es para ¬1.
-                Call WriteConsoleMsg(.Jugadores(indiceJugador).ArrayIndex, "", e_TextChannel.TEXTCHANNEL_EVENT, 0) ' Dejamos un espacio vertical
+                Call WriteLocaleMsg(.Jugadores(indiceJugador).ArrayIndex, MSG_CHALLENGE_ROUND_SCORE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, scoreText) ' Msg2414=Ronda para ¬1. Marcador: ¬2 ¬3 - ¬4 ¬5.
             End If
         Next
     End With
@@ -810,6 +863,10 @@ Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
                             UserList(tUser.ArrayIndex).Counters.CuentaRegresiva = SIN_CUENTA_REGRESIVA
                             Call WarpToLegalPos(tUser.ArrayIndex, .PosIzquierda.Map, .PosIzquierda.x, .PosIzquierda.y, True)
                         Else
+                            ' El ganador espera su próximo combate con las barras llenas
+                            If isTournamentFight Then
+                                Call RestorePlayerVitals(tUser.ArrayIndex)
+                            End If
                             Call SacarDeReto(tUser.ArrayIndex)
                             Call DevolverPosAnterior(tUser.ArrayIndex)
                         End If
@@ -1328,6 +1385,29 @@ Private Sub SacarDeReto(ByVal UserIndex As Integer)
 SacarDeReto_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.SacarDeReto", Erl)
 End Sub
+
+' Indica si el usuario está peleando un combate de torneo
+Public Function IsInTournamentFight(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IsInTournamentFight_Err
+    With UserList(UserIndex).flags
+        If Not .EnReto Then Exit Function
+        If .SalaReto <= 0 Then Exit Function
+        IsInTournamentFight = (Retos.Salas(.SalaReto).Origin = e_ChallengeOrigin.ChallengeOriginTournament)
+    End With
+    Exit Function
+IsInTournamentFight_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsInTournamentFight", Erl)
+End Function
+
+' Indica si el usuario está en un combate de torneo con la ronda en curso (sin contar la cuenta regresiva)
+Public Function IsInLiveTournamentRound(ByVal UserIndex As Integer) As Boolean
+    On Error GoTo IsInLiveTournamentRound_Err
+    If Not IsInTournamentFight(UserIndex) Then Exit Function
+    IsInLiveTournamentRound = Not IsInChallengeCountdown(UserIndex)
+    Exit Function
+IsInLiveTournamentRound_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsInLiveTournamentRound", Erl)
+End Function
 
 Private Function ObtenerGanador(ByVal Sala As Integer) As e_EquipoReto
     On Error GoTo ObtenerGanador_Err

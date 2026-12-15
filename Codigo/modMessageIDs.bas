@@ -1613,3 +1613,7 @@ Public Const MSG_USER_ELO             As Integer = 2396
 Public Const MSG_ANTI_MACRO_QUESTION_FIRST As Integer = 2397
 Public Const MSG_ANTI_MACRO_QUESTION_LAST  As Integer = 2411
 Public Const MSG_ANTI_MACRO_USER_OFFLINE   As Integer = 2412
+
+Public Const MSG_TOURNAMENT_YOUR_FIGHT_STARTS  As Integer = 2413
+Public Const MSG_CHALLENGE_ROUND_SCORE         As Integer = 2414
+Public Const MSG_TOURNAMENT_CHAMPION_NO_PRIZE  As Integer = 2415
