@@ -672,9 +672,13 @@ Private Sub FinishTournament(ByVal ChampionEntry As Integer)
     prizeGold = Torneo.TotalCollected - burnedGold
     If IsEntryPresent(ChampionEntry) Then
         championIndex = Torneo.Entries(ChampionEntry).player.ArrayIndex
-        UserList(championIndex).Stats.GLD = UserList(championIndex).Stats.GLD + prizeGold
-        Call WriteUpdateGold(championIndex)
-        Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TOURNAMENT_CHAMPION, Torneo.Entries(ChampionEntry).PlayerName & Chr$(172) & PonerPuntos(prizeGold), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+        If prizeGold > 0 Then
+            UserList(championIndex).Stats.GLD = UserList(championIndex).Stats.GLD + prizeGold
+            Call WriteUpdateGold(championIndex)
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TOURNAMENT_CHAMPION, Torneo.Entries(ChampionEntry).PlayerName & Chr$(172) & PonerPuntos(prizeGold), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+        Else
+            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_TOURNAMENT_CHAMPION_NO_PRIZE, Torneo.Entries(ChampionEntry).PlayerName, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+        End If
         Call ReleaseEntryFromTournament(ChampionEntry)
     Else
         ' Sin campeón: el premio se quema entero
@@ -697,6 +701,7 @@ Private Sub ReleaseEntryFromTournament(ByVal EntryIndex As Integer)
         If Not IsValidUserRef(.player) Then Exit Sub
         PlayerIndex = .player.ArrayIndex
         UserList(PlayerIndex).flags.EnTorneo = False
+        Call RestorePlayerVitals(PlayerIndex)
         ' Vuelve a donde estaba antes del torneo
         If .OriginalPos.Map > 0 Then
             destX = .OriginalPos.x
@@ -708,6 +713,23 @@ Private Sub ReleaseEntryFromTournament(ByVal EntryIndex As Integer)
     Exit Sub
 ReleaseEntryFromTournament_Err:
     Call TraceError(Err.Number, Err.Description, "ModTorneos.ReleaseEntryFromTournament", Erl)
+End Sub
+
+' Deja al jugador con vida, maná y energía llenos
+Public Sub RestorePlayerVitals(ByVal PlayerIndex As Integer)
+    On Error GoTo RestorePlayerVitals_Err
+    With UserList(PlayerIndex)
+        If .flags.Muerto <> 0 Then Exit Sub
+        .Stats.MinHp = .Stats.MaxHp
+        .Stats.MinMAN = .Stats.MaxMAN
+        .Stats.MinSta = .Stats.MaxSta
+    End With
+    Call WriteUpdateHP(PlayerIndex)
+    Call WriteUpdateMana(PlayerIndex)
+    Call WriteUpdateSta(PlayerIndex)
+    Exit Sub
+RestorePlayerVitals_Err:
+    Call TraceError(Err.Number, Err.Description, "ModTorneos.RestorePlayerVitals", Erl)
 End Sub
 
 Private Function IsEntryPresent(ByVal EntryIndex As Integer) As Boolean

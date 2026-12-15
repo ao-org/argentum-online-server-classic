@@ -1784,6 +1784,9 @@ Sub UserDie(ByVal UserIndex As Integer)
     On Error GoTo ErrorHandler
     Dim i  As Long
     Dim aN As Integer
+    Dim keepsEquipment As Boolean
+    ' En un combate de torneo se pierde la ronda, no el equipo puesto
+    keepsEquipment = IsInTournamentFight(UserIndex)
     With UserList(UserIndex)
         Call StopAutoCombat(UserIndex, e_AutoCombatStopReason.e_AutoCombatStopUserDied)
         .Counters.Mimetismo = 0
@@ -1797,9 +1800,11 @@ Sub UserDie(ByVal UserIndex As Integer)
         .Stats.MinSta = 0
         .Stats.shield = 0
         .flags.AtacadoPorUser = 0
-        .flags.incinera = 0
-        .flags.Paraliza = 0
-        .flags.Envenena = 0
+        If Not keepsEquipment Then
+            .flags.incinera = 0
+            .flags.Paraliza = 0
+            .flags.Envenena = 0
+        End If
         .flags.Estupidiza = 0
         .flags.DivineBlood = 0
         Call ClearEffectList(.EffectOverTime, e_EffectType.eAny, True)
@@ -1825,18 +1830,20 @@ Sub UserDie(ByVal UserIndex As Integer)
                 End If
             End If
         End If
-        Call Desequipar(UserIndex, .invent.EquippedArmorSlot)
-        Call Desequipar(UserIndex, .invent.EquippedWeaponSlot)
-        Call Desequipar(UserIndex, .invent.EquippedShieldSlot)
-        Call Desequipar(UserIndex, .invent.EquippedHelmetSlot)
-        Call Desequipar(UserIndex, .invent.EquippedRingAccesorySlot)
+        ' La herramienta se desequipa siempre: RevivirUsuario no la vuelve a dibujar
         Call Desequipar(UserIndex, .invent.EquippedWorkingToolSlot)
-        Call Desequipar(UserIndex, .invent.EquippedSaddleSlot)
-        Call Desequipar(UserIndex, .invent.EquippedMunitionSlot)
-        Call Desequipar(UserIndex, .invent.EquippedAmuletAccesorySlot)
-        Call Desequipar(UserIndex, .invent.EquippedRingAccesorySlot)
-        Call Desequipar(UserIndex, .invent.EquippedCompanionSlot)
-        Call Desequipar(UserIndex, .invent.EquippedBackpackSlot)
+        If Not keepsEquipment Then
+            Call Desequipar(UserIndex, .invent.EquippedArmorSlot)
+            Call Desequipar(UserIndex, .invent.EquippedWeaponSlot)
+            Call Desequipar(UserIndex, .invent.EquippedShieldSlot)
+            Call Desequipar(UserIndex, .invent.EquippedHelmetSlot)
+            Call Desequipar(UserIndex, .invent.EquippedRingAccesorySlot)
+            Call Desequipar(UserIndex, .invent.EquippedSaddleSlot)
+            Call Desequipar(UserIndex, .invent.EquippedMunitionSlot)
+            Call Desequipar(UserIndex, .invent.EquippedAmuletAccesorySlot)
+            Call Desequipar(UserIndex, .invent.EquippedCompanionSlot)
+            Call Desequipar(UserIndex, .invent.EquippedBackpackSlot)
+        End If
         'desequipar montura
         If .flags.Montado > 0 Then
             Call DoMontar(UserIndex, ObjData(.invent.EquippedSaddleObjIndex), .invent.EquippedSaddleSlot, True)

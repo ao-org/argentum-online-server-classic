@@ -202,6 +202,8 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
     Dim performance_timer As Long
     actual_time = GetTickCountRaw()
     performance_timer = actual_time
+    Dim wasInLiveRound As Boolean
+    If UserIndex > 0 Then wasInLiveRound = IsInLiveTournamentRound(UserIndex)
     #If DIRECT_PLAY = 0 Then
         If TicksElapsed(Mapping(ConnectionID).TimeLastReset, actual_time) >= 5000 Then
             Mapping(ConnectionID).TimeLastReset = actual_time
@@ -979,6 +981,12 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
         Call KickConnection(ConnectionID, "extra_bytes", "Protocol.HandleIncomingData", PacketId, PacketName, Mapping(ConnectionID).PacketCount, "extraBytes=" & CStr(reader.GetAvailable()))
         HandleIncomingData = False
         Exit Function
+    End If
+    ' Los hechizos descuentan su costo después de matar: si esta acción cerró la ronda, se llenan las barras al final
+    If wasInLiveRound Then
+        If Not IsInLiveTournamentRound(UserIndex) Then
+            If UserList(UserIndex).flags.UserLogged Then Call RestorePlayerVitals(UserIndex)
+        End If
     End If
     Call PerformTimeLimitCheck(performance_timer, "Protocol handling message " & PacketID_to_string(PacketId), 100)
     HandleIncomingData = True
