@@ -2062,9 +2062,19 @@ Private Sub StartBloodDuel(ByVal DuelIndex As Integer, ByVal FirstUserIndex As I
     Call StartChallengeFight(Sala, challengePlayers, challengeRules, e_ChallengeOrigin.ChallengeOriginBloodDuel, DuelIndex)
     Call ChargeBloodDuelFee(FirstUserIndex)
     Call ChargeBloodDuelFee(SecondUserIndex)
+    Call AnnounceBloodDuel(BloodDuels(DuelIndex).Map, MSG_BLOOD_DUEL_ANNOUNCE_START, UserList(FirstUserIndex).Name, UserList(SecondUserIndex).Name)
     Exit Sub
 StartBloodDuel_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.StartBloodDuel", Erl)
+End Sub
+
+' Anuncia un duelo de sangre solo a los jugadores que están en el mapa de las sangres
+Private Sub AnnounceBloodDuel(ByVal Map As Integer, ByVal messageId As Integer, ByVal firstName As String, ByVal secondName As String)
+    On Error GoTo AnnounceBloodDuel_Err
+    Call SendData(SendTarget.ToMap, Map, PrepareMessageLocaleMsg(messageId, firstName & Chr$(172) & secondName, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+    Exit Sub
+AnnounceBloodDuel_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.AnnounceBloodDuel", Erl)
 End Sub
 
 Private Function BuildBloodDuelChallengeRules() As t_ChallengeRules
@@ -2178,6 +2188,9 @@ Private Sub FinishBloodDuel(ByVal Sala As Integer)
     Dim hasDuelConfig  As Boolean
     Dim winnerPos      As t_WorldPos
     Dim loserPos       As t_WorldPos
+    Dim duelMap        As Integer
+    Dim leftName       As String
+    Dim rightName      As String
     With Retos.Salas(Sala)
         If .Fase <> e_FaseReto.EnJuego Then Exit Sub
         .Fase = e_FaseReto.Finalizando
@@ -2187,7 +2200,10 @@ Private Sub FinishBloodDuel(ByVal Sala As Integer)
         If hasDuelConfig Then
             winnerPos = BloodDuels(DuelIndex).winnerPos
             loserPos = BloodDuels(DuelIndex).loserPos
+            duelMap = BloodDuels(DuelIndex).Map
         End If
+        leftName = ArmarNombresEquipo(Sala, e_EquipoReto.Izquierda)
+        rightName = ArmarNombresEquipo(Sala, e_EquipoReto.Derecha)
         ' Empate solo si se agota el tiempo: ambos vuelven vivos a la posición del ganador
         esEmpate = (.Puntaje = 0)
         ganador = ObtenerGanador(Sala)
@@ -2218,6 +2234,15 @@ Private Sub FinishBloodDuel(ByVal Sala As Integer)
         .Origin = e_ChallengeOrigin.ChallengeOriginNormal
         .OriginIndex = 0
     End With
+    If hasDuelConfig Then
+        If esEmpate Then
+            Call AnnounceBloodDuel(duelMap, MSG_BLOOD_DUEL_ANNOUNCE_DRAW, leftName, rightName)
+        ElseIf ganador = e_EquipoReto.Izquierda Then
+            Call AnnounceBloodDuel(duelMap, MSG_BLOOD_DUEL_ANNOUNCE_RESULT, leftName, rightName)
+        Else
+            Call AnnounceBloodDuel(duelMap, MSG_BLOOD_DUEL_ANNOUNCE_RESULT, rightName, leftName)
+        End If
+    End If
     Call SalaLiberada(Sala)
     Exit Sub
 FinishBloodDuel_Err:
