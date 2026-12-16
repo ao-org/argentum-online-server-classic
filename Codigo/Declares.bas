@@ -225,6 +225,10 @@ Public GlobalFrameTime      As Long
 Public EventoExpMult        As Integer
 Public EventoOroMult        As Integer
 Public CuentaRegresivaTimer As Byte
+Public CountdownMap         As Integer
+Public Const MAX_GM_COUNTDOWN_SECONDS As Byte = 60
+Public Const GM_COUNTDOWN_RANGE_X     As Integer = 12
+Public Const GM_COUNTDOWN_RANGE_Y     As Integer = 10
 Public cuentaregresivaOrcos As Integer
 Public PENDIENTE            As Integer
 Type t_EstadisticasDiarias
@@ -3011,6 +3015,7 @@ Public Type t_UserCounters
     goHome As Long
     LastSave As Long
     CuentaRegresiva As Integer
+    IsStoppedByGm As Boolean
     TimerBarra As Integer
     LastResetTick As Long
     LastTransferGold As Long

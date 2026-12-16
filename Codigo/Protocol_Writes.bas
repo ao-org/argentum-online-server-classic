@@ -2547,6 +2547,30 @@ WriteStopped_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteStopped", Erl)
 End Sub
 
+' Envía el número de la cuenta regresiva del reto. Con 0 el cliente muestra el aviso de inicio
+Public Sub WriteChallengeCountdown(ByVal UserIndex As Integer, ByVal secondsLeft As Integer)
+    On Error GoTo WriteChallengeCountdown_Err
+    Call Writer.WriteInt16(ServerPacketID.eChallengeCountdown)
+    Call Writer.WriteInt16(secondsLeft)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteChallengeCountdown_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteChallengeCountdown", Erl)
+End Sub
+
+' Envía el número de la cuenta regresiva a todos los jugadores del mapa. Con 0 el cliente muestra el aviso de inicio
+Public Sub WriteMapCountdown(ByVal mapNumber As Integer, ByVal secondsLeft As Integer)
+    On Error GoTo WriteMapCountdown_Err
+    Call Writer.WriteInt16(ServerPacketID.eChallengeCountdown)
+    Call Writer.WriteInt16(secondsLeft)
+    Call modSendData.SendData(SendTarget.ToMap, mapNumber)
+    Exit Sub
+WriteMapCountdown_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteMapCountdown", Erl)
+End Sub
+
 ''
 ' Writes the "ShowUserRequest" message to the given user's outgoing data .incomingData.
 '

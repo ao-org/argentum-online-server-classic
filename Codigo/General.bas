@@ -1442,12 +1442,9 @@ Sub PasarSegundo()
     Dim y    As Byte
     If TiempoPesca > 0 Then TiempoPesca = TiempoPesca + 1
     If CuentaRegresivaTimer > 0 Then
-        If CuentaRegresivaTimer > 1 Then
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_SEGUNDOS, CuentaRegresivaTimer - 1, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1655=¬1 segundos...!
-        Else
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_COUNTDOWN_GO, vbNullString, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1656=¡Ya!!
-        End If
         CuentaRegresivaTimer = CuentaRegresivaTimer - 1
+        Call WriteMapCountdown(CountdownMap, CuentaRegresivaTimer)
+        If CuentaRegresivaTimer = 0 Then Call ReleasePlayersStoppedByGm
     End If
     If Not InstanciaCaptura Is Nothing Then
         Call InstanciaCaptura.PasarSegundo
@@ -1515,11 +1512,8 @@ Sub PasarSegundo()
                     End If
                 End If
                 If .Counters.CuentaRegresiva >= 0 Then
-                    If .Counters.CuentaRegresiva > 0 Then
-                        Call WriteLocaleMsg(i, MSG_RETO_CUENTA_REGRESIVA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Gris, CStr(.Counters.CuentaRegresiva))
-                    Else
-                        'Msg1019= >>> YA! <<<
-                        Call WriteLocaleMsg(i, MSG_YA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
+                    Call WriteChallengeCountdown(i, .Counters.CuentaRegresiva)
+                    If .Counters.CuentaRegresiva = 0 Then
                         Call WriteStopped(i, False)
                     End If
                     .Counters.CuentaRegresiva = .Counters.CuentaRegresiva - 1
