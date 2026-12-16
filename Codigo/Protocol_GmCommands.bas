@@ -3294,38 +3294,70 @@ End Sub
 
 Public Sub HandleCuentaRegresiva(ByVal UserIndex As Integer)
     On Error GoTo ErrHandler
+    Dim Seconds As Byte
+    Seconds = reader.ReadInt8()
     With UserList(UserIndex)
-        Const MapAreaSizeX as integer = 12
-        Const MapAreaSizeY as integer = 10
-        Dim Seconds As Byte
-        Seconds = reader.ReadInt8()
-        Dim StartX
-        StartX = .pos.x - MapAreaSizeX
-        Dim StartY
-        StartY = .pos.y - MapAreaSizeY
-        Dim EndX
-        EndX = .pos.x + MapAreaSizeX
-        Dim EndY
-        EndY = .pos.y + MapAreaSizeY
-        Dim i As Integer
-        Dim j As Integer
-        If Not .flags.Privilegios And e_PlayerType.User Then
-            CuentaRegresivaTimer = Seconds
-            Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_EMPEZANDO_CUENTA_REGRESIVA_SEGUNDOS, Seconds, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)) 'Msg1689=¡Empezando cuenta regresiva desde: ¬1 segundos...!
-            For i = StartX To EndX
-                For j = StartY To EndY
-                    If InMapBounds(.pos.Map, i, j) Then
-                        If MapData(i, j, .pos.Map).UserIndex > 0 Then
-                            Call UserMod.Inmovilize(UserIndex, MapData(i, j, .pos.Map).UserIndex, CuentaRegresivaTimer, 0)
-                        End If
-                    End If
-                Next j
-            Next i
+        If (.flags.Privilegios And e_PlayerType.User) <> 0 Then Exit Sub
+        ' Si había una cuenta en curso, se suelta a los que estaban frenados
+        If CuentaRegresivaTimer > 0 Then Call ReleasePlayersStoppedByGm
+        ' Con 0 se cancela la cuenta en curso
+        If Seconds = 0 Then
+            CuentaRegresivaTimer = 0
+            Exit Sub
         End If
+        If Seconds > MAX_GM_COUNTDOWN_SECONDS Then Seconds = MAX_GM_COUNTDOWN_SECONDS
+        CountdownMap = .pos.Map
+        ' Se suma 1 porque PasarSegundo descuenta antes de enviar: así el primer número es el pedido
+        CuentaRegresivaTimer = Seconds + 1
     End With
+    Call StopPlayersNearGm(UserIndex)
     Exit Sub
 ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleCuentaRegresiva", Erl)
+End Sub
+
+' Frena a los jugadores que están en la visión del GM para que nadie se adelante al aviso de inicio
+Private Sub StopPlayersNearGm(ByVal GmIndex As Integer)
+    On Error GoTo StopPlayersNearGm_Err
+    Dim tileX       As Integer
+    Dim tileY       As Integer
+    Dim targetIndex As Integer
+    With UserList(GmIndex).pos
+        For tileX = .x - GM_COUNTDOWN_RANGE_X To .x + GM_COUNTDOWN_RANGE_X
+            For tileY = .y - GM_COUNTDOWN_RANGE_Y To .y + GM_COUNTDOWN_RANGE_Y
+                If InMapBounds(.Map, tileX, tileY) Then
+                    targetIndex = MapData(tileX, tileY, .Map).UserIndex
+                    If targetIndex > 0 Then
+                        ' Los GMs no se frenan, y los que están en un reto ya tienen su propia cuenta
+                        If (UserList(targetIndex).flags.Privilegios And e_PlayerType.User) <> 0 And Not UserList(targetIndex).flags.EnReto Then
+                            UserList(targetIndex).Counters.IsStoppedByGm = True
+                            Call WriteStopped(targetIndex, True)
+                        End If
+                    End If
+                End If
+            Next tileY
+        Next tileX
+    End With
+    Exit Sub
+StopPlayersNearGm_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol_GmCommands.StopPlayersNearGm", Erl)
+End Sub
+
+' Suelta a los jugadores frenados por la cuenta regresiva del GM, estén donde estén
+Public Sub ReleasePlayersStoppedByGm()
+    On Error GoTo ReleasePlayersStoppedByGm_Err
+    Dim targetIndex As Long
+    For targetIndex = 1 To LastUser
+        With UserList(targetIndex)
+            If .Counters.IsStoppedByGm Then
+                .Counters.IsStoppedByGm = False
+                If .flags.UserLogged Then Call WriteStopped(targetIndex, False)
+            End If
+        End With
+    Next targetIndex
+    Exit Sub
+ReleasePlayersStoppedByGm_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol_GmCommands.ReleasePlayersStoppedByGm", Erl)
 End Sub
 
 Public Sub HandlePossUser(ByVal UserIndex As Integer)

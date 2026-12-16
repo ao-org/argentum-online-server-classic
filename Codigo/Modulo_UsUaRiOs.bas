@@ -279,6 +279,7 @@ Public Sub ConnectUser_Prepare(ByVal UserIndex As Integer, ByVal name As String)
         Call SetUserRef(.flags.TargetUser, 0)
         .Char.FX = 0
         .Counters.CuentaRegresiva = -1
+        .Counters.IsStoppedByGm = False
         .name = name
         Dim UserRef As New clsUserRefWrapper
         UserRef.SetFromIndex (UserIndex)
