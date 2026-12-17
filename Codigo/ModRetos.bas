@@ -59,6 +59,10 @@ Private Const BLOOD_DUEL_WAIT_SECONDS_DEFAULT As Long = 5
 Private Const MILLISECONDS_PER_SECOND      As Long = 1000
 Private Const BLOOD_DUEL_NO_POTION_LIMIT   As Integer = -1
 Private Const TICK_COUNT_MASK              As Long = &H7FFFFFFF
+Private Const CHALLENGE_COUNTDOWN_DEFAULT  As Byte = 5
+Private Const BLOOD_DUEL_COUNTDOWN_DEFAULT As Byte = 3
+Private Const TOURNAMENT_COUNTDOWN_DEFAULT As Byte = 10
+Private Const CHALLENGE_COUNTDOWN_MAX      As Byte = 60
 
 Private Type t_BloodDuel
     Map                                As Integer
@@ -92,11 +96,9 @@ Public Sub CargarInfoRetos()
         If .TiempoDepositoItems <= 0 Then .TiempoDepositoItems = TIEMPO_DEPOSITO_ITEMS
         .ImpuestoApuesta = val(File.GetValue("Retos", "ImpuestoApuesta"))
         .DuracionMaxima = val(File.GetValue("Retos", "DuracionMaxima"))
-        #If DEBUGGING Then
-            .TiempoConteo = 3
-        #Else
-            .TiempoConteo = val(File.GetValue("Retos", "TiempoConteo"))
-        #End If
+        .TiempoConteo = ReadCountdownSeconds(File, "TiempoConteo", CHALLENGE_COUNTDOWN_DEFAULT)
+        .BloodDuelCountdown = ReadCountdownSeconds(File, "TiempoConteoSangre", BLOOD_DUEL_COUNTDOWN_DEFAULT)
+        .TournamentCountdown = ReadCountdownSeconds(File, "TiempoConteoTorneo", TOURNAMENT_COUNTDOWN_DEFAULT)
         .TotalSalas = val(File.GetValue("Salas", "Cantidad"))
         If .TotalSalas <= 0 Then Exit Sub
         ReDim .Salas(1 To .TotalSalas)
@@ -124,6 +126,35 @@ Public Sub CargarInfoRetos()
 CargarInfoRetos_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.CargarInfoRetos", Erl)
 End Sub
+
+' Lee un conteo de [Retos]: si falta o está fuera de rango, usa el valor por defecto
+Private Function ReadCountdownSeconds(ByVal iniFile As clsIniManager, ByVal keyName As String, ByVal defaultSeconds As Byte) As Byte
+    On Error GoTo ReadCountdownSeconds_Err
+    Dim configuredSeconds As Double
+    ReadCountdownSeconds = defaultSeconds
+    configuredSeconds = val(iniFile.GetValue("Retos", keyName))
+    If configuredSeconds < 1 Or configuredSeconds > CHALLENGE_COUNTDOWN_MAX Then Exit Function
+    ReadCountdownSeconds = CByte(configuredSeconds)
+    Exit Function
+ReadCountdownSeconds_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.ReadCountdownSeconds", Erl)
+End Function
+
+' Segundos de la cuenta regresiva según el origen del reto
+Private Function GetCountdownSeconds(ByVal challengeOrigin As e_ChallengeOrigin) As Byte
+    On Error GoTo GetCountdownSeconds_Err
+    Select Case challengeOrigin
+        Case e_ChallengeOrigin.ChallengeOriginBloodDuel
+            GetCountdownSeconds = Retos.BloodDuelCountdown
+        Case e_ChallengeOrigin.ChallengeOriginTournament
+            GetCountdownSeconds = Retos.TournamentCountdown
+        Case Else
+            GetCountdownSeconds = Retos.TiempoConteo
+    End Select
+    Exit Function
+GetCountdownSeconds_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.GetCountdownSeconds", Erl)
+End Function
 
 Private Sub LoadTournamentArenas()
     On Error GoTo LoadTournamentArenas_Err
@@ -627,9 +658,11 @@ Private Sub iniciarRonda(ByVal Sala As Integer)
     On Error GoTo iniciarRonda_Err
     Dim indiceJugador As Integer
     Dim tUser         As t_UserReference
+    Dim countdownSeconds As Byte
     ' Los lados se intercambian en cada ronda: el rival puede seguir parado en el punto de inicio
     Call ClearChallengeStartTiles(Sala)
     With Retos.Salas(Sala)
+        countdownSeconds = GetCountdownSeconds(.Origin)
         For indiceJugador = 0 To UBound(.Jugadores)
             tUser = .Jugadores(indiceJugador)
             If IsValidUserRef(tUser) Then
@@ -643,8 +676,8 @@ Private Sub iniciarRonda(ByVal Sala As Integer)
                 Else
                     Call WarpToLegalPos(tUser.ArrayIndex, .PosDerecha.Map, .PosDerecha.x, .PosDerecha.y, True)
                 End If
-                If Retos.TiempoConteo > 0 Then
-                    UserList(tUser.ArrayIndex).Counters.CuentaRegresiva = Retos.TiempoConteo
+                If countdownSeconds > 0 Then
+                    UserList(tUser.ArrayIndex).Counters.CuentaRegresiva = countdownSeconds
                     Call WriteStopped(tUser.ArrayIndex, True)
                 End If
                 ' En el torneo, la primera ronda ya se anuncia con MSG_TOURNAMENT_YOUR_FIGHT_STARTS
