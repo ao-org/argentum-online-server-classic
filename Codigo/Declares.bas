@@ -2358,6 +2358,8 @@ Public Type t_Retos
     TiempoDepositoItems As Integer
     DuracionMaxima As Long
     TiempoConteo As Byte
+    BloodDuelCountdown As Byte
+    TournamentCountdown As Byte
     Salas() As t_SalaReto
     TotalSalas As Integer
     SalasLibres As Integer
