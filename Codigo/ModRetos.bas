@@ -64,6 +64,8 @@ Private Const BLOOD_DUEL_COUNTDOWN_DEFAULT As Byte = 3
 Private Const TOURNAMENT_COUNTDOWN_DEFAULT As Byte = 10
 Private Const CHALLENGE_COUNTDOWN_MAX      As Byte = 60
 
+Private Const BLOOD_DUEL_REJECT_GAP_MS     As Long = 2000
+
 Private Type t_BloodDuel
     Map                                As Integer
     SlotX(1 To BLOOD_DUEL_SLOT_COUNT)  As Byte
@@ -75,6 +77,8 @@ Private Type t_BloodDuel
     Counting                           As Boolean
     LastJoinedSlot                     As Byte
     RejectedUser(1 To BLOOD_DUEL_SLOT_COUNT) As Integer
+    RejectStartTick(1 To BLOOD_DUEL_SLOT_COUNT) As Long
+    RejectLastTick(1 To BLOOD_DUEL_SLOT_COUNT)  As Long
 End Type
 
 Private BloodDuels()   As t_BloodDuel
@@ -2424,11 +2428,33 @@ End Function
 
 Private Sub RejectBloodDuelForFee(ByVal DuelIndex As Integer, ByVal SlotIndex As Byte, ByVal UserIndex As Integer)
     On Error GoTo RejectBloodDuelForFee_Err
+    Dim mustLeave    As Boolean
+    Dim isNewArrival As Boolean
+    Dim currentTick  As Long
+    Dim exitPos      As t_WorldPos
+    currentTick = GetTickCountRaw() And TICK_COUNT_MASK
     With BloodDuels(DuelIndex)
-        ' Se avisa una sola vez por llegada, no en cada tick
-        If .RejectedUser(SlotIndex) <> UserIndex Then
-            Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(BloodDuelFee))
+        exitPos = .winnerPos
+        ' Es una llegada nueva si es otro jugador o si se había ido de la sangre
+        isNewArrival = (.RejectedUser(SlotIndex) <> UserIndex)
+        If currentTick < .RejectLastTick(SlotIndex) Then isNewArrival = True
+        If currentTick - .RejectLastTick(SlotIndex) > BLOOD_DUEL_REJECT_GAP_MS Then isNewArrival = True
+        If isNewArrival Then
             .RejectedUser(SlotIndex) = UserIndex
+            .RejectStartTick(SlotIndex) = 0
+        End If
+        .RejectLastTick(SlotIndex) = currentTick
+        ' Con alguien en la otra sangre corre la misma espera que en un duelo (Espera en Retos.dat)
+        If Not IsBloodDuelTileOccupied(DuelIndex, BLOOD_DUEL_SLOT_COUNT + 1 - SlotIndex) Then
+            .RejectStartTick(SlotIndex) = 0
+        ElseIf .RejectStartTick(SlotIndex) = 0 Or currentTick < .RejectStartTick(SlotIndex) Then
+            .RejectStartTick(SlotIndex) = currentTick
+        ElseIf currentTick - .RejectStartTick(SlotIndex) >= BloodDuelWaitSeconds * MILLISECONDS_PER_SECOND Then
+            mustLeave = InMapBounds(exitPos.Map, exitPos.x, exitPos.y)
+        End If
+        ' Se avisa una sola vez, al sacarlo de la sangre
+        If mustLeave Then
+            Call WriteLocaleMsg(UserIndex, MSG_BLOOD_DUEL_NOT_ENOUGH_GOLD, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PonerPuntos(BloodDuelFee))
         End If
         ' Si tenía la sangre tomada (gastó el oro estando parado), la pierde
         If IsValidUserRef(.Slots(SlotIndex)) Then
@@ -2437,11 +2463,25 @@ Private Sub RejectBloodDuelForFee(ByVal DuelIndex As Integer, ByVal SlotIndex As
                 .Counting = False
             End If
         End If
+        If mustLeave Then .RejectedUser(SlotIndex) = 0
     End With
+    If mustLeave Then Call WarpToLegalPos(UserIndex, exitPos.Map, exitPos.x, exitPos.y, True)
     Exit Sub
 RejectBloodDuelForFee_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.RejectBloodDuelForFee", Erl)
 End Sub
+
+' Indica si hay un jugador parado en la sangre, pueda o no pagar el duelo
+Private Function IsBloodDuelTileOccupied(ByVal DuelIndex As Integer, ByVal SlotIndex As Byte) As Boolean
+    On Error GoTo IsBloodDuelTileOccupied_Err
+    With BloodDuels(DuelIndex)
+        If Not InMapBounds(.Map, .SlotX(SlotIndex), .SlotY(SlotIndex)) Then Exit Function
+        IsBloodDuelTileOccupied = (MapData(.SlotX(SlotIndex), .SlotY(SlotIndex), .Map).UserIndex > 0)
+    End With
+    Exit Function
+IsBloodDuelTileOccupied_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.IsBloodDuelTileOccupied", Erl)
+End Function
 
 Private Sub ChargeBloodDuelFee(ByVal UserIndex As Integer)
     On Error GoTo ChargeBloodDuelFee_Err
