@@ -5612,6 +5612,8 @@ Private Sub HandleMensajeUser(ByVal UserIndex As Integer)
         Dim tUser    As t_UserReference
         username = reader.ReadString8()
         mensaje = reader.ReadString8()
+        mensaje = Replace$(mensaje, Chr$(172), vbNullString)
+        mensaje = Replace$(mensaje, vbNewLine, " ")
         If EsGM(UserIndex) Then
             If LenB(username) = 0 Or LenB(mensaje) = 0 Then
                 'Msg1186= Utilice /MENSAJEINFORMACION nick@mensaje
@@ -5619,16 +5621,13 @@ Private Sub HandleMensajeUser(ByVal UserIndex As Integer)
             Else
                 tUser = NameIndex(username)
                 If IsValidUserRef(tUser) Then
-                    'Msg1187= Mensaje recibido de ¬1
-                    Call WriteLocaleMsg(tUser.ArrayIndex, MSG_MESSAGE_RECEIVED, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, GetUserDisplayName(UserIndex))
-                    Call WriteConsoleMsg(tUser.ArrayIndex, mensaje, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_DONADOR)
-                    'Msg2169=¬1 respondió tu consulta: ¬2
-                    Call WriteShowMessageBox(tUser.ArrayIndex, MSG_QUESTION_ANSWERED, GetUserDisplayName(UserIndex) & "¬" & mensaje)
+                    Call SendGMReplyToUser(tUser.ArrayIndex, mensaje, True)
                 Else
                     If PersonajeExiste(username) Then
-                        Call SetMessageInfoDatabase(username, "Mensaje recibido de " & GetUserDisplayName(UserIndex) & " [Game Master]: " & vbNewLine & mensaje & vbNewLine)
+                        Call SetMessageInfoDatabase(username, Chr$(172) & mensaje & vbNewLine)
                     End If
                 End If
+                Call Ayuda.MarkAnswered(username, GetUserDisplayName(UserIndex), mensaje)
                 'Msg1188= Mensaje enviado a ¬1
                 Call WriteLocaleMsg(UserIndex, MSG_MESSAGE_SENT, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
                 Call LogGM(GetUserRealName(UserIndex), "Envió mensaje como GM a " & username & ": " & mensaje)

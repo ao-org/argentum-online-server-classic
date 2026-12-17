@@ -56,6 +56,11 @@ Option Explicit
 ' cantidad de elementos que tiene la cola.
 Private Const FRENTE = 1
 Private Cola As Collection
+Private Const QUESTION_FIELD_SEPARATOR_CODE As Integer = 216
+Private Const QUESTION_FIELD_NAME           As Integer = 0
+Private Const QUESTION_FIELD_QUESTION       As Integer = 1
+Private Const QUESTION_FIELD_TYPE           As Integer = 2
+Private Const QUESTION_FIELD_DATE           As Integer = 3
 
 Public Sub Reset()
     On Error GoTo Reset_Err
@@ -169,8 +174,7 @@ Public Sub Quitar(ByVal nombre As String)
     Dim i                         As Integer
     For i = 1 To Me.Longitud
         mensajeEncoladoCompleto = Me.VerElemento(i)
-        posicionUltimoDelimitador = InStrRev(mensajeEncoladoCompleto, "Ø")
-        mensajeSinTimestamp = Left(mensajeEncoladoCompleto, posicionUltimoDelimitador - 1)
+        mensajeSinTimestamp = GetQuestionKey(mensajeEncoladoCompleto)
         If mensajeSinTimestamp = nombre Then
             Call Cola.Remove(i)
             Exit Sub
@@ -187,6 +191,47 @@ Public Sub QuitarIndex(ByVal Index As Integer)
     Exit Sub
 QuitarIndex_Err:
     Call TraceError(Err.Number, Err.Description, "cCola.QuitarIndex", Erl)
+End Sub
+
+Private Function GetQuestionKey(ByVal queueEntry As String) As String
+    On Error GoTo GetQuestionKey_Err
+    Dim entryFields()  As String
+    Dim fieldSeparator As String
+    fieldSeparator = Chr$(QUESTION_FIELD_SEPARATOR_CODE)
+    entryFields = Split(queueEntry, fieldSeparator)
+    If UBound(entryFields) < QUESTION_FIELD_TYPE Then Exit Function
+    GetQuestionKey = entryFields(QUESTION_FIELD_NAME) & fieldSeparator & entryFields(QUESTION_FIELD_QUESTION) & fieldSeparator & entryFields(QUESTION_FIELD_TYPE)
+    Exit Function
+GetQuestionKey_Err:
+    Call TraceError(Err.Number, Err.Description, "cCola.GetQuestionKey", Erl)
+End Function
+
+Public Sub MarkAnswered(ByVal nombre As String, ByVal answeredBy As String, ByVal answerText As String)
+    On Error GoTo MarkAnswered_Err
+    Dim queueIndex     As Integer
+    Dim queueEntry     As String
+    Dim entryFields()  As String
+    Dim fieldSeparator As String
+    fieldSeparator = Chr$(QUESTION_FIELD_SEPARATOR_CODE)
+    answeredBy = Replace$(answeredBy, fieldSeparator, vbNullString)
+    answerText = Replace$(answerText, fieldSeparator, vbNullString)
+    answerText = Replace$(answerText, vbNullChar, vbNullString)
+    For queueIndex = 1 To Me.Longitud
+        queueEntry = Me.VerElemento(queueIndex)
+        entryFields = Split(queueEntry, fieldSeparator)
+        If UBound(entryFields) >= QUESTION_FIELD_DATE Then
+            If UCase$(entryFields(QUESTION_FIELD_NAME)) = UCase$(nombre) Then
+                queueEntry = entryFields(QUESTION_FIELD_NAME) & fieldSeparator & entryFields(QUESTION_FIELD_QUESTION) & fieldSeparator & _
+                             entryFields(QUESTION_FIELD_TYPE) & fieldSeparator & entryFields(QUESTION_FIELD_DATE) & fieldSeparator & _
+                             answeredBy & fieldSeparator & answerText
+                Call Cola.Add(queueEntry, , queueIndex)
+                Call Cola.Remove(queueIndex + 1)
+            End If
+        End If
+    Next queueIndex
+    Exit Sub
+MarkAnswered_Err:
+    Call TraceError(Err.Number, Err.Description, "cCola.MarkAnswered", Erl)
 End Sub
 
 Private Sub Class_Terminate()
