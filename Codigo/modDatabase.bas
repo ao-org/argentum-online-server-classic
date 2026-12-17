@@ -844,7 +844,7 @@ SanitizeNullValue_Err:
 End Function
 
 Public Sub SetMessageInfoDatabase(ByVal name As String, ByVal Message As String)
-    Call Execute("update user set message_info = concat(message_info, ?) where upper(name) = ?;", Message, UCase$(name))
+    Call Execute("update user set message_info = ifnull(message_info, '') || ? where upper(name) = ?;", message, UCase$(Name))
 End Sub
 
 Public Sub ChangeNameDatabase(ByVal CurName As String, ByVal NewName As String)
