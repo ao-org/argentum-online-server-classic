@@ -2366,7 +2366,10 @@ Sub Cerrar_Usuario(ByVal UserIndex As Integer, Optional ByVal forceClose As Bool
             If .flags.invisible + .flags.Oculto > 0 And .flags.AdminInvisible = 0 Then
                 .flags.invisible = 0
                 .flags.Oculto = 0
+                .Counters.Invisibilidad = 0
+                .Counters.TiempoOculto = 0
                 .Counters.DisabledInvisibility = 0
+                Call WriteContadores(UserIndex)
                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageSetInvisible(.Char.charindex, False, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
                 ' Msg577=Has vuelto a ser visible
                 Call WriteLocaleMsg(UserIndex, MSG_VUELTO_VISIBLE_577, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)

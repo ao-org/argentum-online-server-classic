@@ -906,6 +906,9 @@ Sub HechizoTerrenoEstado(ByVal UserIndex As Integer, ByRef b As Boolean)
                         If UserList(MapData(TempX, TempY, PosCasteadaM).UserIndex).flags.invisible = 1 And UserList(MapData(TempX, TempY, _
                                 PosCasteadaM).UserIndex).flags.NoDetectable = 0 Then
                             UserList(MapData(TempX, TempY, PosCasteadaM).UserIndex).flags.invisible = 0
+                            UserList(MapData(TempX, TempY, PosCasteadaM).UserIndex).Counters.Invisibilidad = 0
+                            UserList(MapData(TempX, TempY, PosCasteadaM).UserIndex).Counters.DisabledInvisibility = 0
+                            Call WriteContadores(MapData(TempX, TempY, PosCasteadaM).UserIndex)
                             Call WriteLocaleMsg(MapData(TempX, TempY, PosCasteadaM).UserIndex, MSG_INVISIBILIDAD_NO_TIENE_EFECTO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString) ' Msg1869=Tu invisibilidad ya no tiene efecto.
                             Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageSetInvisible(UserList(MapData(TempX, TempY, PosCasteadaM).UserIndex).Char.charindex, _
                                     False, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
