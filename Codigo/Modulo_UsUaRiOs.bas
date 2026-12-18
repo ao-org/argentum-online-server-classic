@@ -934,6 +934,8 @@ Sub RevivirUsuario(ByVal UserIndex As Integer, Optional ByVal MedianteHechizo As
         Call ActualizarVelocidadDeUsuario(UserIndex)
         Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
         Call MakeUserChar(True, UserList(UserIndex).pos.Map, UserIndex, UserList(UserIndex).pos.Map, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y, 0)
+        ' Reenviar al revivido los personajes, NPCs y objetos de su area: mientras estuvo muerto NotifyUser no le envio los vivos
+        Call CheckUpdateNeededUser(UserIndex, 5, 0, 1)
     End With
     Exit Sub
 RevivirUsuario_Err:
@@ -1404,7 +1406,7 @@ Function MoveUserChar(ByVal UserIndex As Integer, ByVal nHeading As e_Heading) A
                         For LoopC = 1 To ConnGroups(UserList(UserIndex).pos.Map).CountEntrys
                             tempIndex = ConnGroups(UserList(UserIndex).pos.Map).UserEntrys(LoopC)
                             If tempIndex <> UserIndex And Not EsGM(tempIndex) Then
-                                If Abs(nPos.x - UserList(tempIndex).pos.x) <= RANGO_VISION_X And Abs(nPos.y - UserList(tempIndex).pos.y) <= RANGO_VISION_Y Then
+                                If Abs(nPos.x - UserList(tempIndex).pos.x) <= INVISIBLE_STEP_RANGE_X And Abs(nPos.y - UserList(tempIndex).pos.y) <= INVISIBLE_STEP_RANGE_Y Then
                                     If UserList(tempIndex).ConnectionDetails.ConnIDValida Then
                                         If UserList(tempIndex).flags.Muerto = 0 Or MapInfo(UserList(tempIndex).pos.Map).Seguro = 1 Then
                                             If Not CheckGuildSend(UserList(UserIndex), UserList(tempIndex)) Then
