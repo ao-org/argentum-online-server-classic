@@ -4003,6 +4003,10 @@ Public Enum eNumber_Types
 End Enum
 
 Public Const DISTANCIA_ENVIO_DATOS As Byte = 3
+' Rango en que se escuchan los pasos de invisibles/ocultos: render del cliente (11x9 por lado) + 2 tiles.
+' Debe quedar dentro del area garantizada de ModAreas (24x12) para no enviar chars que el cliente no tiene.
+Public Const INVISIBLE_STEP_RANGE_X As Byte = 13
+Public Const INVISIBLE_STEP_RANGE_Y As Byte = 11
 
 Public Enum TipoPaso
     CONST_BOSQUE = 1
