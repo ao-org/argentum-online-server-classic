@@ -1546,7 +1546,9 @@ Public Sub DoMontar(ByVal UserIndex As Integer, ByRef Montura As t_ObjData, ByVa
             .flags.Oculto = 0
             .flags.invisible = 0
             .Counters.TiempoOculto = 0
+            .Counters.Invisibilidad = 0
             .Counters.DisabledInvisibility = 0
+            Call WriteContadores(UserIndex)
             Call WriteLocaleMsg(UserIndex, MSG_VUELTO_VISIBLE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
             Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageSetInvisible(.Char.charindex, False, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
         End If
