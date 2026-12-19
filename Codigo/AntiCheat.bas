@@ -101,7 +101,7 @@ Public Sub InitializeAntiCheat()
         Callbacks.ActionRequired = FARPROC(AddressOf ClientActionRequired)
         InitResult = InitializeAC(Callbacks)
         If InitResult <> eOk Then
-            Call LogThis(0, "Anticheat: InitializeAC failed with result " & InitResult, vbLogEventTypeError)
+            Call LogAntiCheat("InitializeAC failed with result " & InitResult)
         End If
     End If
     Exit Sub
@@ -196,7 +196,7 @@ Public Sub LogMessageCB(ByRef Message As SINGLESTRINGPARAM, ByVal LogLevel As Lo
         MessageStr = GetStringFromPtr(Message.Ptr, Message.Len)
     End If
     If LogLevel < EOS_LOG_Warning Then
-        Call LogThis(0, "Anticheat: " & MessageStr, vbLogEventTypeError)
+        Call LogAntiCheat(MessageStr)
     End If
     Exit Sub
 LogMessageCB_Err:

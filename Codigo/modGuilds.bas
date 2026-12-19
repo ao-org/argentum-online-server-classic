@@ -145,7 +145,7 @@ Public Function m_EcharMiembroDeClan(ByVal Expulsador As Integer, ByVal ExpellUs
                 If m_EsGuildLeader(ExpellUserId, GI) Then guilds(GI).SetLeader (guilds(GI).Fundador)
                 Call guilds(GI).DesConectarMiembro(UserReference.ArrayIndex)
                 Call guilds(GI).ExpulsarMiembro(ExpellUserId)
-                Call LogClanes(""" & ExpelledName & "" ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
+                Call LogClanes(ExpelledName & " ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
                 UserList(UserReference.ArrayIndex).GuildIndex = 0
                 Map = UserList(UserReference.ArrayIndex).pos.Map
                 If MapInfo(Map).SoloClanes And MapInfo(Map).Salida.Map <> 0 Then
@@ -168,7 +168,7 @@ Public Function m_EcharMiembroDeClan(ByVal Expulsador As Integer, ByVal ExpellUs
             If m_PuedeSalirDeClan(ExpellUserId, GI, Expulsador) Then
                 If m_EsGuildLeader(ExpellUserId, GI) Then guilds(GI).SetLeader (guilds(GI).Fundador)
                 Call guilds(GI).ExpulsarMiembro(ExpellUserId)
-                Call LogClanes(""" & ExpelledName & "" ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
+                Call LogClanes(ExpelledName & " ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
                 Map = GetMapDatabase(ExpelledName)
                 If MapInfo(Map).SoloClanes And MapInfo(Map).Salida.Map <> 0 Then
                     Call SetPositionDatabase(ExpelledName, MapInfo(Map).Salida.Map, MapInfo(Map).Salida.x, MapInfo(Map).Salida.y)

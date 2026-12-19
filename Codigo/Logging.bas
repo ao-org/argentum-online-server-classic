@@ -39,7 +39,7 @@ Private Declare Function ReportEvent _
                                       lpRawData As Long) As Long
 
 Private Enum eType_Log
-    EventoDeSubasta = 0
+    GlobalChat = 0
     Ban = 1
     CreditosPatreon = 2
     ShopTransactions = 3
@@ -64,6 +64,11 @@ Private Enum eType_Log
     SkinConsumption = 22
     QuestEvent = 23
     CardConsumption = 24
+    EventoDeSubasta = 25
+    TraceErrorEvent = 26
+    InfoServidor = 27
+    AntiCheatEvent = 28
+    ServerLifecycle = 29
 End Enum
 
 Private Type t_CircularBuffer
@@ -182,7 +187,7 @@ ErrHandler:
 End Sub
 Public Sub LogInfoServidor(texto As String)
     On Error GoTo ErrHandler
-    Call LogThis(eType_Log.MacroServidor, "[Info] " & texto, vbLogEventTypeInformation)
+    Call LogThis(eType_Log.InfoServidor, "[Info] " & texto, vbLogEventTypeInformation)
     Exit Sub
 ErrHandler:
 End Sub
@@ -267,7 +272,7 @@ End Sub
 Public Sub LogPremios(GM As String, username As String, ByVal ObjIndex As Integer, ByVal Cantidad As Integer, Motivo As String)
     On Error GoTo ErrHandler
     Dim s As String
-    s = "Item: " & ObjData(ObjIndex).name & " (" & ObjIndex & ") Cantidad: " & Cantidad & vbNewLine & "Motivo: " & Motivo & vbNewLine & vbNewLine
+    s = "[Premios] GM: " & GM & " | Usuario: " & username & " | Item: " & ObjData(ObjIndex).Name & " (" & ObjIndex & ") | Cantidad: " & Cantidad & " | Motivo: " & Motivo
     Call LogThis(eType_Log.Premios, s, vbLogEventTypeInformation)
     Exit Sub
 ErrHandler:
@@ -333,11 +338,30 @@ Public Sub LogQuestEvent(ByVal characterId As Long, ByVal characterName As Strin
 ErrHandler:
 End Sub
 
+Public Sub LogGlobalChat(ByVal chatMessage As String)
+    On Error GoTo ErrHandler
+    Call LogThis(eType_Log.GlobalChat, chatMessage, vbLogEventTypeInformation)
+    Exit Sub
+ErrHandler:
+End Sub
 
+Public Sub LogAntiCheat(ByVal description As String)
+    On Error GoTo ErrHandler
+    Call LogThis(eType_Log.AntiCheatEvent, "[AntiCheat] " & description, vbLogEventTypeError)
+    Exit Sub
+ErrHandler:
+End Sub
+
+Public Sub LogServerLifecycle(ByVal description As String)
+    On Error GoTo ErrHandler
+    Call LogThis(eType_Log.ServerLifecycle, "[Server] " & description, vbLogEventTypeInformation)
+    Exit Sub
+ErrHandler:
+End Sub
 
 Public Sub TraceError(ByVal Numero As Long, ByVal Descripcion As String, ByVal Componente As String, Optional ByVal Linea As Integer)
     #If DEBUGGING = 1 Then
         Debug.Print "TraceError: " & Descripcion & " " & Componente
     #End If
-    Call LogThis(Numero, "Error number: " & Numero & " | Description: " & Descripcion & vbNewLine & "Component: " & Componente & " | Line number: " & Linea, vbLogEventTypeError)
+    Call LogThis(eType_Log.TraceErrorEvent, "Error number: " & Numero & " | Description: " & Descripcion & vbNewLine & "Component: " & Componente & " | Line number: " & Linea, vbLogEventTypeError)
 End Sub
