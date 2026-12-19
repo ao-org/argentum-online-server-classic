@@ -440,9 +440,14 @@ Private Sub enviarUsuarioSala(ByVal UserIndex As Integer)
 End Sub
 
 Private Sub iniciarRonda()
+    On Error GoTo iniciarRonda_Err
     Estado = IniciaRonda
     ronda_actual = ronda_actual + 1
-    tiempo_ronda = CAPTURA_TIEMPO_INICIO_RONDA
+    If ronda_actual = 1 Then
+        tiempo_ronda = CAPTURA_TIEMPO_INICIO_PRIMERA_RONDA
+    Else
+        tiempo_ronda = CAPTURA_TIEMPO_INICIO_RONDA
+    End If
     Call SendData(SendTarget.ToJugadoresCaptura, 0, PrepareMessageLocaleMsg(MSG_EVENTOS_RONDA_DARA_COMIENZO_SEGUNDOS, ronda_actual & "¬" & tiempo_ronda, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)) 'Msg1720=Eventos» La ronda ¬1 dará comienzo en ¬2 segundos.
     Dim participante As clsCapturaParticipante
     For Each participante In participantes
@@ -459,6 +464,9 @@ Private Sub iniciarRonda()
     Call ClearMap(MAP_TEAM_2)
     Call restaurarBandera(1)
     Call restaurarBandera(2)
+    Exit Sub
+iniciarRonda_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.iniciarRonda", Erl)
 End Sub
 
 Private Sub restaurarBandera(ByVal team As Byte)
