@@ -440,6 +440,7 @@ Private Sub enviarUsuarioSala(ByVal UserIndex As Integer)
 End Sub
 
 Private Sub iniciarRonda()
+    On Error GoTo iniciarRonda_Err
     Estado = IniciaRonda
     ronda_actual = ronda_actual + 1
     tiempo_ronda = CAPTURA_TIEMPO_INICIO_RONDA
@@ -459,6 +460,9 @@ Private Sub iniciarRonda()
     Call ClearMap(MAP_TEAM_2)
     Call restaurarBandera(1)
     Call restaurarBandera(2)
+    Exit Sub
+iniciarRonda_Err:
+    Call TraceError(Err.Number, Err.Description, "clsCaptura.iniciarRonda", Erl)
 End Sub
 
 Private Sub restaurarBandera(ByVal team As Byte)
