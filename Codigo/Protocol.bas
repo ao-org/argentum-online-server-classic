@@ -6326,6 +6326,10 @@ Public Sub HandleParticipar(ByVal UserIndex As Integer)
     Dim Password As String
     RoomId = reader.ReadInt16
     Password = reader.ReadString8
+    If EsGM(UserIndex) Then
+        Call WriteLocaleMsg(UserIndex, MSG_GM_CANT_JOIN_EVENTS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Exit Sub
+    End If
     With UserList(UserIndex)
         If RoomId = -1 Then
             If Not InstanciaCaptura Is Nothing Then

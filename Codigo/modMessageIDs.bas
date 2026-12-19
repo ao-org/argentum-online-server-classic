@@ -33,6 +33,7 @@ Public Const MSG_NO_CANNOT_HIDE_MOUNTED                        As Integer = 704
 Public Const MSG_HIDE_FAILED                                As Integer = 57
 Public Const MSG_NO_TAME_FAILED                                As Integer = 659
 Public Const MSG_MAP_NEWBIE_ONLY                            As Integer = 771
+Public Const MSG_GM_CANT_JOIN_EVENTS As Integer = 2424
 Public Const MSG_MAP_ONLY_CITIZENS                          As Integer = 772
 Public Const MSG_MAP_ONLY_CRIMINALS                         As Integer = 773
 Public Const MSG_MAP_REQUIRES_CLAN                          As Integer = 774
