@@ -143,6 +143,10 @@ Public LobbyList(0 To LobbyCount) As t_Lobby
 Private AvailableLobby            As t_IndexHeap
 Private ActiveLobby               As t_IndexHeap
 
+Private Const LOBBY_CMD_ARGS_NONE As Integer = 0
+Private Const LOBBY_CMD_ARGS_ONE  As Integer = 1
+Private Const LOBBY_CMD_ARGS_TWO  As Integer = 2
+
 Public Sub InitializeLobbyList()
     ReDim AvailableLobby.IndexInfo(0 To LobbyCount) As Integer
     ReDim ActiveLobby.IndexInfo(0 To LobbyCount) As Integer
@@ -809,12 +813,37 @@ Public Sub StartLobby(ByRef instance As t_Lobby, ByVal UserIndex As Integer)
     If UserIndex >= 0 Then Call WriteLocaleMsg(UserIndex, MSG_EVENT_STARTED, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos) 'Msg1606= Evento iniciado
 End Sub
 
+Private Function GetLobbyCommandRequiredArgs(ByVal Command As Byte) As Integer
+    On Error GoTo GetLobbyCommandRequiredArgs_Err
+    Select Case Command
+        Case e_LobbyCommandId.eReturnSinglePlayer, e_LobbyCommandId.eSetClassLimit, e_LobbyCommandId.eSetMaxLevel, _
+             e_LobbyCommandId.eSetMinLevel, e_LobbyCommandId.eOpenLobby, e_LobbyCommandId.eSummonSinglePlayer, _
+             e_LobbyCommandId.eSetInscriptionPrice
+            GetLobbyCommandRequiredArgs = LOBBY_CMD_ARGS_ONE
+        Case e_LobbyCommandId.eSetTeamSize
+            GetLobbyCommandRequiredArgs = LOBBY_CMD_ARGS_TWO
+        Case Else
+            GetLobbyCommandRequiredArgs = LOBBY_CMD_ARGS_NONE
+    End Select
+    Exit Function
+GetLobbyCommandRequiredArgs_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.GetLobbyCommandRequiredArgs", Erl)
+End Function
+
 Public Function HandleRemoteLobbyCommand(ByVal Command, ByVal Params As String, ByVal UserIndex As Integer, ByVal LobbyIndex As Integer) As Boolean
     On Error GoTo HandleRemoteLobbyCommand_Err
     Dim Arguments() As String
     Dim RetValue    As t_response
     Dim tUser       As t_UserReference
     Arguments = Split(Params, " ")
+    If LobbyIndex < LBound(LobbyList) Or LobbyIndex > UBound(LobbyList) Then
+        HandleRemoteLobbyCommand = False
+        Exit Function
+    End If
+    If UBound(Arguments) + 1 < GetLobbyCommandRequiredArgs(Command) Then
+        HandleRemoteLobbyCommand = False
+        Exit Function
+    End If
     HandleRemoteLobbyCommand = True
     With UserList(UserIndex)
         Select Case Command
@@ -876,6 +905,7 @@ Public Function HandleRemoteLobbyCommand(ByVal Command, ByVal Params As String, 
     End With
     Exit Function
 HandleRemoteLobbyCommand_Err:
+    HandleRemoteLobbyCommand = False
     Call TraceError(Err.Number, Err.Description, "ModLobby.HandleRemoteLobbyCommand", Erl)
 End Function
 
