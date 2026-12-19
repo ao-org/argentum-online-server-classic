@@ -37,7 +37,7 @@ Public Const FISHING_POOL_MIN_COORD          As Integer = 12
 Public Const FISHING_POOL_MAX_COORD          As Integer = 88
 Public Const FISHING_POOL_MAX_SPAWN_ATTEMPTS As Integer = 500
 Public Const SPECIAL_FISH_MIN_DURATION_MS    As Long = 3000
-Public Const SPECIAL_FISH_MAX_DURATION_MS    As Long = 25000
+Public Const SPECIAL_FISH_MAX_DURATION_MS    As Long = 45000
 Public Const FISHING_MIN_CATCH_AMOUNT        As Long = 1
 Public Const FISHING_PERCENT_BASE            As Long = 100
 
