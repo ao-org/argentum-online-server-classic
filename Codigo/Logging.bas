@@ -74,6 +74,12 @@ End Type
 
 Public CircularLogBuffer As t_CircularBuffer
 Private Declare Function RegisterEventSource Lib "advapi32.dll" Alias "RegisterEventSourceA" (ByVal lpUNCServerName As String, ByVal lpSourceName As String) As Long
+Private Declare Function DeregisterEventSource Lib "advapi32.dll" (ByVal hEventLog As Long) As Long
+
+Private Const EVENT_SOURCE_NAME As String = "Argentum20"
+Private Const EVENT_LOG_ID      As Long = 20
+
+Private eventSourceHandle       As Long
 
 Public Sub InitializeCircularLogBuffer(Optional ByVal size As Integer = 30)
     CircularLogBuffer.size = size
@@ -100,13 +106,28 @@ Public Function GetLastMessages() As String()
 End Function
 
 Public Sub LogThis(nErrNo As Long, sLogMsg As String, eventType As LogEventTypeConstants)
-    Dim hEvent As Long
-    hEvent = RegisterEventSource("", "Argentum20")
+    ' No usar TraceError aca: podria volver a llamar a LogThis y entrar en recursion.
+    Dim eventText As String
     If eventType = vbLogEventTypeWarning Or eventType = vbLogEventTypeError Then
         Call AddLogToCircularBuffer(sLogMsg)
     End If
-    Call ReportEvent(hEvent, eventType, 0, 20, 0, 1, Len(sLogMsg), nErrNo & " - " & sLogMsg, 0)
+    eventText = nErrNo & " - " & sLogMsg
+    If TryReportEvent(eventType, eventText) Then Exit Sub
+    ' Fallo la escritura: se descarta la conexion y se reintenta una sola vez.
+    If eventSourceHandle <> 0 Then
+        Call DeregisterEventSource(eventSourceHandle)
+        eventSourceHandle = 0
+    End If
+    Call TryReportEvent(eventType, eventText)
 End Sub
+
+Private Function TryReportEvent(ByVal eventType As Integer, ByVal eventText As String) As Boolean
+    If eventSourceHandle = 0 Then
+        eventSourceHandle = RegisterEventSource("", EVENT_SOURCE_NAME)
+        If eventSourceHandle = 0 Then Exit Function
+    End If
+    TryReportEvent = (ReportEvent(eventSourceHandle, eventType, 0, EVENT_LOG_ID, 0, 1, 0, eventText, 0) <> 0)
+End Function
 
 Public Sub LogearEventoDeSubasta(s As String)
     On Error GoTo ErrHandler
