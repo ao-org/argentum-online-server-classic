@@ -263,7 +263,14 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
     #End If
     If PacketId < ClientPacketID.eMinPacket Or PacketId >= ClientPacketID.PacketCount Then
         If Not IsMissing(optional_user_index) Then ' userindex may be invalid here
-            Call LogEdicionPaquete("El usuario " & UserList(UserIndex).ConnectionDetails.IP & " mando fake paquet " & PacketId)
+            Dim InvalidPacketUserInfo As String
+            InvalidPacketUserInfo = "sin loguear"
+            If UserIndex > 0 Then
+                If UserList(UserIndex).flags.UserLogged Then
+                InvalidPacketUserInfo = GetUserRealName(UserIndex) & " | PJ ID: " & UserList(UserIndex).Id & " | Cuenta ID: " & UserList(UserIndex).accountId
+                End If
+            End If
+            Call LogEdicionPaquete("Paquete invalido " & PacketId & " (rango valido " & ClientPacketID.eMinPacket & "-" & (ClientPacketID.PacketCount - 1) & ") | Usuario: " & InvalidPacketUserInfo & " | ConnectionID: " & ConnectionID & " | Paquetes en ventana: " & Mapping(ConnectionID).PacketCount)
             Call SendData(SendTarget.ToGM, UserIndex, PrepareMessageConsoleMsg("Control Paquetes---> El usuario " & GetUserGMName(UserIndex) & " | IP: " & UserList( _
                     UserIndex).ConnectionDetails.IP & " ESTÁ ENVIANDO PAQUETES INVÁLIDOS", e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING))
         End If
