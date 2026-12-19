@@ -3165,7 +3165,7 @@ Public Sub HandleGlobalMessage(ByVal UserIndex As Integer)
                     Dim MessageChat As String
                     MessageChat = "[" & .name & "] " & chat
                     Call modSendData.SendData(SendTarget.ToAll, 0, MessageChat, PrepareMessageConsoleMsg(MessageChat, e_TextChannel.TEXTCHANNEL_GLOBAL, e_FontTypeNames.FONTTYPE_GLOBAL))
-                    Call LogThis(0, MessageChat, vbLogEventTypeInformation)
+                    Call LogGlobalChat(MessageChat)
                 End If
             Else
                 ' Msg549=El global se encuentra Desactivado.

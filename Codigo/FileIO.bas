@@ -778,7 +778,7 @@ Public Sub DoBackUp()
     Call SendData(SendTarget.ToAll, 0, PrepareMessagePauseToggle())
     Call SendData(SendTarget.ToAll, 0, PrepareMessagePauseToggle())
     haciendoBK = False
-    Call LogThis(0, "[BackUps.log] DoBackUp", vbLogEventTypeInformation)
+    Call LogServerLifecycle("[BackUps.log] DoBackUp")
     Exit Sub
 DoBackUp_Err:
     Call TraceError(Err.Number, Err.Description, "ES.DoBackUp", Erl)

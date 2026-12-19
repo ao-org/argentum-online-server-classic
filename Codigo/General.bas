@@ -485,7 +485,7 @@ Sub Main()
         InitDPlay
     #End If
     Call InitializeCircularLogBuffer
-    Call LogThis(0, "Starting the server " & Now, vbLogEventTypeInformation)
+    Call LogServerLifecycle("Starting the server " & Now)
     Call load_stats
     
     If Not IsShardingEnabled() Then
@@ -705,7 +705,7 @@ UnitTest_Err:
             Call UnitClient.Poll
         #End If
     Wend
-    Call LogThis(0, "Closing the server " & Now, vbLogEventTypeInformation)
+    Call LogServerLifecycle("Closing the server " & Now)
     Exit Sub
 Handler:
     Call TraceError(Err.Number, Err.Description, "General.Main", Erl)
