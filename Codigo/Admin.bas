@@ -210,10 +210,7 @@ Public Sub PurgarPenas()
             If UserList(i).Counters.Pena > 0 And UserList(i).flags.Muerto = 0 Then
                 UserList(i).Counters.Pena = UserList(i).Counters.Pena - 1
                 If UserList(i).Counters.Pena < 1 Then
-                    UserList(i).Counters.Pena = 0
-                    Call WarpUserChar(i, Libertad.Map, Libertad.x, Libertad.y, True)
-                    'Msg1103= Has sido liberado.
-                    Call WriteLocaleMsg(i, MSG_HAS_SIDO_LIBERADO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
+                    Call ReleaseFromJail(i)
                 End If
             End If
         End If
@@ -248,67 +245,128 @@ DetenerTrabajoPorCarcel_Err:
     Call TraceError(Err.Number, Err.Description, "Admin.DetenerTrabajoPorCarcel", Erl)
 End Sub
 
-
-Private Function IsRemovableInventoryItemInJail(ByVal ObjIndex As Integer) As Boolean
-    With ObjData(ObjIndex)
-        'fish
-        If .OBJType = otUseOnce And .Subtipo = 1 Then
-            IsRemovableInventoryItemInJail = True
-            Exit Function
-        End If
-        If .OBJType = otWood Then
-            IsRemovableInventoryItemInJail = True
-            Exit Function
-        End If
-        If .OBJType = otMinerals Then
-            IsRemovableInventoryItemInJail = True
-            Exit Function
-        End If
-    End With
+' Suma minutos a la pena actual, con tope en MaxJailTime
+Private Function AddJailMinutes(ByVal currentMinutes As Long, ByVal addedMinutes As Long) As Long
+    On Error GoTo AddJailMinutes_Err
+    Dim maxJailMinutes As Long
+    maxJailMinutes = SvrConfig.GetValue("MaxJailTime")
+    AddJailMinutes = currentMinutes + addedMinutes
+    If AddJailMinutes > maxJailMinutes Then AddJailMinutes = maxJailMinutes
+    Exit Function
+AddJailMinutes_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.AddJailMinutes", Erl)
 End Function
 
-Private Sub RemoveCriticalObjectsWhileEnteringJail(ByVal UserIndex As Integer)
-    On Error GoTo RemoveCriticalObjectsWhileEnteringJail_Err
+' Minutos de cárcel que corresponden a una cantidad de advertencias (0 si no corresponde)
+Public Function GetWarningJailMinutes(ByVal warnings As Long) As Long
+    On Error GoTo GetWarningJailMinutes_Err
+    Select Case warnings
+        Case WARNINGS_FOR_JAIL
+            GetWarningJailMinutes = JAIL_THIRD_WARNING_MINUTES
+        Case WARNINGS_FOR_LONG_JAIL
+            GetWarningJailMinutes = JAIL_FIFTH_WARNING_MINUTES
+    End Select
+    Exit Function
+GetWarningJailMinutes_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.GetWarningJailMinutes", Erl)
+End Function
+
+' Teletransporta al tile libre más cercano al destino, para no encimar personajes
+' destination va ByRef porque VB6 no permite pasar un Type por valor
+Private Sub WarpUserToNearestFreeTile(ByVal UserIndex As Integer, ByRef destination As t_WorldPos)
+    On Error GoTo WarpUserToNearestFreeTile_Err
+    Dim freeX As Long
+    Dim freeY As Long
+    If FindNearestFreeTile(destination.Map, destination.x, destination.y, False, JAIL_FREE_TILE_SEARCH_RADIUS, freeX, freeY) Then
+        Call WarpUserChar(UserIndex, destination.Map, freeX, freeY, True)
+    Else
+        Call WarpUserChar(UserIndex, destination.Map, destination.x, destination.y, True)
+    End If
+    Exit Sub
+WarpUserToNearestFreeTile_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.WarpUserToNearestFreeTile", Erl)
+End Sub
+
+' Saca al usuario de retos, torneos, captura y lobbies, y cancela /hogar o runa en curso
+Private Sub RemoveUserFromEventsForJail(ByVal UserIndex As Integer)
+    On Error GoTo RemoveUserFromEventsForJail_Err
+    With UserList(UserIndex)
+        If .flags.EnReto Then
+            Call AbandonarReto(UserIndex, False)
+        End If
+        If .flags.EnTorneo Then
+            Call BorrarIndexInTorneo(UserIndex)
+            .flags.EnTorneo = False
+        End If
+        If .flags.jugando_captura = 1 Then
+            If Not InstanciaCaptura Is Nothing Then
+                Call InstanciaCaptura.eliminarParticipante(InstanciaCaptura.GetPlayer(UserIndex))
+            End If
+        End If
+        Call RemoveUserFromLobbies(UserIndex)
+        If .Accion.AccionPendiente Then
+            Call CancelPendingAction(UserIndex)
+        End If
+    End With
+    Exit Sub
+RemoveUserFromEventsForJail_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.RemoveUserFromEventsForJail", Erl)
+End Sub
+
+' Desequipa los objetos que solo se pueden usar en la cárcel
+Private Sub UnequipJailObjects(ByVal UserIndex As Integer)
+    On Error GoTo UnequipJailObjects_Err
     Dim Slot As Integer
     With UserList(UserIndex)
         For Slot = 1 To .CurrentInventorySlots
-                If .invent.Object(Slot).ObjIndex > 0 Then
-                    If IsRemovableInventoryItemInJail(.invent.Object(Slot).ObjIndex) Then
-                        Call QuitarUserInvItem(UserIndex, CByte(Slot), .invent.Object(Slot).Amount)
+            If .invent.Object(Slot).ObjIndex > 0 Then
+                If .invent.Object(Slot).Equipped = 1 Then
+                    If IsSet(ObjData(.invent.Object(Slot).ObjIndex).ObjFlags, e_ObjFlags.e_JailObject) Then
+                        Call Desequipar(UserIndex, CByte(Slot))
                     End If
                 End If
+            End If
         Next Slot
-        Call UpdateUserInv(True, UserIndex, 0)
     End With
     Exit Sub
-RemoveCriticalObjectsWhileEnteringJail_Err:
-    Call TraceError(Err.Number, Err.Description, "Admin.RemoveCriticalObjectsWhileEnteringJail", Erl)
+UnequipJailObjects_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.UnequipJailObjects", Erl)
+End Sub
+
+' Libera al usuario: pena en cero y lo lleva a Libertad
+Public Sub ReleaseFromJail(ByVal UserIndex As Integer)
+    On Error GoTo ReleaseFromJail_Err
+    UserList(UserIndex).Counters.Pena = 0
+    Call UnequipJailObjects(UserIndex)
+    Call WarpUserToNearestFreeTile(UserIndex, Libertad)
+    'Msg1103= Has sido liberado.
+    Call WriteLocaleMsg(UserIndex, MSG_HAS_SIDO_LIBERADO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
+    Exit Sub
+ReleaseFromJail_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.ReleaseFromJail", Erl)
 End Sub
 
 Public Sub Encarcelar(ByVal UserIndex As Integer, ByVal minutos As Long, Optional ByVal GmName As String = vbNullString)
     On Error GoTo Encarcelar_Err
     Dim JailIssuer As String
     If EsGM(UserIndex) Then Exit Sub
-    ' Si estaba en un reto, primero lo abandona (pierde el reto) y después va a la cárcel
-    If UserList(UserIndex).flags.EnReto Then
-        Call AbandonarReto(UserIndex, False)
-    End If
-    UserList(UserIndex).Counters.Pena = minutos
+    If minutos <= 0 Then Exit Sub
+    ' Sale de retos, torneos, captura y lobbies, y se cancela /hogar o runa en curso
+    Call RemoveUserFromEventsForJail(UserIndex)
+    ' Si ya tenía pena, se suma (con tope en MaxJailTime)
+    UserList(UserIndex).Counters.Pena = AddJailMinutes(UserList(UserIndex).Counters.Pena, minutos)
     Call DetenerTrabajoPorCarcel(UserIndex)
-    Call RemoveCriticalObjectsWhileEnteringJail(UserIndex)
-    Call WarpUserChar(UserIndex, Prision.Map, Prision.x, Prision.y, True)
+    Call WarpUserToNearestFreeTile(UserIndex, Prision)
     If LenB(GmName) = 0 Then
         'Msg1107= Has sido encarcelado, deberas permanecer en la carcel  ¬1 minutos.
-        Call WriteLocaleMsg(UserIndex, MSG_SIDO_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, minutos)
-    Else
-        Call WriteLocaleMsg(UserIndex, MSG_HA_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, GmName & "¬" & minutos) 'Msg1617=¬1 te ha encarcelado, deberás permanecer en la cárcel ¬2 minutos.
-    End If
-    If LenB(GmName) = 0 Then
+        Call WriteLocaleMsg(UserIndex, MSG_SIDO_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, UserList(UserIndex).Counters.Pena)
         JailIssuer = "el sistema"
     Else
+        'Msg1617=¬1 te ha encarcelado, deberás permanecer en la cárcel ¬2 minutos.
+        Call WriteLocaleMsg(UserIndex, MSG_HA_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, GmName & Chr$(172) & UserList(UserIndex).Counters.Pena)
         JailIssuer = GmName
     End If
-    Call LogBanByName(UserList(UserIndex).name, JailIssuer, "Encarcelado durante " & minutos & " minutos")
+    Call LogBanByName(UserList(UserIndex).Name, JailIssuer, "Encarcelado durante " & minutos & " minutos (pena total: " & UserList(UserIndex).Counters.Pena & ")")
     Exit Sub
 Encarcelar_Err:
     Call TraceError(Err.Number, Err.Description, "Admin.Encarcelar", Erl)

@@ -545,6 +545,14 @@ Dim tStr                        As String
             .pos.y = Cities(HomeCityId).y
             Call WriteLocaleMsg(UserIndex, MSG_CHARACTER_FOUND_ON_ILLEGAL_POSITION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFOBOLD)
         End If
+        ' Con pena pendiente fuera de la cárcel (ej. pena cargada offline): aparece en la cárcel
+        If .Counters.Pena > 0 And Not EsGM(UserIndex) Then
+            If Not IsInMapCarcelRestrictedArea(.pos) Then
+                .pos.Map = Prision.Map
+                .pos.x = Prision.x
+                .pos.y = Prision.y
+            End If
+        End If
         If MapData(.pos.x, .pos.y, .pos.Map).UserIndex <> 0 Or MapData(.pos.x, .pos.y, .pos.Map).NpcIndex <> 0 Then
             Dim FoundPlace As Boolean
             Dim esAgua     As Boolean

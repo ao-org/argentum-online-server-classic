@@ -1282,7 +1282,7 @@ Public Function CanJoinChallenge(ByVal UserIndex As Integer, ByVal ShowMessage A
             messageId = MSG_NO_PUEDES_JUGAR_RETO_ESTANDO_EVENTO ' Msg1976=No puedes jugar un reto estando en un evento.
         ElseIf .flags.EnTorneo Then
             messageId = MSG_NO_PUEDES_IR_RETO_PARTICIPAS_TORNEO ' Msg1978=No puedes ir a un reto si participas de un torneo.
-        ElseIf MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
+        ElseIf .Counters.Pena > 0 Or MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
             messageId = MSG_ENCARCELADO ' Msg1979=¡Estás encarcelado!
         ElseIf MapInfo(.pos.Map).Seguro = 0 Then
             messageId = MSG_NO_PUEDES_PARTICIPAR_RETO_MAPA_INSEGURO ' Msg1977=No puedes participar de un reto en un mapa inseguro.

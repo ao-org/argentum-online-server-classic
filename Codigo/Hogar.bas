@@ -154,8 +154,12 @@ Public Sub HomeArrival(ByVal UserIndex As Integer)
             tY = Cities(e_City.cUllathorpe).y
             tMap = Cities(e_City.cUllathorpe).Map
         End If
-        Call FindLegalPos(UserIndex, tMap, CByte(tX), CByte(tY))
-        Call WarpUserChar(UserIndex, tMap, tX, tY, True)
+        Dim destX As Byte
+        Dim destY As Byte
+        destX = tX
+        destY = tY
+        Call FindLegalPos(UserIndex, tMap, destX, destY)
+        Call WarpUserChar(UserIndex, tMap, destX, destY, True)
         Call WriteLocaleMsg(UserIndex, MSG_HAS_REGRESADO_CIUDAD_ORIGEN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR, vbNullString) ' Msg1996=Has regresado a tu ciudad de origen.
         .flags.Traveling = 0
         .Counters.goHome = 0
