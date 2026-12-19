@@ -771,6 +771,9 @@ Public Sub LoadTournamentConfig()
     Dim spotIndex   As Integer
     Dim loadedCount As Integer
     Dim spotPos     As t_WorldPos
+    ' En el arranque, LoadMainConfigFile llega antes de LoadMapData: sin mapas no se pueden validar los cuadros.
+    ' La carga real se hace después, desde CargarInfoRetos en General.bas.
+    If NumMaps = 0 Then Exit Sub
     Set File = New clsIniManager
     Call File.Initialize(DatPath & TOURNAMENT_DAT_FILE)
     ' Impuesto del premio: si falta o es inválido, se usa el 10%
