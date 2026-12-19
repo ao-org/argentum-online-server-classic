@@ -752,16 +752,7 @@ Dim tStr                        As String
             Call WriteSafeModeOn(UserIndex)
         End If
         Call NotifyConnectionToFaction(UserIndex)
-        If LenB(.MENSAJEINFORMACION) > 0 Then
-            Dim Lines() As String
-            Lines = Split(.MENSAJEINFORMACION, vbNewLine)
-            For i = 0 To UBound(Lines)
-                If LenB(Lines(i)) > 0 Then
-                    Call WriteConsoleMsg(UserIndex, Lines(i), e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_DONADOR)
-                End If
-            Next
-            .MENSAJEINFORMACION = vbNullString
-        End If
+        Call SendPendingGMReplies(UserIndex)
         If EventoActivo Then
             Call WriteLocaleMsg(UserIndex, MSG_TIEMPO_RESTANTE_MINUTO_1625, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "¬" & TiempoRestanteEvento) 'Msg1625=¬1. Tiempo restante: ¬2 minuto(s).
         End If
@@ -777,6 +768,47 @@ Dim tStr                        As String
 Complete_ConnectUser_Err:
     Call TraceError(Err.Number, Err.Description, "UsUaRiOs.ConnectUser_Complete", Erl)
 End Function
+
+Public Sub SendGMReplyToUser(ByVal UserIndex As Integer, ByVal replyText As String, ByVal showMessageBox As Boolean)
+    On Error GoTo SendGMReplyToUser_Err
+    If LenB(replyText) = 0 Then Exit Sub
+    'Msg2423=Respuesta a tu consulta: ¬1
+    Call WriteLocaleMsg(UserIndex, MSG_GM_REPLY, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_DONADOR, replyText)
+    If showMessageBox Then
+        Call WriteShowMessageBox(UserIndex, MSG_GM_REPLY, replyText)
+    End If
+    Exit Sub
+SendGMReplyToUser_Err:
+    Call TraceError(Err.Number, Err.Description, "UsUaRiOs.SendGMReplyToUser", Erl)
+End Sub
+
+Private Sub SendPendingGMReplies(ByVal UserIndex As Integer)
+    On Error GoTo SendPendingGMReplies_Err
+    Dim pendingLines() As String
+    Dim lineIndex      As Long
+    Dim lastReplyIndex As Long
+    With UserList(UserIndex)
+        If LenB(.MENSAJEINFORMACION) = 0 Then Exit Sub
+        pendingLines = Split(.MENSAJEINFORMACION, vbNewLine)
+        lastReplyIndex = -1
+        For lineIndex = 0 To UBound(pendingLines)
+            If Left$(pendingLines(lineIndex), 1) = Chr$(172) Then lastReplyIndex = lineIndex
+        Next lineIndex
+        For lineIndex = 0 To UBound(pendingLines)
+            If LenB(pendingLines(lineIndex)) > 0 Then
+                If Left$(pendingLines(lineIndex), 1) = Chr$(172) Then
+                    Call SendGMReplyToUser(UserIndex, mid$(pendingLines(lineIndex), 2), (lineIndex = lastReplyIndex))
+                Else
+                    Call WriteConsoleMsg(UserIndex, pendingLines(lineIndex), e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_DONADOR)
+                End If
+            End If
+        Next lineIndex
+        .MENSAJEINFORMACION = vbNullString
+    End With
+    Exit Sub
+SendPendingGMReplies_Err:
+    Call TraceError(Err.Number, Err.Description, "UsUaRiOs.SendPendingGMReplies", Erl)
+End Sub
 
 Sub ActStats(ByVal VictimIndex As Integer, ByVal attackerIndex As Integer)
     On Error GoTo ActStats_Err
@@ -902,6 +934,8 @@ Sub RevivirUsuario(ByVal UserIndex As Integer, Optional ByVal MedianteHechizo As
         Call ActualizarVelocidadDeUsuario(UserIndex)
         Call ChangeUserChar(UserIndex, .Char.body, .Char.head, .Char.Heading, .Char.WeaponAnim, .Char.ShieldAnim, .Char.CascoAnim, .Char.CartAnim, .Char.BackpackAnim)
         Call MakeUserChar(True, UserList(UserIndex).pos.Map, UserIndex, UserList(UserIndex).pos.Map, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y, 0)
+        ' Reenviar al revivido los personajes, NPCs y objetos de su area: mientras estuvo muerto NotifyUser no le envio los vivos
+        Call CheckUpdateNeededUser(UserIndex, 5, 0, 1)
     End With
     Exit Sub
 RevivirUsuario_Err:
@@ -1372,7 +1406,7 @@ Function MoveUserChar(ByVal UserIndex As Integer, ByVal nHeading As e_Heading) A
                         For LoopC = 1 To ConnGroups(UserList(UserIndex).pos.Map).CountEntrys
                             tempIndex = ConnGroups(UserList(UserIndex).pos.Map).UserEntrys(LoopC)
                             If tempIndex <> UserIndex And Not EsGM(tempIndex) Then
-                                If Abs(nPos.x - UserList(tempIndex).pos.x) <= RANGO_VISION_X And Abs(nPos.y - UserList(tempIndex).pos.y) <= RANGO_VISION_Y Then
+                                If Abs(nPos.x - UserList(tempIndex).pos.x) <= INVISIBLE_STEP_RANGE_X And Abs(nPos.y - UserList(tempIndex).pos.y) <= INVISIBLE_STEP_RANGE_Y Then
                                     If UserList(tempIndex).ConnectionDetails.ConnIDValida Then
                                         If UserList(tempIndex).flags.Muerto = 0 Or MapInfo(UserList(tempIndex).pos.Map).Seguro = 1 Then
                                             If Not CheckGuildSend(UserList(UserIndex), UserList(tempIndex)) Then
@@ -2334,7 +2368,10 @@ Sub Cerrar_Usuario(ByVal UserIndex As Integer, Optional ByVal forceClose As Bool
             If .flags.invisible + .flags.Oculto > 0 And .flags.AdminInvisible = 0 Then
                 .flags.invisible = 0
                 .flags.Oculto = 0
+                .Counters.Invisibilidad = 0
+                .Counters.TiempoOculto = 0
                 .Counters.DisabledInvisibility = 0
+                Call WriteContadores(UserIndex)
                 Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageSetInvisible(.Char.charindex, False, UserList(UserIndex).pos.x, UserList(UserIndex).pos.y))
                 ' Msg577=Has vuelto a ser visible
                 Call WriteLocaleMsg(UserIndex, MSG_VUELTO_VISIBLE_577, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)

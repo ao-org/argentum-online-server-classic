@@ -52,11 +52,13 @@ End Type
 
 Public Const USER_NUEVO               As Byte = 255
 Private Const AREA_DIM                As Byte = 12
+' Radio en celdas de AREA_DIM tiles: debe cubrir el render del cliente VB6 (13x11 tiles) con margen.
+' 2x1 garantiza 24x12 tiles. Antes era 4x3 por el zoom out del cliente C++ (otro ambito)
 #If PYMMO = 1 Then
-    Private Const AREA_RADIUS_X       As Byte = 4
-    Private Const AREA_RADIUS_Y       As Byte = 3
+    Private Const AREA_RADIUS_X       As Byte = 2
+    Private Const AREA_RADIUS_Y       As Byte = 1
 #Else
-    Private Const AREA_RADIUS_X       As Byte = 1
+    Private Const AREA_RADIUS_X       As Byte = 2
     Private Const AREA_RADIUS_Y       As Byte = 1
 #End If
 Private Const AREA_CELLS_X            As Byte = AREA_RADIUS_X * 2 + 1
