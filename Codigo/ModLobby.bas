@@ -273,6 +273,11 @@ End Sub
 Public Function CanPlayerJoin(ByRef instance As t_Lobby, ByVal UserIndex As Integer) As t_response
     On Error GoTo CanPlayerJoin_Err
     With UserList(UserIndex)
+        If EsGM(UserIndex) Then
+            CanPlayerJoin.Success = False
+            CanPlayerJoin.message = MSG_GM_CANT_JOIN_EVENTS
+            Exit Function
+        End If
         If .Stats.ELV < instance.MinLevel Or .Stats.ELV > instance.MaxLevel Then
             CanPlayerJoin.Success = False
             CanPlayerJoin.Message = ForbiddenLevelMessage
