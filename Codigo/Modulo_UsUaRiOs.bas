@@ -2278,7 +2278,7 @@ Sub WarpUserChar(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal x As In
         OldMap = .pos.Map
         OldX = .pos.x
         OldY = .pos.y
-        Call EraseUserChar(UserIndex, True, FX)
+        Call EraseUserChar(UserIndex, True, True)
         If OldMap <> Map Then
             Call StopAutoCombat(UserIndex, e_AutoCombatStopReason.e_AutoCombatStopMapChanged)
             Call SendWeatherTransition(UserIndex, oldMap, map)
