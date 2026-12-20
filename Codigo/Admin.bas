@@ -412,6 +412,7 @@ Public Function PersonajeExiste(ByVal name As String) As Boolean
     ' If the recordset is valid and not empty, at least one match exists
     If Not RS Is Nothing Then
         PersonajeExiste = Not RS.EOF
+        Call RS.Close
     Else
         PersonajeExiste = False
     End If

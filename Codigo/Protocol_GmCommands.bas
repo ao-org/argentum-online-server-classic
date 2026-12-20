@@ -873,8 +873,7 @@ Public Sub HandleJail(ByVal UserIndex As Integer)
         End If
         tUser = NameIndex(username)
         If Not IsValidUserRef(tUser) Then
-            'Msg956= El usuario no está online.
-            Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_ONLINE_956, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Call JailOfflineUser(UserIndex, username, Reason, jailTime)
             Exit Sub
         End If
         If EsGM(tUser.ArrayIndex) Then
@@ -915,6 +914,40 @@ Public Sub HandleJail(ByVal UserIndex As Integer)
     Exit Sub
 HandleJail_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol_GmCommands.HandleJail", Erl)
+End Sub
+
+' /carcel sobre un personaje offline: suma la pena (o la elimina con tiempo 0) y la cumple al conectar
+Private Sub JailOfflineUser(ByVal UserIndex As Integer, ByVal username As String, ByVal Reason As String, ByVal jailTime As Long)
+    On Error GoTo JailOfflineUser_Err
+    username = Replace(Replace(username, "\", ""), "/", "")
+    If Not PersonajeExiste(username) Then
+        'Msg956= El usuario no está online.
+        Call WriteLocaleMsg(UserIndex, MSG_NO_USUARIO_ONLINE_956, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+        Exit Sub
+    End If
+    If (UserDarPrivilegioLevel(username) And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.SemiDios Or e_PlayerType.Consejero)) <> 0 Then
+        'Msg957= No podés encarcelar a administradores.
+        Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_ENCARCELAR_ADMINISTRADORES, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+        Exit Sub
+    End If
+    With UserList(UserIndex)
+        If jailTime = 0 Then
+            Call ClearOfflineJailMinutes(username)
+            Call SavePenaDatabase(username, .Name & ": LIBERADO (offline), MOTIVO: " & Reason & " " & Date & " " & Time)
+            Call LogGM(GetUserRealName(UserIndex), " liberó offline a " & username & " (motivo: " & Reason & ")")
+            'Msg2429=Pena de ¬1 eliminada (desconectado).
+            Call WriteLocaleMsg(UserIndex, MSG_JAIL_GM_CONFIRM_OFFLINE_RELEASED, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username)
+            Exit Sub
+        End If
+        Call AddOfflineJailMinutes(username, jailTime)
+        Call SavePenaDatabase(username, .Name & ": CARCEL " & jailTime & "m (offline), MOTIVO: " & Reason & " " & Date & " " & Time)
+        Call LogGM(GetUserRealName(UserIndex), " encarceló offline a " & username & " por " & jailTime & " minutos (motivo: " & Reason & ")")
+        'Msg2428=Pena de ¬2 minutos guardada para ¬1 (desconectado). La cumplirá al conectarse.
+        Call WriteLocaleMsg(UserIndex, MSG_JAIL_GM_CONFIRM_OFFLINE_JAILED, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username & Chr$(172) & jailTime)
+    End With
+    Exit Sub
+JailOfflineUser_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol_GmCommands.JailOfflineUser", Erl)
 End Sub
 
 Public Sub HandleKillNPC(ByVal UserIndex As Integer)
@@ -964,6 +997,7 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
         End If
         Dim tUser              As t_UserReference
         Dim warningJailMinutes As Long
+        Dim offlineWarnings    As Long
         tUser = NameIndex(username)
         ' No advertir a GM's
         If EsGM(tUser.ArrayIndex) Then
@@ -978,6 +1012,10 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
             username = Replace(username, "/", "")
         End If
         If PersonajeExiste(username) Then
+            ' Offline: se lee antes de guardar, porque SaveWarnDatabase escribe en forma asíncrona
+            If Not IsValidUserRef(tUser) Then
+                offlineWarnings = GetWarningsByName(username) + 1
+            End If
             Call SaveWarnDatabase(username, "ADVERTENCIA: " & Reason & " " & Date & " " & Time, .name)
             ' Para el GM
             Call WriteLocaleMsg(UserIndex, MSG_ADVERTIDO_1478, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username) ' Msg1478=Has advertido a ¬1
@@ -997,7 +1035,7 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
                 End If
             Else
                 ' Offline: la pena queda guardada y se cumple al conectar
-                warningJailMinutes = GetWarningJailMinutes(GetWarningsByName(username))
+                warningJailMinutes = GetWarningJailMinutes(offlineWarnings)
                 If warningJailMinutes > 0 Then
                     Call AddOfflineJailMinutes(username, warningJailMinutes)
                 End If

@@ -549,6 +549,14 @@ AddOfflineJailMinutes_Err:
     Call TraceError(Err.Number, Err.Description, "modDatabase.AddOfflineJailMinutes", Erl)
 End Sub
 
+Public Sub ClearOfflineJailMinutes(ByVal username As String)
+    On Error GoTo ClearOfflineJailMinutes_Err
+    Call Execute("UPDATE user SET counter_pena = 0 WHERE UPPER(name) = ?;", UCase$(username))
+    Exit Sub
+ClearOfflineJailMinutes_Err:
+    Call TraceError(Err.Number, Err.Description, "modDatabase.ClearOfflineJailMinutes", Erl)
+End Sub
+
 Public Sub SilenciarUserDatabase(username As String, ByVal Tiempo As Integer)
     On Error GoTo ErrorHandler
     Call Execute("UPDATE user SET is_silenced = 1, silence_minutes_left = ?, silence_elapsed_seconds = 0 WHERE UPPER(name) = ?;", Tiempo, UCase$(username))
