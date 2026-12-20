@@ -527,10 +527,6 @@ Public Function PacketID_to_string(ByVal PacketId As ClientPacketID) As String
             PacketID_to_string = "eMacroPossent"
         Case ClientPacketID.eSubastaInfo
             PacketID_to_string = "eSubastaInfo"
-        Case ClientPacketID.eBanCuenta
-            PacketID_to_string = "eBanCuenta"
-        Case ClientPacketID.eUnbanCuenta
-            PacketID_to_string = "eUnbanCuenta"
         Case ClientPacketID.eCerrarCliente
             PacketID_to_string = "eCerrarCliente"
         Case ClientPacketID.eEventoInfo

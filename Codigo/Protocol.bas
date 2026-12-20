@@ -826,10 +826,6 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
             Call HandleMacroPos(UserIndex)
         Case ClientPacketID.eSubastaInfo
             Call HandleSubastaInfo(UserIndex)
-        Case ClientPacketID.eBanCuenta
-            Call HandleBanCuenta(UserIndex)
-        Case ClientPacketID.eUnbanCuenta
-            Call HandleUnBanCuenta(UserIndex)
         Case ClientPacketID.eCerrarCliente
             Call HandleCerrarCliente(UserIndex)
         Case ClientPacketID.eEventoInfo
