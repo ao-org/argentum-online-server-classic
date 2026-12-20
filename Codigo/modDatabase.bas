@@ -394,20 +394,6 @@ GetUserStatusDatabase_Err:
     Call TraceError(Err.Number, Err.Description, "modDatabase.GetUserStatusDatabase", Erl)
 End Function
 
-Public Function GetAccountIDDatabase(name As String) As Long
-    On Error GoTo GetAccountIDDatabase_Err
-    Dim Temp As Variant
-    Temp = GetUserValue(LCase$(name), "account_id")
-    If VBA.IsEmpty(Temp) Then
-        GetAccountIDDatabase = -1
-    Else
-        GetAccountIDDatabase = val(Temp)
-    End If
-    Exit Function
-GetAccountIDDatabase_Err:
-    Call TraceError(Err.Number, Err.Description, "modDatabase.GetAccountIDDatabase", Erl)
-End Function
-
 Public Function GetPersonajesCountByIDDatabase(ByVal AccountID As Long) As Byte
     On Error GoTo ErrorHandler
     Dim RS As ADODB.Recordset
@@ -583,14 +569,6 @@ Public Sub UnBanDatabase(username As String)
     Exit Sub
 ErrorHandler:
     Call LogDatabaseError("Error in UnBanDatabase: " & username & ". " & Err.Number & " - " & Err.Description)
-End Sub
-
-Public Sub SaveBanCuentaDatabase(ByVal AccountID As Long, Reason As String, BannedBy As String)
-    On Error GoTo ErrorHandler
-    Call Execute("UPDATE account SET is_banned = TRUE, banned_by = ?, ban_reason = ? WHERE id = ?;", BannedBy, Reason, AccountID)
-    Exit Sub
-ErrorHandler:
-    Call LogDatabaseError("Error in SaveBanCuentaDatabase: AccountId=" & AccountID & ". " & Err.Number & " - " & Err.Description)
 End Sub
 
 Public Sub EcharConsejoDatabase(username As String, ByVal newStatus As Integer)

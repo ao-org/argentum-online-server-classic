@@ -483,8 +483,6 @@ Public Enum ClientPacketID
     eHecharDeGrupo
     eMacroPossent
     eSubastaInfo
-    eBanCuenta
-    eUnbanCuenta
     eCerrarCliente
     eEventoInfo
     eCrearEvento

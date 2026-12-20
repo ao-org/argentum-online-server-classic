@@ -3506,49 +3506,6 @@ HandleGenio_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleGenio", Erl)
 End Sub
 
-Public Sub HandleBanCuenta(ByVal UserIndex As Integer)
-    On Error GoTo ErrHandler
-    With UserList(UserIndex)
-        Dim username As String
-        Dim Reason   As String
-        username = reader.ReadString8()
-        Reason = reader.ReadString8()
-        If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) Then
-            Call BanearCuenta(UserIndex, username, Reason)
-        Else
-            'Msg528=Servidor » Comando deshabilitado para tu cargo.
-            Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
-        End If
-    End With
-    Exit Sub
-ErrHandler:
-    Call TraceError(Err.Number, Err.Description, "Protocol.HandleBanCuenta", Erl)
-End Sub
-
-Public Sub HandleUnBanCuenta(ByVal UserIndex As Integer)
-    ' /unbancuenta namepj
-    ' /unbancuenta email
-    On Error GoTo ErrHandler
-    With UserList(UserIndex)
-        Dim UserNameOEmail As String
-        UserNameOEmail = reader.ReadString8()
-        If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios)) Then
-            If DesbanearCuenta(UserIndex, UserNameOEmail) Then
-                Call SendData(SendTarget.ToAdminsYDioses, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_DESBANEADO_CUENTA, .name & "¬" & UserNameOEmail, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_WARNING)) 'Msg1703=Servidor » ¬1 ha desbaneado la cuenta de ¬2.
-            Else
-                ' Msg556=No se ha podido desbanear la cuenta.
-                Call WriteLocaleMsg(UserIndex, MSG_NO_HA_PODIDO_DESBANEAR_CUENTA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-            End If
-        Else
-            'Msg528=Servidor » Comando deshabilitado para tu cargo.
-            Call WriteLocaleMsg(UserIndex, MSG_SERVIDOR_COMANDO_DESHABILITADO_CARGO, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)
-        End If
-    End With
-    Exit Sub
-ErrHandler:
-    Call TraceError(Err.Number, Err.Description, "Protocol.HandleUnBanCuenta", Erl)
-End Sub
-
 Public Sub HandleCerrarCliente(ByVal UserIndex As Integer)
     'Author: Nicolas Matias Gonzalez (NIGO)
     On Error GoTo ErrHandler
