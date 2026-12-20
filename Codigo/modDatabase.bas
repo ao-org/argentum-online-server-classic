@@ -527,6 +527,40 @@ ErrorHandler:
     Call LogDatabaseError("Error in SavePenaDatabase: " & username & ". " & Err.Number & " - " & Err.Description)
 End Sub
 
+Public Function GetWarningsByName(ByVal username As String) As Long
+    On Error GoTo GetWarningsByName_Err
+    Dim RS As ADODB.Recordset
+    Set RS = Query("SELECT warnings FROM user WHERE UPPER(name) = ?;", UCase$(username))
+    If RS Is Nothing Then Exit Function
+    If Not RS.EOF Then
+        GetWarningsByName = RS!warnings
+    End If
+    Call RS.Close
+    Exit Function
+GetWarningsByName_Err:
+    Call TraceError(Err.Number, Err.Description, "modDatabase.GetWarningsByName", Erl)
+End Function
+
+Public Sub AddOfflineJailMinutes(ByVal username As String, ByVal minutes As Long, ByVal Reason As String)
+    On Error GoTo AddOfflineJailMinutes_Err
+    Dim noticeText As String
+    noticeText = vbNewLine & "Fuiste encarcelado por " & minutes & " minutos. Motivo: " & Reason & "."
+    Call Execute("UPDATE user SET counter_pena = MIN(counter_pena + ?, ?), message_info = COALESCE(message_info, '') || ? WHERE UPPER(name) = ?;", minutes, CLng(SvrConfig.GetValue("MaxJailTime")), noticeText, UCase$(username))
+    Exit Sub
+AddOfflineJailMinutes_Err:
+    Call TraceError(Err.Number, Err.Description, "modDatabase.AddOfflineJailMinutes", Erl)
+End Sub
+
+Public Sub ClearOfflineJailMinutes(ByVal username As String)
+    On Error GoTo ClearOfflineJailMinutes_Err
+    Dim noticeText As String
+    noticeText = vbNewLine & "Tu pena de cárcel fue eliminada."
+    Call Execute("UPDATE user SET counter_pena = 0, message_info = COALESCE(message_info, '') || ? WHERE UPPER(name) = ?;", noticeText, UCase$(username))
+    Exit Sub
+ClearOfflineJailMinutes_Err:
+    Call TraceError(Err.Number, Err.Description, "modDatabase.ClearOfflineJailMinutes", Erl)
+End Sub
+
 Public Sub SilenciarUserDatabase(username As String, ByVal Tiempo As Integer)
     On Error GoTo ErrorHandler
     Call Execute("UPDATE user SET is_silenced = 1, silence_minutes_left = ?, silence_elapsed_seconds = 0 WHERE UPPER(name) = ?;", Tiempo, UCase$(username))

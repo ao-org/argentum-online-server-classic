@@ -2560,7 +2560,7 @@ Private Sub HandleDrop(ByVal UserIndex As Integer)
             End If
         End If
         If IsInMapCarcelRestrictedArea(.pos) Then
-            Call WriteLocaleMsg(UserIndex, MSG_CANNOT_PICK_UP_ITEMS_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString)
+            Call WriteLocaleMsg(UserIndex, MSG_CANNOT_DROP_ITEMS_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString)
             Exit Sub
         End If
         If Not IntervaloPermiteTirar(UserIndex) Then Exit Sub
@@ -7144,6 +7144,8 @@ Private Sub HandleCompletarAccion(ByVal UserIndex As Integer)
         Accion = reader.ReadInt8()
         If .Accion.AccionPendiente = True Then
             If .Accion.TipoAccion = Accion Then
+                ' La cuenta la lleva el servidor: si todavía no terminó, se ignora el aviso del cliente
+                If .Counters.TimerBarra > 0 Then Exit Sub
                 Call CompletePendingAction(UserIndex)
             Else
                 ' Msg749=Servidor » La acción que solicitas no se corresponde.
