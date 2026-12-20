@@ -346,9 +346,8 @@ ReleaseFromJail_Err:
     Call TraceError(Err.Number, Err.Description, "Admin.ReleaseFromJail", Erl)
 End Sub
 
-Public Sub Encarcelar(ByVal UserIndex As Integer, ByVal minutos As Long, Optional ByVal GmName As String = vbNullString)
+Public Sub Encarcelar(ByVal UserIndex As Integer, ByVal minutos As Long, ByVal JailIssuer As String, ByVal Reason As String)
     On Error GoTo Encarcelar_Err
-    Dim JailIssuer As String
     If EsGM(UserIndex) Then Exit Sub
     If minutos <= 0 Then Exit Sub
     ' Sale de retos, torneos, captura y lobbies, y se cancela /hogar o runa en curso
@@ -357,16 +356,10 @@ Public Sub Encarcelar(ByVal UserIndex As Integer, ByVal minutos As Long, Optiona
     UserList(UserIndex).Counters.Pena = AddJailMinutes(UserList(UserIndex).Counters.Pena, minutos)
     Call DetenerTrabajoPorCarcel(UserIndex)
     Call WarpUserToNearestFreeTile(UserIndex, Prision)
-    If LenB(GmName) = 0 Then
-        'Msg1107= Has sido encarcelado, deberas permanecer en la carcel  ¬1 minutos.
-        Call WriteLocaleMsg(UserIndex, MSG_SIDO_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, UserList(UserIndex).Counters.Pena)
-        JailIssuer = "el sistema"
-    Else
-        'Msg1617=¬1 te ha encarcelado, deberás permanecer en la cárcel ¬2 minutos.
-        Call WriteLocaleMsg(UserIndex, MSG_HA_ENCARCELADO_DEBERAS_PERMANECER_CARCEL_MINUTOS, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, GmName & Chr$(172) & UserList(UserIndex).Counters.Pena)
-        JailIssuer = GmName
-    End If
-    Call LogBanByName(UserList(UserIndex).Name, JailIssuer, "Encarcelado durante " & minutos & " minutos (pena total: " & UserList(UserIndex).Counters.Pena & ")")
+    ' El jugador ve motivo y tiempo, nunca quién lo encarceló
+    'Msg2430=Fuiste encarcelado por ¬1 minutos. Motivo: ¬2. Pena total: ¬3 minutos.
+    Call WriteLocaleMsg(UserIndex, MSG_JAIL_YOU_WERE_JAILED, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, minutos & Chr$(172) & Reason & Chr$(172) & UserList(UserIndex).Counters.Pena)
+    Call LogBanByName(UserList(UserIndex).Name, JailIssuer, "Encarcelado durante " & minutos & " minutos. Motivo: " & Reason & " (pena total: " & UserList(UserIndex).Counters.Pena & ")")
     Exit Sub
 Encarcelar_Err:
     Call TraceError(Err.Number, Err.Description, "Admin.Encarcelar", Erl)

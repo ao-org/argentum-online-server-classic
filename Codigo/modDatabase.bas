@@ -541,9 +541,11 @@ GetWarningsByName_Err:
     Call TraceError(Err.Number, Err.Description, "modDatabase.GetWarningsByName", Erl)
 End Function
 
-Public Sub AddOfflineJailMinutes(ByVal username As String, ByVal minutes As Long)
+Public Sub AddOfflineJailMinutes(ByVal username As String, ByVal minutes As Long, ByVal Reason As String)
     On Error GoTo AddOfflineJailMinutes_Err
-    Call Execute("UPDATE user SET counter_pena = MIN(counter_pena + ?, ?) WHERE UPPER(name) = ?;", minutes, CLng(SvrConfig.GetValue("MaxJailTime")), UCase$(username))
+    Dim noticeText As String
+    noticeText = vbNewLine & "Fuiste encarcelado por " & minutes & " minutos. Motivo: " & Reason & "."
+    Call Execute("UPDATE user SET counter_pena = MIN(counter_pena + ?, ?), message_info = COALESCE(message_info, '') || ? WHERE UPPER(name) = ?;", minutes, CLng(SvrConfig.GetValue("MaxJailTime")), noticeText, UCase$(username))
     Exit Sub
 AddOfflineJailMinutes_Err:
     Call TraceError(Err.Number, Err.Description, "modDatabase.AddOfflineJailMinutes", Erl)
@@ -551,7 +553,9 @@ End Sub
 
 Public Sub ClearOfflineJailMinutes(ByVal username As String)
     On Error GoTo ClearOfflineJailMinutes_Err
-    Call Execute("UPDATE user SET counter_pena = 0 WHERE UPPER(name) = ?;", UCase$(username))
+    Dim noticeText As String
+    noticeText = vbNewLine & "Tu pena de cárcel fue eliminada."
+    Call Execute("UPDATE user SET counter_pena = 0, message_info = COALESCE(message_info, '') || ? WHERE UPPER(name) = ?;", noticeText, UCase$(username))
     Exit Sub
 ClearOfflineJailMinutes_Err:
     Call TraceError(Err.Number, Err.Description, "modDatabase.ClearOfflineJailMinutes", Erl)

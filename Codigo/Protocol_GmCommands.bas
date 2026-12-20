@@ -906,7 +906,7 @@ Public Sub HandleJail(ByVal UserIndex As Integer)
                 Call SavePenaDatabase(username, .Name & ": CARCEL " & jailTime & "m, MOTIVO: " & Reason & " " & Date & " " & Time)
             End If
         End If
-        Call Encarcelar(tUser.ArrayIndex, jailTime, .Name)
+        Call Encarcelar(tUser.ArrayIndex, jailTime, .Name, Reason)
         'Msg2425=Encarcelaste a ¬1 por ¬2 minutos. Pena total: ¬3 minutos.
         Call WriteLocaleMsg(UserIndex, MSG_JAIL_GM_CONFIRM_JAILED, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username & Chr$(172) & jailTime & Chr$(172) & UserList(tUser.ArrayIndex).Counters.Pena)
         Call LogGM(GetUserRealName(UserIndex), " encarceló a " & username & " por " & jailTime & " minutos (motivo: " & Reason & ", pena total: " & UserList(tUser.ArrayIndex).Counters.Pena & ")")
@@ -939,7 +939,7 @@ Private Sub JailOfflineUser(ByVal UserIndex As Integer, ByVal username As String
             Call WriteLocaleMsg(UserIndex, MSG_JAIL_GM_CONFIRM_OFFLINE_RELEASED, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER, username)
             Exit Sub
         End If
-        Call AddOfflineJailMinutes(username, jailTime)
+        Call AddOfflineJailMinutes(username, jailTime, Reason)
         Call SavePenaDatabase(username, .Name & ": CARCEL " & jailTime & "m (offline), MOTIVO: " & Reason & " " & Date & " " & Time)
         Call LogGM(GetUserRealName(UserIndex), " encarceló offline a " & username & " por " & jailTime & " minutos (motivo: " & Reason & ")")
         'Msg2428=Pena de ¬2 minutos guardada para ¬1 (desconectado). La cumplirá al conectarse.
@@ -1031,13 +1031,13 @@ Public Sub HandleWarnUser(ByVal UserIndex As Integer)
                 ' Cuando acumulas cierta cantidad de advertencias...
                 warningJailMinutes = GetWarningJailMinutes(UserList(tUser.ArrayIndex).Stats.Advertencias)
                 If warningJailMinutes > 0 Then
-                    Call Encarcelar(tUser.ArrayIndex, warningJailMinutes, "Servidor")
+                    Call Encarcelar(tUser.ArrayIndex, warningJailMinutes, .Name, WARNINGS_JAIL_REASON)
                 End If
             Else
                 ' Offline: la pena queda guardada y se cumple al conectar
                 warningJailMinutes = GetWarningJailMinutes(offlineWarnings)
                 If warningJailMinutes > 0 Then
-                    Call AddOfflineJailMinutes(username, warningJailMinutes)
+                    Call AddOfflineJailMinutes(username, warningJailMinutes, WARNINGS_JAIL_REASON)
                 End If
             End If
         End If

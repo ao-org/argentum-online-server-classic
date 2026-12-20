@@ -3960,6 +3960,7 @@ Public Const WARNINGS_FOR_LONG_JAIL       As Long = 5
 Public Const RUNE_DEFAULT_CAST_SECONDS As Integer = 4
 Public Const RUNE_GM_CAST_SECONDS      As Integer = 1
 Public Const MAX_BAR_TIMER_SECONDS     As Integer = 32766
+Public Const WARNINGS_JAIL_REASON      As String = "Acumulación de advertencias"
 
 Public Renacimiento                           As t_WorldPos
 Public NixDock                                As t_Transport
