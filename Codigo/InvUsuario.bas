@@ -687,7 +687,7 @@ Public Sub PickObjAt(ByVal UserIndex As Integer, _
     Dim MiObj As t_Obj
     '¿Hay algun obj?
     If IsInMapCarcelRestrictedArea(UserList(UserIndex).pos) Then
-        Call WriteLocaleMsg(UserIndex, MSG_CANNOT_DROP_ITEMS_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString)
+        Call WriteLocaleMsg(UserIndex, MSG_CANNOT_PICK_UP_ITEMS_IN_JAIL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja, vbNullString)
         Exit Sub
     End If
     If MapData(x, y, Map).ObjInfo.ObjIndex > 0 Then
@@ -2294,7 +2294,7 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
                             Exit Sub
                         End If
-                        If MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
+                        If .Counters.Pena > 0 Or MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
                             ' Msg691=No podés usar la runa estando en la cárcel.
                             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_USAR_RUNA_ESTANDO_CARCEL, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
                             Exit Sub
@@ -2860,18 +2860,18 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 If .Accion.AccionPendiente Then
                     Exit Sub
                 End If
-                If obj.Cooldown > 32766 Then
-                    .Counters.TimerBarra = 32766
-                Else
+                ' El servidor lleva la cuenta (como /hogar): sin Cooldown se usa la duración por defecto
+                If EsGM(UserIndex) Then
+                    .Counters.TimerBarra = RUNE_GM_CAST_SECONDS
+                ElseIf obj.Cooldown > MAX_BAR_TIMER_SECONDS Then
+                    .Counters.TimerBarra = MAX_BAR_TIMER_SECONDS
+                ElseIf obj.Cooldown > 0 Then
                     .Counters.TimerBarra = CInt(obj.Cooldown)
-                End If
-                If Not EsGM(UserIndex) Then
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageParticleFX(.Char.charindex, e_GraphicEffects.Runa, 400, False))
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageBarFx(.Char.charindex, 350, e_AccionBarra.Runa))
                 Else
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageParticleFX(.Char.charindex, e_GraphicEffects.Runa, 50, False))
-                    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageBarFx(.Char.charindex, 100, e_AccionBarra.Runa))
+                    .Counters.TimerBarra = RUNE_DEFAULT_CAST_SECONDS
                 End If
+                Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageParticleFX(.Char.charindex, e_GraphicEffects.Runa, .Counters.TimerBarra * 100, False))
+                Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageBarFx(.Char.charindex, .Counters.TimerBarra, e_AccionBarra.Runa))
                 .Accion.Particula = e_GraphicEffects.Runa
                 .Accion.AccionPendiente = True
                 .Accion.TipoAccion = e_AccionBarra.Runa

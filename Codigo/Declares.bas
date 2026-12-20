@@ -3950,6 +3950,18 @@ Public UniqueMapFishCount                     As Long
 '*********************************************************
 Public Prision                                As t_WorldPos
 Public Libertad                               As t_WorldPos
+
+Public Const JAIL_THIRD_WARNING_MINUTES   As Long = 30
+Public Const JAIL_FIFTH_WARNING_MINUTES   As Long = 120
+Public Const JAIL_FREE_TILE_SEARCH_RADIUS As Long = 5
+Public Const WARNINGS_FOR_JAIL            As Long = 3
+Public Const WARNINGS_FOR_LONG_JAIL       As Long = 5
+
+Public Const RUNE_DEFAULT_CAST_SECONDS As Integer = 4
+Public Const RUNE_GM_CAST_SECONDS      As Integer = 1
+Public Const MAX_BAR_TIMER_SECONDS     As Integer = 32766
+Public Const WARNINGS_JAIL_REASON      As String = "Acumulación de advertencias"
+
 Public Renacimiento                           As t_WorldPos
 Public NixDock                                As t_Transport
 Public ForgatDock                             As t_Transport

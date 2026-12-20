@@ -99,6 +99,13 @@ Public Sub CompletePendingAction(ByVal UserIndex As Integer)
     Dim obj  As t_ObjData
     Dim Slot As Byte
     With UserList(UserIndex)
+        ' Preso: una runa o /HOGAR iniciados antes de entrar a la cárcel no pueden completarse
+        If .Counters.Pena > 0 Then
+            'Msg1274= No puedes usar este comando en prisión.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_USAR_COMANDO_PRISION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Call CancelPendingAction(UserIndex)
+            Exit Sub
+        End If
         ' Esperando en un torneo tampoco: una runa o /HOGAR iniciados antes de comenzar no pueden completarse
         If IsWaitingInTournament(UserIndex) Then
             ' Msg702=Acción no permitida.
@@ -139,6 +146,8 @@ Public Sub CompletePendingAction(ByVal UserIndex As Integer)
                     Case e_RuneType.FastTravel
                         If .pos.Map <> obj.DesdeMap Then
                             Call WriteLocaleMsg(UserIndex, MSG_INVALID_FAST_TRAVEL_MAP_ORIGIN, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_WARNING)
+                            Call CancelPendingAction(UserIndex)
+                            Exit Sub
                         End If
                         If Not IsValidMapPosition(obj.HastaMap, obj.HastaX, obj.HastaY) Then
                             Call WriteLocaleMsg(UserIndex, MSG_INVALID_RUNE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)

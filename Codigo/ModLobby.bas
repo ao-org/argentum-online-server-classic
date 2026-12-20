@@ -327,7 +327,7 @@ Public Function CanPlayerJoin(ByRef instance As t_Lobby, ByVal UserIndex As Inte
             CanPlayerJoin.Message = MsgNotEnouthMoneyToParticipate
             Exit Function
         End If
-        If MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
+        If .Counters.Pena > 0 Or MapData(.pos.x, .pos.y, .pos.Map).trigger = CARCEL Then
             CanPlayerJoin.Success = False
             CanPlayerJoin.Message = MsgYouAreInJail
             Exit Function
@@ -456,6 +456,8 @@ Public Sub SummonPlayer(ByRef instance As t_Lobby, ByVal User As Integer)
             Call LogUserRefError(.User, "SummonPlayer")
             Exit Sub
         End If
+        ' Un preso no puede ser convocado (por ejemplo, al reconectarse)
+        If UserList(.User.ArrayIndex).Counters.Pena > 0 Then Exit Sub
         If Not .IsSummoned And .SummonedFrom.Map = 0 Then
             .SummonedFrom = UserList(.User.ArrayIndex).pos
         End If
@@ -990,6 +992,25 @@ Public Function KickPlayer(ByRef instance As t_Lobby, ByVal Index As Integer) As
 KickPlayer_Err:
     Call TraceError(Err.Number, Err.Description, "ModLobby.KickPlayer", Erl)
 End Function
+
+Public Sub RemoveUserFromLobbies(ByVal UserIndex As Integer)
+    On Error GoTo RemoveUserFromLobbies_Err
+    Dim lobbyIndex  As Integer
+    Dim playerIndex As Integer
+    For lobbyIndex = 0 To ActiveLobby.currentIndex
+        If LobbyList(lobbyIndex).State >= AcceptingPlayers And LobbyList(lobbyIndex).State < Closed Then
+            For playerIndex = 0 To LobbyList(lobbyIndex).RegisteredPlayers - 1
+                If LobbyList(lobbyIndex).Players(playerIndex).UserId = UserList(UserIndex).Id Then
+                    Call KickPlayer(LobbyList(lobbyIndex), playerIndex)
+                    Exit For
+                End If
+            Next playerIndex
+        End If
+    Next lobbyIndex
+    Exit Sub
+RemoveUserFromLobbies_Err:
+    Call TraceError(Err.Number, Err.Description, "ModLobby.RemoveUserFromLobbies", Erl)
+End Sub
 
 Public Function AllPlayersReady(ByRef instance As t_Lobby) As t_response
     On Error GoTo AllPlayersReady_Err
