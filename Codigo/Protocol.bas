@@ -5613,8 +5613,10 @@ Private Sub HandleMensajeUser(ByVal UserIndex As Integer)
         Dim username As String
         Dim mensaje  As String
         Dim tUser    As t_UserReference
+        Dim questionKey As String
         username = reader.ReadString8()
         mensaje = reader.ReadString8()
+        questionKey = reader.ReadString8()
         mensaje = Replace$(mensaje, Chr$(172), vbNullString)
         mensaje = Replace$(mensaje, vbNewLine, " ")
         If EsGM(UserIndex) Then
@@ -5630,7 +5632,7 @@ Private Sub HandleMensajeUser(ByVal UserIndex As Integer)
                         Call SetMessageInfoDatabase(username, Chr$(172) & mensaje & vbNewLine)
                     End If
                 End If
-                Call Ayuda.MarkAnswered(username, GetUserDisplayName(UserIndex), mensaje)
+                If LenB(questionKey) <> 0 Then Call Ayuda.MarkAnswered(questionKey, GetUserDisplayName(UserIndex), mensaje)
                 'Msg1188= Mensaje enviado a ¬1
                 Call WriteLocaleMsg(UserIndex, MSG_MESSAGE_SENT, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, username)
                 Call LogGM(GetUserRealName(UserIndex), "Envió mensaje como GM a " & username & ": " & mensaje)

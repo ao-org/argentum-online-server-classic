@@ -213,9 +213,10 @@ GetQuestionKey_Err:
     Call TraceError(Err.Number, Err.Description, "cCola.GetQuestionKey", Erl)
 End Function
 
-Public Sub MarkAnswered(ByVal nombre As String, ByVal answeredBy As String, ByVal answerText As String)
+Public Sub MarkAnswered(ByVal questionKey As String, ByVal answeredBy As String, ByVal answerText As String)
     On Error GoTo MarkAnswered_Err
     Dim queueIndex     As Integer
+    Dim matchIndex     As Integer
     Dim queueEntry     As String
     Dim entryFields()  As String
     Dim fieldSeparator As String
@@ -225,17 +226,21 @@ Public Sub MarkAnswered(ByVal nombre As String, ByVal answeredBy As String, ByVa
     answerText = Replace$(answerText, vbNullChar, vbNullString)
     For queueIndex = 1 To Me.Longitud
         queueEntry = Me.VerElemento(queueIndex)
-        entryFields = Split(queueEntry, fieldSeparator)
-        If UBound(entryFields) >= QUESTION_FIELD_DATE Then
-            If UCase$(entryFields(QUESTION_FIELD_NAME)) = UCase$(nombre) Then
-                queueEntry = entryFields(QUESTION_FIELD_NAME) & fieldSeparator & entryFields(QUESTION_FIELD_QUESTION) & fieldSeparator & _
-                             entryFields(QUESTION_FIELD_TYPE) & fieldSeparator & entryFields(QUESTION_FIELD_DATE) & fieldSeparator & _
-                             answeredBy & fieldSeparator & answerText
-                Call Cola.Add(queueEntry, , queueIndex)
-                Call Cola.Remove(queueIndex + 1)
+        If GetQuestionKey(queueEntry) = questionKey Then
+            entryFields = Split(queueEntry, fieldSeparator)
+            If UBound(entryFields) = QUESTION_FIELD_DATE Then
+                matchIndex = queueIndex
+                Exit For
             End If
+            If matchIndex = 0 Then matchIndex = queueIndex
         End If
     Next queueIndex
+    If matchIndex = 0 Then Exit Sub
+    entryFields = Split(Me.VerElemento(matchIndex), fieldSeparator)
+    If UBound(entryFields) < QUESTION_FIELD_DATE Then Exit Sub
+    queueEntry = questionKey & fieldSeparator & entryFields(QUESTION_FIELD_DATE) & fieldSeparator & answeredBy & fieldSeparator & answerText
+    Call Cola.Add(queueEntry, , matchIndex)
+    Call Cola.Remove(matchIndex + 1)
     Exit Sub
 MarkAnswered_Err:
     Call TraceError(Err.Number, Err.Description, "cCola.MarkAnswered", Erl)
