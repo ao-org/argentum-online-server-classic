@@ -140,8 +140,7 @@ Public Sub MailboxSend(ByVal UserIndex As Integer, ByVal recipientName As String
         sentObj.ObjIndex = .invent.Object(Slot).ObjIndex
         sentObj.Amount = Amount
         sentObj.ElementalTags = .invent.Object(Slot).ElementalTags
-        If Not Execute("INSERT INTO buzon (recipient_id, sender_id, sender_name, item_id, amount, elemental_tags, message) VALUES (?, ?, ?, ?, ?, ?, ?);", _
-                recipientId, .Id, .Name, sentObj.ObjIndex, sentObj.Amount, sentObj.ElementalTags, messageText) Then
+        If Not InsertMailboxEntry(recipientId, .Id, .Name, sentObj, messageText) Then
             Call WriteLocaleMsg(UserIndex, MSG_ERROR_AL_REALIZAR_LA_OPERACION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Call LogMailbox("Fallo el INSERT del envio de " & .Name & " a " & recipientRealName & " (obj " & sentObj.ObjIndex & " x" & sentObj.Amount & ")")
             Exit Sub
@@ -201,14 +200,12 @@ Public Sub MailboxWithdraw(ByVal UserIndex As Integer, ByVal mailId As Long)
             Call WriteLocaleMsg(UserIndex, MsgInventoryIsFull, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
             Exit Sub
         End If
-        Call PutItemInInventorySlot(UserIndex, deliverySlot, receivedObj)
-        If Not Execute("DELETE FROM buzon WHERE id = ? AND recipient_id = ?;", mailId, .Id) Then
-            Call QuitarUserInvItem(UserIndex, deliverySlot, CInt(receivedObj.Amount))
-            Call UpdateUserInv(False, UserIndex, deliverySlot)
-            Call WriteLocaleMsg(UserIndex, MSG_ERROR_AL_REALIZAR_LA_OPERACION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
-            Call LogMailbox("Fallo el DELETE del correo " & mailId & " de " & .Name & "; se revirtio la entrega")
+        If Not ClaimMailboxEntry(mailId, .Id) Then
+            Call WriteLocaleMsg(UserIndex, MSG_MAILBOX_NOT_FOUND, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Call SendMailboxInbox(UserIndex)
             Exit Sub
         End If
+        Call PutItemInInventorySlot(UserIndex, deliverySlot, receivedObj)
         Call SaveChangesInUser(UserIndex)
         Call WriteLocaleMsg(UserIndex, MSG_MAILBOX_WITHDRAWN, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_INFO, _
                 ObjData(receivedObj.ObjIndex).Name & Chr$(172) & receivedObj.Amount)
@@ -220,6 +217,47 @@ Public Sub MailboxWithdraw(ByVal UserIndex As Integer, ByVal mailId As Long)
 MailboxWithdraw_Err:
     Call TraceError(Err.Number, Err.Description, "modMailbox.MailboxWithdraw", Erl)
 End Sub
+
+Private Function GetLastChangesCount() As Long
+    On Error GoTo GetLastChangesCount_Err
+    Dim changesRS As ADODB.Recordset
+    GetLastChangesCount = -1
+    Set changesRS = Query("SELECT changes();")
+    If changesRS Is Nothing Then Exit Function
+    If Not changesRS.EOF Then
+        GetLastChangesCount = CLng(changesRS.Fields(0).value)
+    End If
+    Call changesRS.Close
+    Exit Function
+GetLastChangesCount_Err:
+    Call TraceError(Err.Number, Err.Description, "modMailbox.GetLastChangesCount", Erl)
+End Function
+
+Private Function ClaimMailboxEntry(ByVal mailId As Long, ByVal recipientId As Long) As Boolean
+    On Error GoTo ClaimMailboxEntry_Err
+    Dim deleteResult As ADODB.Recordset
+    Set deleteResult = Query("DELETE FROM buzon WHERE id = ? AND recipient_id = ?;", mailId, recipientId)
+    If deleteResult Is Nothing Then
+        Call LogMailbox("Fallo el DELETE del correo " & mailId & " (destinatario " & recipientId & ")")
+        Exit Function
+    End If
+    ClaimMailboxEntry = (GetLastChangesCount() = 1)
+    Exit Function
+ClaimMailboxEntry_Err:
+    Call TraceError(Err.Number, Err.Description, "modMailbox.ClaimMailboxEntry", Erl)
+End Function
+
+Private Function InsertMailboxEntry(ByVal recipientId As Long, ByVal senderId As Long, ByVal senderName As String, ByRef sentObj As t_Obj, ByVal messageText As String) As Boolean
+    On Error GoTo InsertMailboxEntry_Err
+    Dim insertResult As ADODB.Recordset
+    Set insertResult = Query("INSERT INTO buzon (recipient_id, sender_id, sender_name, item_id, amount, elemental_tags, message) VALUES (?, ?, ?, ?, ?, ?, ?);", _
+            recipientId, senderId, senderName, sentObj.ObjIndex, sentObj.Amount, sentObj.ElementalTags, messageText)
+    If insertResult Is Nothing Then Exit Function
+    InsertMailboxEntry = (GetLastChangesCount() = 1)
+    Exit Function
+InsertMailboxEntry_Err:
+    Call TraceError(Err.Number, Err.Description, "modMailbox.InsertMailboxEntry", Erl)
+End Function
 
 Public Sub NotifyPendingMailOnLogin(ByVal UserIndex As Integer)
     On Error GoTo NotifyPendingMailOnLogin_Err
