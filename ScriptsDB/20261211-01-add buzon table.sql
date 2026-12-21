@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS "buzon" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "recipient_id" INTEGER NOT NULL,
+    "sender_id" INTEGER DEFAULT NULL,
+    "sender_name" VARCHAR(30) NOT NULL,
+    "item_id" INTEGER NOT NULL,
+    "amount" INTEGER NOT NULL,
+    "elemental_tags" INTEGER NOT NULL DEFAULT 0,
+    "message" VARCHAR(100) NOT NULL DEFAULT '',
+    "date_created" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (recipient_id) REFERENCES user(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (sender_id) REFERENCES user(id) ON DELETE SET NULL ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_buzon_recipient ON buzon(recipient_id);

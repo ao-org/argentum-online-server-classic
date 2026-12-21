@@ -758,6 +758,7 @@ Sub ResetContadores(ByVal UserIndex As Integer)
         .LastResetTick = 0
         .CounterGmMessages = 0
         .LastTransferGold = 0
+        .LastMailboxSend = 0
         .controlHechizos.HechizosCasteados = 0
         .controlHechizos.HechizosTotales = 0
         .timeChat = 0
@@ -770,12 +771,6 @@ ResetContadores_Err:
 End Sub
 
 Sub ResetCharInfo(ByVal UserIndex As Integer)
-    '*************************************************
-    'Author: Unknown
-    'Last modified: 03/15/2006
-    'Resetea todos los valores generales y las stats
-    '03/15/2006 Maraxus - Uso de With para mayor performance y claridad.
-    '*************************************************
     On Error GoTo ResetCharInfo_Err
     With UserList(UserIndex).Char
         .body = 0
@@ -905,6 +900,9 @@ Sub ResetUserFlags(ByVal UserIndex As Integer)
         .LevelBackup = 0
         .Comerciando = False
         .UsingBank = False
+        .OpenMailboxPos.Map = 0
+        .OpenMailboxPos.x = 0
+        .OpenMailboxPos.y = 0
         .Ban = 0
         .Escondido = 0
         .DuracionEfecto = 0
