@@ -112,9 +112,16 @@ End Function
 Public Sub Push(ByVal nombre As String, ByVal Consulta As String, ByVal TipoDeConsulta As String)
     On Error GoTo Push_Err
     Dim FechaHoraDeConsulta As Date
+    Dim fieldSeparator      As String
     FechaHoraDeConsulta = Now
+    fieldSeparator = Chr$(QUESTION_FIELD_SEPARATOR_CODE)
+    'Quitamos los separadores para que el texto del usuario no rompa la lista de los GMs
+    Consulta = Replace$(Consulta, fieldSeparator, vbNullString)
+    Consulta = Replace$(Consulta, vbNullChar, vbNullString)
+    TipoDeConsulta = Replace$(TipoDeConsulta, fieldSeparator, vbNullString)
+    TipoDeConsulta = Replace$(TipoDeConsulta, vbNullChar, vbNullString)
     'Mete elemento en la cola
-    Call Cola.Add(nombre & "Ø" & Consulta & "Ø" & TipoDeConsulta & "Ø" & FechaHoraDeConsulta)
+    Call Cola.Add(nombre & fieldSeparator & Consulta & fieldSeparator & TipoDeConsulta & fieldSeparator & FechaHoraDeConsulta)
     Exit Sub
 Push_Err:
     Call TraceError(Err.Number, Err.Description, "cCola.Push", Erl)
