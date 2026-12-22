@@ -2825,6 +2825,7 @@ Public Type t_UserFlags
     Escondido As Byte '¿Esta escondido?
     Comerciando As Boolean '¿Esta comerciando?
     UsingBank As Boolean '¿Tiene la bóveda abierta?
+    OpenMailboxPos As t_WorldPos 'Buzón abierto (Map = 0: ninguno)
     UserLogged As Boolean '¿Esta online?
     FirstPacket As Boolean ' ¿El socket envió algun paquete válido?
     Meditando As Boolean
@@ -3021,6 +3022,9 @@ Public Type t_UserCounters
     TimerBarra As Integer
     LastResetTick As Long
     LastTransferGold As Long
+    LastMailboxSend As Long
+    LastMailboxOpen As Long
+    LastMailboxQuery As Long
 End Type
 
 Public Type t_QuestStats
@@ -3030,6 +3034,12 @@ Public Type t_QuestStats
 End Type
 
 Public Const SUBASTA_OFERTA_MAXIMA As Long = 1999999
+
+' ------------- BUZON -------------
+Public Const BUZON_MESSAGE_MAX_LENGTH     As Integer = 100
+Public Const BUZON_SENDER_NAME_MAX_LENGTH As Integer = 30
+Public Const BUZON_MAX_DISTANCE           As Integer = 2
+Public Const BUZON_ACTION_COOLDOWN_MS     As Long = 500
 
 ' ------------- FACCIONES -------------
 Public Type t_Facciones

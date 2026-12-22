@@ -69,6 +69,7 @@ Private Enum eType_Log
     InfoServidor = 27
     AntiCheatEvent = 28
     ServerLifecycle = 29
+    Mailbox = 30
 End Enum
 
 Private Type t_CircularBuffer
@@ -141,6 +142,12 @@ Public Sub LogearEventoDeSubasta(s As String)
 ErrHandler:
 End Sub
 
+Public Sub LogMailbox(ByVal logMessage As String)
+    On Error GoTo LogMailbox_Err
+    Call LogThis(eType_Log.Mailbox, "[Buzon.log] " & logMessage, vbLogEventTypeInformation)
+    Exit Sub
+LogMailbox_Err:
+End Sub
 
 Public Sub LogBanByName(ByVal BannedName As String, ByVal Baneador As String, ByVal Motivo As String)
     On Error GoTo ErrHandler

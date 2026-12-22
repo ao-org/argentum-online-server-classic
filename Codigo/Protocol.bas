@@ -774,6 +774,12 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
             Call HandleOfertaInicial(UserIndex)
         Case ClientPacketID.eOfertaDeSubasta
             Call HandleOfertaDeSubasta(UserIndex)
+        Case ClientPacketID.eMailboxSend
+            Call HandleMailboxSend(UserIndex)
+        Case ClientPacketID.eMailboxWithdraw
+            Call HandleMailboxWithdraw(UserIndex)
+        Case ClientPacketID.eMailboxRequestInbox
+            Call HandleMailboxRequestInbox(UserIndex)
         Case ClientPacketID.eQuestionGM
             Call HandleQuestionGM(UserIndex)
         Case ClientPacketID.eCuentaRegresiva
@@ -6675,6 +6681,40 @@ Private Sub HandleTransFerGold(ByVal UserIndex As Integer)
     Exit Sub
 ErrHandler:
     Call TraceError(Err.Number, Err.Description, "Protocol.?", Erl)
+End Sub
+
+Private Sub HandleMailboxSend(ByVal UserIndex As Integer)
+    On Error GoTo HandleMailboxSend_Err
+    Dim recipientName As String
+    Dim Slot          As Integer
+    Dim Amount        As Integer
+    Dim messageText   As String
+    recipientName = reader.ReadString8()
+    Slot = reader.ReadInt16()
+    Amount = reader.ReadInt16()
+    messageText = reader.ReadString8()
+    Call MailboxSend(UserIndex, recipientName, Slot, Amount, messageText)
+    Exit Sub
+HandleMailboxSend_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleMailboxSend", Erl)
+End Sub
+
+Private Sub HandleMailboxWithdraw(ByVal UserIndex As Integer)
+    On Error GoTo HandleMailboxWithdraw_Err
+    Dim mailId As Long
+    mailId = reader.ReadInt32()
+    Call MailboxWithdraw(UserIndex, mailId)
+    Exit Sub
+HandleMailboxWithdraw_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleMailboxWithdraw", Erl)
+End Sub
+
+Private Sub HandleMailboxRequestInbox(ByVal UserIndex As Integer)
+    On Error GoTo HandleMailboxRequestInbox_Err
+    Call MailboxRequestInbox(UserIndex)
+    Exit Sub
+HandleMailboxRequestInbox_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleMailboxRequestInbox", Erl)
 End Sub
 
 Private Sub HandleMoveItem(ByVal UserIndex As Integer)

@@ -1630,3 +1630,16 @@ Public Const MSG_SKIN_REMOVED_SUCCESSFULLY  As Integer = 2419
 Public Const MSG_BLOOD_DUEL_ANNOUNCE_START  As Integer = 2420
 Public Const MSG_BLOOD_DUEL_ANNOUNCE_RESULT As Integer = 2421
 Public Const MSG_BLOOD_DUEL_ANNOUNCE_DRAW   As Integer = 2422
+
+Public Const MSG_MAILBOX_STAFF_NOT_ALLOWED As Integer = 2431
+Public Const MSG_MAILBOX_INVALID_RECIPIENT As Integer = 2432
+Public Const MSG_MAILBOX_SELF_SEND         As Integer = 2433
+Public Const MSG_MAILBOX_RECIPIENT_FULL    As Integer = 2434
+Public Const MSG_MAILBOX_ITEM_NOT_ALLOWED  As Integer = 2435
+Public Const MSG_MAILBOX_ITEM_EQUIPPED     As Integer = 2436
+Public Const MSG_MAILBOX_NOT_ENOUGH_GOLD   As Integer = 2437
+Public Const MSG_MAILBOX_SENT              As Integer = 2438
+Public Const MSG_MAILBOX_NEW_MAIL          As Integer = 2439
+Public Const MSG_MAILBOX_WITHDRAWN         As Integer = 2440
+Public Const MSG_MAILBOX_NOT_FOUND         As Integer = 2441
+Public Const MSG_MAILBOX_PENDING_ON_LOGIN  As Integer = 2442

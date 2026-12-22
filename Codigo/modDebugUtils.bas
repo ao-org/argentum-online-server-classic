@@ -475,6 +475,12 @@ Public Function PacketID_to_string(ByVal PacketId As ClientPacketID) As String
             PacketID_to_string = "eOfertaInicial"
         Case ClientPacketID.eOfertaDeSubasta
             PacketID_to_string = "eOfertaDeSubasta"
+        Case ClientPacketID.eMailboxSend
+            PacketID_to_string = "eMailboxSend"
+        Case ClientPacketID.eMailboxWithdraw
+            PacketID_to_string = "eMailboxWithdraw"
+        Case ClientPacketID.eMailboxRequestInbox
+            PacketID_to_string = "eMailboxRequestInbox"
         Case ClientPacketID.eQuestionGM
             PacketID_to_string = "eQuestionGM"
         Case ClientPacketID.eCuentaRegresiva
