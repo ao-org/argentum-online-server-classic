@@ -38,6 +38,7 @@ End Type
 Public Sub OpenMailbox(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal x As Integer, ByVal y As Integer)
     On Error GoTo OpenMailbox_Err
     Dim mailboxPos As t_WorldPos
+    If Not IsMailboxActionReady(UserList(UserIndex).Counters.LastMailboxOpen) Then Exit Sub
     If Not IsMailboxEnabled() Then
         Call WriteLocaleMsg(UserIndex, MSG_CORREO_TEMPORALMENTE_DESHABILITADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_EJECUCION)
         Exit Sub
@@ -72,12 +73,25 @@ End Sub
 
 Public Sub MailboxRequestInbox(ByVal UserIndex As Integer)
     On Error GoTo MailboxRequestInbox_Err
+    If Not IsMailboxActionReady(UserList(UserIndex).Counters.LastMailboxQuery) Then Exit Sub
     If Not CanUseOpenMailbox(UserIndex) Then Exit Sub
     Call SendMailboxInbox(UserIndex)
     Exit Sub
 MailboxRequestInbox_Err:
     Call TraceError(Err.Number, Err.Description, "modMailbox.MailboxRequestInbox", Erl)
 End Sub
+
+Private Function IsMailboxActionReady(ByRef lastActionTick As Long) As Boolean
+    On Error GoTo IsMailboxActionReady_Err
+    Dim nowTick As Long
+    nowTick = GetTickCountRaw()
+    If TicksElapsed(lastActionTick, nowTick) < BUZON_ACTION_COOLDOWN_MS Then Exit Function
+    lastActionTick = nowTick
+    IsMailboxActionReady = True
+    Exit Function
+IsMailboxActionReady_Err:
+    Call TraceError(Err.Number, Err.Description, "modMailbox.IsMailboxActionReady", Erl)
+End Function
 
 Public Sub MailboxSend(ByVal UserIndex As Integer, ByVal recipientName As String, ByVal Slot As Integer, ByVal Amount As Integer, ByVal messageText As String)
     On Error GoTo MailboxSend_Err
@@ -172,6 +186,7 @@ Public Sub MailboxWithdraw(ByVal UserIndex As Integer, ByVal mailId As Long)
     Dim receivedObj As t_Obj
     Dim senderName  As String
     Dim deliverySlot As Integer
+    If Not IsMailboxActionReady(UserList(UserIndex).Counters.LastMailboxQuery) Then Exit Sub
     If Not CanUseOpenMailbox(UserIndex) Then Exit Sub
     With UserList(UserIndex)
         Set RS = Query("SELECT item_id, amount, elemental_tags, sender_name FROM buzon WHERE id = ? AND recipient_id = ?;", mailId, .Id)

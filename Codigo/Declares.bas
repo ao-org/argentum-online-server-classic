@@ -3023,6 +3023,8 @@ Public Type t_UserCounters
     LastResetTick As Long
     LastTransferGold As Long
     LastMailboxSend As Long
+    LastMailboxOpen As Long
+    LastMailboxQuery As Long
 End Type
 
 Public Type t_QuestStats
@@ -3037,6 +3039,7 @@ Public Const SUBASTA_OFERTA_MAXIMA As Long = 1999999
 Public Const BUZON_MESSAGE_MAX_LENGTH     As Integer = 100
 Public Const BUZON_SENDER_NAME_MAX_LENGTH As Integer = 30
 Public Const BUZON_MAX_DISTANCE           As Integer = 2
+Public Const BUZON_ACTION_COOLDOWN_MS     As Long = 500
 
 ' ------------- FACCIONES -------------
 Public Type t_Facciones

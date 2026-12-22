@@ -759,6 +759,8 @@ Sub ResetContadores(ByVal UserIndex As Integer)
         .CounterGmMessages = 0
         .LastTransferGold = 0
         .LastMailboxSend = 0
+        .LastMailboxOpen = 0
+        .LastMailboxQuery = 0
         .controlHechizos.HechizosCasteados = 0
         .controlHechizos.HechizosTotales = 0
         .timeChat = 0
