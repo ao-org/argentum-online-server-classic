@@ -95,6 +95,7 @@ Public Sub MailboxSend(ByVal UserIndex As Integer, ByVal recipientName As String
             Call WriteLocaleMsg(UserIndex, MSG_ESPERA_UN_MOMENTO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
+        .Counters.LastMailboxSend = nowTick
         recipientName = Trim$(recipientName)
         If LenB(recipientName) = 0 Or Len(recipientName) > BUZON_SENDER_NAME_MAX_LENGTH Then
             Call WriteLocaleMsg(UserIndex, MSG_MAILBOX_INVALID_RECIPIENT, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -149,7 +150,6 @@ Public Sub MailboxSend(ByVal UserIndex As Integer, ByVal recipientName As String
         Call UpdateUserInv(False, UserIndex, Slot)
         .Stats.GLD = .Stats.GLD - sendCost
         Call WriteUpdateGold(UserIndex)
-        .Counters.LastMailboxSend = nowTick
         Call SaveChangesInUser(UserIndex)
         Call WriteLocaleMsg(UserIndex, MSG_MAILBOX_SENT, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_INFO, _
                 ObjData(sentObj.ObjIndex).Name & Chr$(172) & sentObj.Amount & Chr$(172) & recipientRealName)
