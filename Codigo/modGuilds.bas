@@ -145,7 +145,11 @@ Public Function m_EcharMiembroDeClan(ByVal Expulsador As Integer, ByVal ExpellUs
                 If m_EsGuildLeader(ExpellUserId, GI) Then guilds(GI).SetLeader (guilds(GI).Fundador)
                 Call guilds(GI).DesConectarMiembro(UserReference.ArrayIndex)
                 Call guilds(GI).ExpulsarMiembro(ExpellUserId)
-                Call LogClanes(ExpelledName & " ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
+                If UserReference.ArrayIndex = Expulsador Then
+                    Call LogClanes(ExpelledName & " ha abandonado el clan <" & guilds(GI).GuildName & ">")
+                Else
+                    Call LogClanes(ExpelledName & " ha sido expulsado del clan <" & guilds(GI).GuildName & "> por " & GetUserRealName(Expulsador))
+                End If
                 UserList(UserReference.ArrayIndex).GuildIndex = 0
                 Map = UserList(UserReference.ArrayIndex).pos.Map
                 If MapInfo(Map).SoloClanes And MapInfo(Map).Salida.Map <> 0 Then

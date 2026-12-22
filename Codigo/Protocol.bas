@@ -4398,6 +4398,11 @@ Private Sub HandleGuildKickMember(ByVal UserIndex As Integer)
         If CharId <= 0 Then
             Exit Sub
         End If
+        If CharId = .Id Then
+            'Msg1153= No podés expulsar ese personaje del clan.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_EXPULSAR_ESE_PERSONAJE_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD)
+            Exit Sub
+        End If
         GuildIndex = modGuilds.m_EcharMiembroDeClan(UserIndex, CharId)
         If GuildIndex > 0 Then
             Dim expulsado As t_UserReference
