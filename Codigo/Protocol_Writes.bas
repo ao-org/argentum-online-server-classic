@@ -2623,6 +2623,71 @@ WriteChangeUserTradeSlot_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteChangeUserTradeSlot", Erl)
 End Sub
 
+Public Sub WriteMailboxOpen(ByVal UserIndex As Integer, ByVal pendingCount As Integer, ByVal sendCost As Long)
+    On Error GoTo WriteMailboxOpen_Err
+    Call Writer.WriteInt16(ServerPacketID.eMailboxOpen)
+    Call Writer.WriteInt16(pendingCount)
+    Call Writer.WriteInt32(sendCost)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteMailboxOpen_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteMailboxOpen", Erl)
+End Sub
+
+Public Sub WriteMailboxInbox(ByVal UserIndex As Integer, ByRef entries() As t_MailboxEntry, ByVal entryCount As Integer)
+    On Error GoTo WriteMailboxInbox_Err
+    Dim entryIndex As Integer
+    Call Writer.WriteInt16(ServerPacketID.eMailboxInbox)
+    Call Writer.WriteInt16(entryCount)
+    For entryIndex = 1 To entryCount
+        With entries(entryIndex)
+            Call Writer.WriteInt32(.mailId)
+            Call Writer.WriteInt16(.ObjIndex)
+            If .ObjIndex >= 1 And .ObjIndex <= NumObjDatas Then
+                Call Writer.WriteString8(ObjData(.ObjIndex).Name)
+                Call Writer.WriteInt32(ObjData(.ObjIndex).GrhIndex)
+            Else
+                Call Writer.WriteString8(vbNullString)
+                Call Writer.WriteInt32(0)
+            End If
+            Call Writer.WriteInt32(.Amount)
+            Call Writer.WriteInt32(.ElementalTags)
+            Call Writer.WriteString8(.senderName)
+            Call Writer.WriteString8(.messageText)
+            Call Writer.WriteString8(.DateCreated)
+        End With
+    Next entryIndex
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteMailboxInbox_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteMailboxInbox", Erl)
+End Sub
+
+Public Sub WriteMailboxNotify(ByVal UserIndex As Integer, ByVal pendingCount As Integer)
+    On Error GoTo WriteMailboxNotify_Err
+    Call Writer.WriteInt16(ServerPacketID.eMailboxNotify)
+    Call Writer.WriteInt16(pendingCount)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteMailboxNotify_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteMailboxNotify", Erl)
+End Sub
+
+Public Sub WriteMailboxResult(ByVal UserIndex As Integer, ByVal mailboxAction As e_MailboxAction, ByVal succeeded As Boolean)
+    On Error GoTo WriteMailboxResult_Err
+    Call Writer.WriteInt16(ServerPacketID.eMailboxResult)
+    Call Writer.WriteInt16(mailboxAction)
+    Call Writer.WriteBool(succeeded)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteMailboxResult_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteMailboxResult", Erl)
+End Sub
+
 ''
 ' Writes the "SpawnList" message to the given user's outgoing data .incomingData.
 '

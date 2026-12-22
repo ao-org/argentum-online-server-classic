@@ -518,10 +518,8 @@ Private Function TryHandleObjectWorldAction(ByVal UserIndex As Integer, ByVal Ma
                     Call HandleDoorAction(Map, x, y, UserIndex)
                 Case e_OBJType.otSignBoards 'Es un cartel
                     Call HandleSignAction(Map, x, y, UserIndex)
-                Case e_OBJType.otMail 'Es un cartel
-                    'Call AccionParaCorreo(Map, x, Y, UserIndex)
-                    ' Msg586=El correo está temporalmente deshabilitado.
-                    Call WriteLocaleMsg(UserIndex, MSG_CORREO_TEMPORALMENTE_DESHABILITADO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_EJECUCION)
+                Case e_OBJType.otMail 'Es un buzón
+                    Call OpenMailbox(UserIndex, Map, x, y)
                 Case e_OBJType.otAnvil 'Pozos
                     Call HandleAnvilAction(Map, x, y, UserIndex)
                 Case e_OBJType.otWood    'Leña
