@@ -188,6 +188,9 @@ Private Sub LoadTournamentArenas()
     Dim baseRooms   As Integer
     Dim Sala        As Integer
     Dim sectionName As String
+    ' En el arranque, LoadMainConfigFile llega antes de LoadMapData: sin mapas no se pueden validar las arenas.
+    ' La carga real se hace después, desde CargarInfoRetos en General.bas.
+    If NumMaps = 0 Then Exit Sub
     Set File = New clsIniManager
     Call File.Initialize(DatPath & TOURNAMENT_DAT_FILE)
     arenaCount = val(File.GetValue("Arenas", "Cantidad"))
