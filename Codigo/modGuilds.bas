@@ -764,6 +764,12 @@ Public Function a_RechazarAspirante(ByVal UserIndex As Integer, ByRef nombre As 
         refError = 2012 'No eres el líder de tu clan.
         Exit Function
     End If
+    Dim CharId As Long
+    CharId = GetCharacterIdWithName(nombre)
+    If Not guilds(GI).HasGuildRequest(CharId) Then
+        refError = 2013 'El Pj no es aspirante al clan.
+        Exit Function
+    End If
     Call guilds(GI).RetirarAspirante(nombre)
     refError = 2036 & "¬" & guilds(GI).GuildName 'Fue rechazada tu solicitud de ingreso a ¬1.
     a_RechazarAspirante = True
@@ -791,17 +797,12 @@ End Function
 
 Public Sub SendDetallesPersonaje(ByVal UserIndex As Integer, ByVal Personaje As String)
     Dim GI     As Integer
-    Dim NroAsp As Integer
     Dim list() As Long
     Dim i      As Long
-    On Error GoTo Error
+    On Error GoTo SendDetallesPersonaje_Err
+    If LenB(Personaje) = 0 Then Exit Sub
     GI = UserList(UserIndex).GuildIndex
     Personaje = UCase$(Personaje)
-    If Not PersonajeExiste(Personaje) Then
-        Call guilds(GI).ExpulsarMiembro(Personaje)
-        Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_NO_EXISTE_ELIMINADO_LISTA_MIEMBROS, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, vbNullString) ' Msg1945=El personaje no existe y fue eliminado de la lista de miembros.
-        Exit Sub
-    End If
     If GI <= 0 Or GI > CANTIDADDECLANES Then
         Call WriteLocaleMsg(UserIndex, MSG_NO_PERTENECES_NINGUN_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, vbNullString) ' Msg1946=No perteneces a ningún clan.
         Exit Sub
@@ -825,7 +826,7 @@ Public Sub SendDetallesPersonaje(ByVal UserIndex As Integer, ByVal Personaje As 
     
     CharId = GetCharacterIdWithName(Personaje)
     If CharId <= 0 Then
-        Call WriteLocaleMsg(UserIndex, MSG_ASPIRANTE_OFFLINE_SIN_CHARID, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, vbNullString)
+        Call WriteLocaleMsg(UserIndex, MSG_PERSONAJE_NO_NI_ASPIRANTE_NI_MIEMBRO_CLAN, e_TextChannel.TEXTCHANNEL_GUILD, e_FontTypeNames.FONTTYPE_GUILD, vbNullString) ' Msg1948=El personaje no es ni aspirante ni miembro del clan.
         Exit Sub
     End If
     HasRequest = guilds(GI).HasGuildRequest(CharId)
@@ -842,20 +843,12 @@ Public Sub SendDetallesPersonaje(ByVal UserIndex As Integer, ByVal Personaje As 
     End If
     Call SendCharacterInfoDatabase(UserIndex, Personaje)
     Exit Sub
-Error:
-    If Not PersonajeExiste(Personaje) Then
-        Call LogError("El usuario " & UserList(UserIndex).name & " (" & UserIndex & " ) ha pedido los detalles del personaje " & Personaje & " que no se encuentra.")
-    Else
-        Call LogError("[" & Err.Number & "] " & Err.Description & " En la rutina SendDetallesPersonaje, por el usuario " & UserList(UserIndex).name & " (" & UserIndex & _
-                " ), pidiendo informacion sobre el personaje " & Personaje)
-    End If
+SendDetallesPersonaje_Err:
+    Call TraceError(Err.Number, Err.Description & " - Usuario: " & UserList(UserIndex).Name & " - Personaje: " & Personaje, "modGuilds.SendDetallesPersonaje", Erl)
 End Sub
 
 Public Function a_NuevoAspirante(ByVal UserIndex As Integer, ByRef clan As String, ByRef Solicitud As String, ByRef refError As String) As Boolean
     On Error GoTo a_NuevoAspirante_Err
-    Dim ViejoSolicitado   As String
-    Dim ViejoGuildINdex   As Integer
-    Dim ViejoNroAspirante As Integer
     Dim NuevoGuildIndex   As Integer
     a_NuevoAspirante = False
     If UserList(UserIndex).GuildIndex > 0 Then
@@ -879,22 +872,9 @@ Public Function a_NuevoAspirante(ByVal UserIndex As Integer, ByRef clan As Strin
         refError = 2008 'El clan tiene demasiados aspirantes. Contáctate con un miembro para que procese las solicitudes.
         Exit Function
     End If
-    Dim NuevoGuildAspirantes() As String
-    NuevoGuildAspirantes = guilds(NuevoGuildIndex).GetAspirantes()
-    Dim i As Long
-    For i = 0 To UBound(NuevoGuildAspirantes)
-        If UserList(UserIndex).name = NuevoGuildAspirantes(i) Then
-            refError = 2009 'Ya has enviado una solicitud a este clan.
-            Exit Function
-        End If
-    Next
-    ViejoSolicitado = GetVar(CharPath & UserList(UserIndex).name & ".chr", "GUILD", "ASPIRANTEA")
-    If LenB(ViejoSolicitado) <> 0 Then
-        'borramos la vieja solicitud
-        ViejoGuildINdex = CInt(ViejoSolicitado)
-        If ViejoGuildINdex <> 0 Then
-            Call guilds(ViejoGuildINdex).RetirarAspirante(UserList(UserIndex).name)
-        End If
+    If guilds(NuevoGuildIndex).HasGuildRequest(UserList(UserIndex).Id) Then
+        refError = 2009 'Ya has enviado una solicitud a este clan.
+        Exit Function
     End If
     Call SendData(SendTarget.ToDiosesYclan, NuevoGuildIndex, PrepareMessageGuildChat("Msg" & MSG_CLAN_HA_ENVIADO_SOLICITUD_PARA_UNIRSE_AL_CLAN & "¬" & UserList(UserIndex).name, 7))  'Msg2039=Clan: [¬1] ha enviado solicitud para unirse al clan.
     Call guilds(NuevoGuildIndex).NuevoAspirante(UserList(UserIndex).name, Solicitud)
