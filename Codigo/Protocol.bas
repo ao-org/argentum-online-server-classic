@@ -7868,7 +7868,7 @@ Private Sub HandleConsulta(ByVal UserIndex As Integer)
             Exit Sub
         End If
         ' No se inicia una consulta con alguien en reto: congelaría la pelea hasta el timeout
-        If Not UserList(UserConsulta.ArrayIndex).flags.EnConsulta And UserList(UserConsulta.ArrayIndex).flags.EnReto Then
+        If Not UserList(UserConsulta.ArrayIndex).flags.EnConsulta And (UserList(UserConsulta.ArrayIndex).flags.EnReto Or IsWaitingInTournament(UserConsulta.ArrayIndex)) Then
             ' Msg702=Acción no permitida.
             Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
@@ -8114,6 +8114,12 @@ Private Sub HandleHome(ByVal UserIndex As Integer)
         If .Counters.Pena <> 0 Then
             'Msg1274= No puedes usar este comando en prisión.
             Call WriteLocaleMsg(UserIndex, MSG_NO_PUEDES_USAR_COMANDO_PRISION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+        ' Esperando en un torneo no se puede viajar: se rechaza antes de cobrar
+        If IsWaitingInTournament(UserIndex) Then
+            ' Msg702=Acción no permitida.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_ACCION_PERMITIDA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_New_Naranja)
             Exit Sub
         End If
         If .flags.EnReto Then

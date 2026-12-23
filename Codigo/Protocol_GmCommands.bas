@@ -3685,7 +3685,8 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
         nombre = reader.ReadString8
         reglas = reader.ReadString8
         If EsGM(UserIndex) And ((.flags.Privilegios And e_PlayerType.Consejero) = 0) Then
-            If Torneo.HayTorneoaActivo Then
+            ' Los demás eventos también usan /PARTICIPAR: no pueden convivir
+            If Torneo.HayTorneoaActivo Or IsEventActive() Then
                 Call WriteLocaleMsg(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
                 Exit Sub
             End If
@@ -3697,6 +3698,8 @@ Public Sub HandleCrearTorneo(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_TOURNAMENT_MIN_SLOTS, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, CStr(TOURNAMENT_MIN_PARTICIPANTS))
                 Exit Sub
             End If
+            ' El panel ya valida y avisa: acá solo se rechaza un paquete con valores inválidos
+            If costo < 0 Or costo > TOURNAMENT_MAX_COST Or NivelMinimo > NivelMaximo Then Exit Sub
             ' Por ahora solo 1v1 (2v2, 3v3 y 4v4 bloqueados en el panel); rondas: al mejor de 1, 3 o 5
             If teamSize <> TOURNAMENT_DEFAULT_TEAM_SIZE Then teamSize = TOURNAMENT_DEFAULT_TEAM_SIZE
             If Not IsValidTournamentRounds(roundsPerFight) Then roundsPerFight = TOURNAMENT_DEFAULT_ROUNDS
@@ -3991,6 +3994,11 @@ Public Sub HandleIniciarCaptura(ByVal UserIndex As Integer, EventSettings As t_N
     On Error GoTo ErrHandler
     If Not InstanciaCaptura Is Nothing Then
         Call NotifyEventSetupError(UserIndex, MSG_CAPTURE_EVENT_ALREADY_ACTIVE)
+        Exit Sub
+    End If
+    'El torneo también usa /PARTICIPAR: no pueden convivir
+    If Torneo.HayTorneoaActivo Then
+        Call NotifyEventSetupError(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST)
         Exit Sub
     End If
     'El precio no puede ser negativo

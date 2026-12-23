@@ -872,7 +872,7 @@ Private Sub TiempoRetos_Timer()
                         End If
                     Case e_FaseReto.EnJuego
                         If .tiempoRestante <= 0 Then
-                            Call FinalizarReto(Sala, True)
+                            Call HandleChallengeTimeout(Sala)
                         End If
                 End Select
             End If
@@ -1211,7 +1211,7 @@ Private Sub Automatic_Event_Timer()
     End Select
     LobbySettings.Password = ""
     'Si ya hay un evento corriendo no se marca el dia como hecho: se reintenta mas tarde
-    If IsEventActive() Then
+    If IsEventActive() Or Torneo.HayTorneoaActivo Then
         LastAutoEventAttempt = GetTickCountRaw()
         Exit Sub
     End If

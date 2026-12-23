@@ -1076,6 +1076,11 @@ End Function
 
 Public Sub CreatePublicEvent(ByVal UserIndex As Integer, ByRef LobbySettings As t_NewScenearioSettings)
     On Error GoTo CreatePublicEvent_Err
+    ' El torneo también usa /PARTICIPAR: no pueden convivir
+    If Torneo.HayTorneoaActivo Then
+        Call NotifyEventSetupError(UserIndex, MSG_EVENT_ALREADY_ACTIVE_CANCEL_FIRST)
+        Exit Sub
+    End If
     If Not ValidateLobbySettings(UserIndex, LobbySettings) Then
         Exit Sub
     End If

@@ -89,6 +89,11 @@ Private BloodDuelWaitSeconds As Long
 Public Sub CargarInfoRetos()
     On Error GoTo CargarInfoRetos_Err
     Dim File As clsIniManager
+    ' Recargar borra el estado de las salas: con un combate en curso, los jugadores quedarían trabados
+    If HasChallengeRoomInUse() Then
+        Call LogError("ModRetos.CargarInfoRetos: hay combates en curso, no se recargan Retos.dat ni Torneos.dat")
+        Exit Sub
+    End If
     Set File = New clsIniManager
     Call File.Initialize(DatPath & "Retos.dat")
     With Retos
@@ -130,6 +135,21 @@ Public Sub CargarInfoRetos()
 CargarInfoRetos_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.CargarInfoRetos", Erl)
 End Sub
+
+' Indica si hay alguna sala de reto, duelo de sangre o torneo ocupada
+Private Function HasChallengeRoomInUse() As Boolean
+    On Error GoTo HasChallengeRoomInUse_Err
+    Dim Sala As Integer
+    For Sala = 1 To Retos.TotalSalas
+        If Retos.Salas(Sala).EnUso Then
+            HasChallengeRoomInUse = True
+            Exit Function
+        End If
+    Next
+    Exit Function
+HasChallengeRoomInUse_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.HasChallengeRoomInUse", Erl)
+End Function
 
 ' Lee un conteo de [Retos]: si falta o está fuera de rango, usa el valor por defecto
 Private Function ReadCountdownSeconds(ByVal iniFile As clsIniManager, ByVal keyName As String, ByVal defaultSeconds As Byte) As Byte
@@ -667,12 +687,18 @@ Private Sub iniciarRonda(ByVal Sala As Integer)
     Call ClearChallengeStartTiles(Sala)
     With Retos.Salas(Sala)
         countdownSeconds = GetCountdownSeconds(.Origin)
+        ' En el torneo el tiempo máximo es por ronda, no por combate
+        If .Origin = e_ChallengeOrigin.ChallengeOriginTournament Then
+            .tiempoRestante = Retos.DuracionMaxima
+        End If
         For indiceJugador = 0 To UBound(.Jugadores)
             tUser = .Jugadores(indiceJugador)
             If IsValidUserRef(tUser) Then
                 Call RevivirYLimpiar(tUser.ArrayIndex)
                 If .Origin = e_ChallengeOrigin.ChallengeOriginTournament Then
                     Call RestorePlayerVitals(tUser.ArrayIndex)
+                    ' El desempate por tiempo se decide con el daño de cada ronda
+                    UserList(tUser.ArrayIndex).flags.ChallengeDamageDealt = 0
                 End If
                 ' Usando el número de ronda y el índice, decidimos el lado al que corresponde
                 If (.Ronda + indiceJugador) Mod 2 = 1 Then
@@ -758,8 +784,11 @@ Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoR
         ' Para el desempate por tiempo: quién ganó la última ronda completa
         .LastRoundWinner = Equipo
         .RoundsPlayed = .RoundsPlayed + 1
+        ' Puntaje = victorias de la derecha menos victorias de la izquierda
+        leftWins = (.RoundsPlayed - .Puntaje) \ 2
+        rightWins = (.RoundsPlayed + .Puntaje) \ 2
         ' Si terminó la última ronda o algún equipo ya tiene las victorias necesarias
-        If .Ronda >= .Rules.MaxRounds Or Abs(.Puntaje) >= .Rules.WinsToWin Then
+        If .Ronda >= .Rules.MaxRounds Or leftWins >= .Rules.WinsToWin Or rightWins >= .Rules.WinsToWin Then
             Call FinalizarReto(Sala, False)
             Exit Sub
         End If
@@ -771,10 +800,7 @@ Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoR
         Else
             winnerNames = rightNames
         End If
-        ' Puntaje = victorias de la derecha menos victorias de la izquierda
-        leftWins = (.RoundsPlayed - .Puntaje) \ 2
-        rightWins = (.RoundsPlayed + .Puntaje) \ 2
-        scoreText = winnerNames & Chr$(172) & leftNames & Chr$(172) & leftWins & Chr$(172) & rightWins & Chr$(172) & rightNames
+        scoreText = winnerNames
         For indiceJugador = 0 To UBound(.Jugadores)
             If IsValidUserRef(.Jugadores(indiceJugador)) Then
                 Call WriteLocaleMsg(.Jugadores(indiceJugador).ArrayIndex, MSG_CHALLENGE_ROUND_SCORE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, scoreText) ' Msg2414=Ronda para ¬1. Marcador: ¬2 ¬3 - ¬4 ¬5.
@@ -785,6 +811,50 @@ Private Sub ProcesarRondaGanada(ByVal Sala As Integer, ByVal Equipo As e_EquipoR
     Exit Sub
 ProcesarRondaGanada_Err:
     Call TraceError(Err.Number, Err.Description, "ModRetos.ProcesarRondaGanada", Erl)
+End Sub
+
+' Tiempo agotado: en el torneo define la ronda por daño; en el resto termina el reto
+Public Sub HandleChallengeTimeout(ByVal Sala As Integer)
+    On Error GoTo HandleChallengeTimeout_Err
+    Dim leftDamage    As Long
+    Dim rightDamage   As Long
+    Dim winnerDamage  As Long
+    Dim loserDamage   As Long
+    Dim winnerTeam    As e_EquipoReto
+    Dim messageExtra  As String
+    Dim indiceJugador As Integer
+    If Retos.Salas(Sala).Origin <> e_ChallengeOrigin.ChallengeOriginTournament Then
+        Call FinalizarReto(Sala, True)
+        Exit Sub
+    End If
+    leftDamage = GetTeamDamage(Sala, e_EquipoReto.Izquierda)
+    rightDamage = GetTeamDamage(Sala, e_EquipoReto.Derecha)
+    ' Mismo daño: termina el combate con las reglas de desempate de siempre
+    If leftDamage = rightDamage Then
+        Call FinalizarReto(Sala, True)
+        Exit Sub
+    End If
+    If leftDamage > rightDamage Then
+        winnerTeam = e_EquipoReto.Izquierda
+        winnerDamage = leftDamage
+        loserDamage = rightDamage
+    Else
+        winnerTeam = e_EquipoReto.Derecha
+        winnerDamage = rightDamage
+        loserDamage = leftDamage
+    End If
+    messageExtra = ArmarNombresEquipo(Sala, winnerTeam) & Chr$(172) & PonerPuntos(winnerDamage) & Chr$(172) & PonerPuntos(loserDamage)
+    With Retos.Salas(Sala)
+        For indiceJugador = 0 To UBound(.Jugadores)
+            If IsValidUserRef(.Jugadores(indiceJugador)) Then
+                Call WriteLocaleMsg(.Jugadores(indiceJugador).ArrayIndex, MSG_RETO_DESEMPATE_DANIO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, messageExtra)
+            End If
+        Next
+    End With
+    Call ProcesarRondaGanada(Sala, winnerTeam)
+    Exit Sub
+HandleChallengeTimeout_Err:
+    Call TraceError(Err.Number, Err.Description, "ModRetos.HandleChallengeTimeout", Erl)
 End Sub
 
 Public Sub FinalizarReto(ByVal Sala As Integer, ByVal TiempoAgotado As Boolean)
@@ -1018,6 +1088,8 @@ Private Sub ResolveTimeoutTiebreak(ByVal Sala As Integer)
                 .Puntaje = -1
             End If
         End If
+        ' En el torneo no hay empate: los dos quedan descalificados y eso ya se anuncia aparte
+        If IsDraw And .Origin = e_ChallengeOrigin.ChallengeOriginTournament Then Exit Sub
         ' Solo a los jugadores de la sala: el anuncio global lo hace FinalizarReto
         For indiceJugador = 0 To UBound(.Jugadores)
             If IsValidUserRef(.Jugadores(indiceJugador)) Then
