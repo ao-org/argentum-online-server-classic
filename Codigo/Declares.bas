@@ -2927,6 +2927,7 @@ Public Type t_UserFlags
     QuestItemSlot As Integer
     RespondiendoPregunta As Boolean
     DirtyCollectibleCardCollection As Boolean
+    CollectibleCardCollectionLoaded As Boolean
     CurrentTeam As Byte
     'Captura de bandera
     jugando_captura As Byte
@@ -3240,7 +3241,7 @@ Public Type t_User
     InUse As Boolean 'Mark if the slot is un use, should be set when players connect and clear on dc, used for debug and error handling
     Id As Long
     Trabajo As t_UserTrabajo
-    AccountCollectibleCardQuantities(1 To 1024) As Byte
+    AccountCollectibleCardQuantities(1 To MAXCOLLECTIBLECARDS) As Byte
     AccountID As Long
     Grupo As Tgrupo
     showName As Boolean 'Permite que los GMs oculten su nick con el comando /SHOWNAME

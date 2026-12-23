@@ -327,14 +327,25 @@ Public Sub LogSkinConsumption(ByVal characterId As Long, ByVal characterName As 
 ErrHandler:
 End Sub
 
-Public Sub LogCardConsumption(ByVal characterId As Long, ByVal characterName As String, ByVal accountId As Long, ByVal itemIndex As Integer, ByVal amount As Long)
+Public Sub LogCardConsumption(ByVal CharacterId As Long, ByVal characterName As String, ByVal accountId As Long, ByVal ItemIndex As Integer, ByVal Amount As Long, ByVal collectionQuantity As Long)
     On Error GoTo ErrHandler
     If itemIndex <= 0 Or amount <= 0 Then Exit Sub
     Call LogThis(eType_Log.CardConsumption, "[CardConsumptions.log] Character ID: " & characterId & " | Nick: " & characterName & _
         " | Account ID: " & accountId & " | Item: " & ObjData(itemIndex).name & " (" & itemIndex & ") | Amount: " & amount & _
-        " | Card Index: " & ObjData(itemIndex).CollectibleCardIndex & " | Rarity: " & ObjData(itemIndex).CollectibleCardRarity, vbLogEventTypeInformation)
+        " | Card Index: " & ObjData(ItemIndex).CollectibleCardIndex & " | Rarity: " & ObjData(ItemIndex).CollectibleCardRarity & _
+        " | Collection Quantity: " & collectionQuantity, vbLogEventTypeInformation)
     Exit Sub
 ErrHandler:
+End Sub
+
+Public Sub LogCardCollectionRestored(ByVal accountId As Long, ByVal cardIndex As Integer, ByVal memoryQuantity As Long, ByVal storedQuantity As Long)
+    On Error GoTo LogCardCollectionRestored_Err
+    Call LogThis(eType_Log.CardConsumption, "[CardConsumptions.log] Collection restored on save | Account ID: " & accountId & _
+        " | Card Index: " & cardIndex & " | Memory Quantity: " & memoryQuantity & " | Stored Quantity: " & storedQuantity, vbLogEventTypeInformation)
+    Exit Sub
+
+LogCardCollectionRestored_Err:
+    Call TraceError(Err.Number, Err.Description, "Logging.LogCardCollectionRestored", Erl)
 End Sub
 
 Public Sub LogQuestEvent(ByVal characterId As Long, ByVal characterName As String, ByVal questIndex As Integer, ByVal questName As String, ByVal action As String)

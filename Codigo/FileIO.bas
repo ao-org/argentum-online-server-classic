@@ -2536,6 +2536,7 @@ Sub LoadMainConfigFile()
     On Error GoTo LoadMainConfigFile_Err
     Set SvrConfig = New ServerConfig
     Call SvrConfig.LoadSettings(IniPath & "Configuracion.ini")
+    Call LoadCollectibleCardSettings
     Call CargarEventos
     Call CargarInfoRetos
     Call CargarInfoEventos
