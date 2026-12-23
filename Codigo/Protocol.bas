@@ -8044,7 +8044,7 @@ Private Sub HandleLogMacroClickHechizo(ByVal UserIndex As Integer)
             Case tMacro.Coordenadas
                 Motivo = "Macro de Cordenadas."
             Case tMacro.dobleclick
-                Motivo = "Macro de DOBLE CLICK (CANTIDAD DE CLICKS: " & clicks & ")"
+                Motivo = "Macro de DOBLE CLICK (" & clicks & " clicks en " & DOUBLE_CLICK_WINDOW_SECONDS & " segundos)"
             Case tMacro.inasistidoPosFija
                 Dim spellID As Integer
                 spellID = .Stats.UserHechizos(.flags.Hechizo)
@@ -8055,7 +8055,7 @@ Private Sub HandleLogMacroClickHechizo(ByVal UserIndex As Integer)
                 Motivo = "Macro de Carteleo."
         End Select
         If Motivo <> "" Then
-            Call LogMacroCliente("El usuario " & username & " | " & Motivo & " | Clicks: " & clicks)
+            Call LogMacroCliente("El usuario " & username & " | " & Motivo)
             Call SendData(sendTarget.ToAdminsYDioses, 0, PrepareMessageConsoleMsg("Control de macro---> El usuario " & username & "| Revisar --> " & Motivo & ".", e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
         End If
     End With
