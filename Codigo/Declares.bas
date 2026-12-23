@@ -121,6 +121,8 @@ Public Enum tMacro
     borrarCartel = 4
 End Enum
 
+Public Const DOUBLE_CLICK_WINDOW_SECONDS As Byte = 2
+
 Public Enum e_WeaponType
     eSword = 1
     eDagger = 2
