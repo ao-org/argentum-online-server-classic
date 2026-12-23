@@ -420,6 +420,18 @@ PersonajeExiste_Err:
     PersonajeExiste = False
 End Function
 
+Public Function IsNameUsedAsAlias(ByVal characterName As String) As Boolean
+    On Error GoTo IsNameUsedAsAlias_Err
+    Dim RS As ADODB.Recordset
+    Set RS = Query("SELECT 1 FROM user WHERE TRIM(alias) = ? COLLATE NOCASE AND deleted = 0 LIMIT 1;", Trim$(characterName))
+    If RS Is Nothing Then Exit Function
+    IsNameUsedAsAlias = Not RS.EOF
+    Call RS.Close
+    Exit Function
+IsNameUsedAsAlias_Err:
+    Call TraceError(Err.Number, Err.Description, "Admin.IsNameUsedAsAlias", Erl)
+End Function
+
 Public Function IsValidUserId(ByVal UserId As Long) As Boolean
     IsValidUserId = GetUserValueById(UserId, "COUNT(*)") > 0
 End Function
