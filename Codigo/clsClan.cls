@@ -283,6 +283,7 @@ Public Sub AceptarNuevoMiembro(ByRef UserId As Long)
     If IsValidUserId(UserId) Then
         Call SaveUserGuildIndex(UserId, p_GuildNumber)
         Call SaveUserGuildAspirant(UserId, 0)
+        Call Execute("DELETE FROM guild_request WHERE user_id = ?;", UserId)
         Call Query("INSERT INTO guild_members (guild_id, user_id) VALUES (?,?)", p_GuildId, UserId)
         If Not MemberListLoaded Then
             Call ReloadMemberList
@@ -333,7 +334,7 @@ Public Function GetAspirantes() As String()
     Dim list() As String
     Set RS = Query("SELECT user_id from guild_request where guild_id = ?", p_GuildId)
     If Not RS.RecordCount = 0 Then
-        ReDim list(RS.RecordCount) As String
+        ReDim list(RS.RecordCount - 1) As String
         Dim i As Integer
         i = 0
         While Not RS.EOF
@@ -344,6 +345,7 @@ Public Function GetAspirantes() As String()
     Else
         ReDim list(0) As String
     End If
+    Call RS.Close
     GetAspirantes = list
     Exit Function
 GetAspirantes_Err:
@@ -395,6 +397,7 @@ Public Sub NuevoAspirante(ByRef name As String, ByRef Peticion As String)
     If CharId <= 0 Then
         Exit Sub
     End If
+    Call Execute("DELETE FROM guild_request WHERE user_id = ? AND guild_id <> ?;", CharId, p_GuildId)
     Call Execute("insert into guild_request (guild_id, user_id, description) values ( ?, ?, ?)", p_GuildId, CharId, Peticion)
     Exit Sub
 NuevoAspirante_Err:
