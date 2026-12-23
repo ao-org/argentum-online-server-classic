@@ -399,6 +399,7 @@ Public Sub NuevoAspirante(ByRef name As String, ByRef Peticion As String)
     End If
     Call Execute("DELETE FROM guild_request WHERE user_id = ? AND guild_id <> ?;", CharId, p_GuildId)
     Call Execute("insert into guild_request (guild_id, user_id, description) values ( ?, ?, ?)", p_GuildId, CharId, Peticion)
+    Call SaveUserGuildPedidos(Name, p_GuildName)
     Exit Sub
 NuevoAspirante_Err:
     Call TraceError(Err.Number, Err.Description, "clsClan.NuevoAspirante", Erl)
@@ -413,7 +414,6 @@ Public Sub RetirarAspirante(ByRef name As String)
     End If
     Call Execute("DELETE FROM guild_request WHERE user_id = ? AND guild_id = ?;", CharId, p_GuildId)
     Call SaveUserGuildAspirant(CharId, 0)
-    Call SaveUserGuildPedidos(name, p_GuildName)
     Exit Sub
 RetirarAspirante_Err:
     Call TraceError(Err.Number, Err.Description, "clsClan.RetirarAspirante", Erl)
