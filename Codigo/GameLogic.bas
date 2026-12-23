@@ -2094,7 +2094,12 @@ Public Function PrepareStatusMsgsForNpcs(ByVal TargetNpcIndex As Integer, ByVal 
             Case Is >= NPC_INFO_SKILL_EXACT_HP
                 extraStrings = extraStrings & .Stats.MinHp & "/" & .Stats.MaxHp & "-"
             Case Is >= NPC_INFO_SKILL_PERCENT_HP
-                extraStrings = extraStrings & Round((.Stats.MinHp / .Stats.MaxHp) * 100#, 0) & "%" & "-"
+                If .Stats.MaxHp > 0 Then
+                    extraStrings = extraStrings & Round((.Stats.MinHp / .Stats.MaxHp) * 100#, 0) & "%" & "-"
+                Else
+                    'NPC sin vida cargada en el .dat: 0 / 0 da Overflow en VB6
+                    extraStrings = extraStrings & "100%" & "-"
+                End If
             Case Is >= NPC_INFO_SKILL_HP_STATUS
                 Select Case .Stats.MinHp
                     Case Is < (.Stats.MaxHp * NPC_HP_DYING_RATIO)
@@ -2160,7 +2165,7 @@ Public Function PrepareStatusMsgsForNpcs(ByVal TargetNpcIndex As Integer, ByVal 
     End With
     Exit Function
 PrepareStatusMsgsForNpcs_Err:
-    Call TraceError(Err.Number, Err.Description, "GameLogic.PrepareStatusMsgsForNpcs", Erl)
+    Call TraceError(Err.Number, Err.Description & " | NPC: " & NpcList(TargetNpcIndex).Name & " (" & NpcList(TargetNpcIndex).Numero & ") Mapa: " & NpcList(TargetNpcIndex).pos.Map & " HP: " & NpcList(TargetNpcIndex).Stats.MinHp & "/" & NpcList(TargetNpcIndex).Stats.MaxHp & " Supervivencia: " & UserSurvivalSkill, "GameLogic.PrepareStatusMsgsForNpcs", Erl)
 End Function
 
 Public Function ClampChance(ByVal v As Single) As Integer
