@@ -317,6 +317,11 @@ Function ConnectNewUser(ByVal UserIndex As Integer, _
 #Else
         head = GetRandomHead(UserRaza, UserSexo)
 #End If
+        '¿El nombre lo usa otro personaje como alias?
+        If IsNameUsedAsAlias(Name) Then
+            Call WriteShowMessageBox(UserIndex, MSG_YA_EXISTE_EL_PERSONAJE, vbNullString) 'Msg1769=Ya existe el personaje.
+            Exit Function
+        End If
         'Prevenimos algun bug con dados inválidos
         'If .Stats.UserAtributos(e_Atributos.Fuerza) = 0 Then Exit Function
         .Stats.UserAtributos(e_Atributos.Fuerza) = 18 + ModRaza(UserRaza).Fuerza

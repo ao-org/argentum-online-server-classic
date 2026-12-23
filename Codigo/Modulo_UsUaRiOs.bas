@@ -862,6 +862,12 @@ End Sub
 Sub RevivirUsuario(ByVal UserIndex As Integer, Optional ByVal MedianteHechizo As Boolean, Optional ByVal CasterUserIndex As Integer = 0)
     On Error GoTo RevivirUsuario_Err
     With UserList(UserIndex)
+        ' Un /HOGAR en curso se corta al revivir: si no, terminaría viajando vivo
+        If .Accion.AccionPendiente And .Accion.TipoAccion = e_AccionBarra.Hogar Then
+            Call CancelPendingAction(UserIndex)
+            'Msg1122= Has cancelado el viaje a casa.
+            Call WriteLocaleMsg(UserIndex, MSG_CANCELADO_VIAJE_CASA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+        End If
         .flags.Muerto = 0
         .Stats.MinHp = .Stats.MaxHp
         ' El comportamiento cambia si usamos el hechizo Resucitar
@@ -1364,6 +1370,10 @@ Function MoveUserChar(ByVal UserIndex As Integer, ByVal nHeading As e_Heading) A
             Exit Function
         End If
         If .Accion.AccionPendiente = True Then
+            If .Accion.TipoAccion = e_AccionBarra.Hogar Then
+                'Msg1122= Has cancelado el viaje a casa.
+                Call WriteLocaleMsg(UserIndex, MSG_CANCELADO_VIAJE_CASA, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
+            End If
             .Counters.TimerBarra = 0
             Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageParticleFX(.Char.charindex, .Accion.Particula, .Counters.TimerBarra, True))
             Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageBarFx(.Char.charindex, .Counters.TimerBarra, e_AccionBarra.CancelarAccion))
