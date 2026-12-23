@@ -11,8 +11,29 @@ Option Explicit
 'Then the game compares the npc value with the value that the player has in his account
 'whenever the business logic sees fit (eg: combat, finance, etc)
 
-Private Const MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE = 1024
+Private Const MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE As Integer = MAXCOLLECTIBLECARDS
 Private Const MAX_CARD_QUANTITY_PER_CARD          As Integer = 10
+Private Const MAX_CARD_BONUS_LEVELS               As Integer = 4
+Private Const EXP_BONUS_LEVELS                    As Integer = 4
+Private Const DAMAGE_BONUS_LEVELS                 As Integer = 3
+Private Const DAMAGE_REDUCTION_LEVELS             As Integer = 3
+Private Const DROP_BONUS_LEVELS                   As Integer = 2
+Private Const CARD_RARITY_COUNT                   As Integer = 3
+Private Const NO_CARD_BONUS                       As Single = 1
+
+Private Type t_CardBonusTable
+    BaseValue  As Single
+    LevelCount As Integer
+    Thresholds(1 To MAX_CARD_BONUS_LEVELS) As Long
+    Values(1 To MAX_CARD_BONUS_LEVELS)     As Single
+End Type
+
+Private CardSettingsLoaded   As Boolean
+Private RarityQuantities(1 To CARD_RARITY_COUNT) As Integer
+Private ExpBonusTable        As t_CardBonusTable
+Private DamageBonusTable     As t_CardBonusTable
+Private DamageReductionTable As t_CardBonusTable
+Private DropBonusTable       As t_CardBonusTable
 
 Public Enum e_CardRarity
     Bronce = 1
@@ -49,82 +70,123 @@ Public Sub ResetUserAccountCollectibleCardCollection(ByRef User As t_User)
     For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
         User.AccountCollectibleCardQuantities(i) = 0
     Next i
+    User.flags.CollectibleCardCollectionLoaded = False
     Exit Sub
 
 ResetUserAccountCollectibleCardCollection_Err:
     Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.ResetUserAccountCollectibleCardCollection", Erl)
 End Sub
 
-Public Sub SetupUserAccountAccountCollectibleCardBitArray(ByRef User As t_User)
-    On Error GoTo GetUserCollectibleCards_Err
-    Dim RS As ADODB.Recordset
+Private Function ReadAccountCollectibleCards(ByVal accountId As Long, ByRef QuantityData() As Byte, ByRef HasSavedData As Boolean) As Boolean
+    On Error GoTo ReadAccountCollectibleCards_Err
+    Dim RS  As ADODB.Recordset
     Dim Cmd As ADODB.Command
-    Dim i As Integer
-    Dim QuantityData() As Byte
-    
-    ' Wipe any card data left in memory by a previous account that occupied
-    ' this slot before loading the real collection for the current account.
-    ' Without this, an account with no saved blob (EOF on the SELECT below)
-    ' would silently keep the previous account's cards.
-    Call ResetUserAccountCollectibleCardCollection(User)
-    
-    ' Create command to fetch the collectible card blob
+
+    HasSavedData = False
+
     Set Cmd = New ADODB.Command
     With Cmd
-        .ActiveConnection = Connection ' Your SQLite connection object
+        .ActiveConnection = Connection
         .CommandText = GET_ACCOUNT_COLLECTIBLE_CARDS
         .CommandType = adCmdText
-        
-        ' Add parameter for account_id
-        .Parameters.Append .CreateParameter("@AccountID", adInteger, adParamInput, , User.AccountID)
-        
-        ' Execute and get recordset
+        .parameters.Append .CreateParameter("@AccountID", adInteger, adParamInput, , accountId)
         Set RS = .Execute
     End With
-    
-    If Not RS Is Nothing Then
-        If Not RS.EOF And Not RS.BOF Then
-            ' Load quantity array (1024 bytes)
-            If Not IsNull(RS!card_quantities) Then
-                ' Get the quantity blob data
-                QuantityData = RS!card_quantities
-                
-                ' Copy quantity data into the user's byte array
-                For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
-                    If i <= UBound(QuantityData) + 1 Then
-                        User.AccountCollectibleCardQuantities(i) = QuantityData(i - 1) ' Arrays are 0-based from DB
-                    Else
-                        User.AccountCollectibleCardQuantities(i) = 0
-                    End If
-                Next i
-            End If
-        End If
-        Call RS.Close
+
+    If RS Is Nothing Then
+        Set cmd = Nothing
+        Exit Function
     End If
-    
+
+    If Not RS.EOF Then
+        If Not IsNull(RS!card_quantities) Then
+            QuantityData = RS!card_quantities
+            HasSavedData = True
+        End If
+    End If
+    Call RS.Close
+
     Set RS = Nothing
     Set Cmd = Nothing
-    Exit Sub
+    ReadAccountCollectibleCards = True
+    Exit Function
 
-GetUserCollectibleCards_Err:
-    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.SetupUserAccountAccountCollectibleCardBitArray", Erl)
+ReadAccountCollectibleCards_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.ReadAccountCollectibleCards", Erl)
     If Not RS Is Nothing Then
         If RS.State = adStateOpen Then Call RS.Close
     End If
     Set RS = Nothing
     Set Cmd = Nothing
+End Function
+
+Private Function GetStoredCardQuantity(ByRef QuantityData() As Byte, ByVal CardIndex As Integer) As Byte
+    On Error GoTo GetStoredCardQuantity_Err
+
+    ' The stored blob is 0-based and may be shorter than the full collection
+    If CardIndex - 1 > UBound(QuantityData) Then Exit Function
+    GetStoredCardQuantity = QuantityData(CardIndex - 1)
+    Exit Function
+
+GetStoredCardQuantity_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetStoredCardQuantity", Erl)
+End Function
+
+Public Sub SetupUserAccountAccountCollectibleCardBitArray(ByRef User As t_User)
+    On Error GoTo GetUserCollectibleCards_Err
+    Dim QuantityData() As Byte
+    Dim HasSavedData   As Boolean
+    Dim i              As Integer
+
+    ' Wipe any card data left in memory by a previous account that occupied
+    ' this slot before loading the real collection for the current account.
+    ' Without this, an account with no saved blob (EOF on the SELECT below)
+    ' would silently keep the previous account's cards.
+    Call ResetUserAccountCollectibleCardCollection(User)
+
+    ' If the read fails the collection stays marked as not loaded, so the
+    ' player cannot consume cards and nothing overwrites the stored progress.
+    If Not ReadAccountCollectibleCards(User.accountId, QuantityData, HasSavedData) Then Exit Sub
+
+    If HasSavedData Then
+        For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
+            User.AccountCollectibleCardQuantities(i) = GetStoredCardQuantity(QuantityData, i)
+        Next i
+    End If
+
+    User.flags.CollectibleCardCollectionLoaded = True
+    Exit Sub
+
+GetUserCollectibleCards_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.SetupUserAccountAccountCollectibleCardBitArray", Erl)
 End Sub
 
 Public Function SaveUserAccountCollectibleCards(ByVal UserIndex As Integer) As Boolean
     On Error GoTo SaveUserAccountCollectibleCards_Err
-    Dim Cmd          As ADODB.Command
+    Dim cmd            As ADODB.Command
     Dim QuantityData(0 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE - 1) As Byte
-    Dim i            As Integer
+    Dim StoredData()   As Byte
+    Dim HasSavedData   As Boolean
+    Dim storedQuantity As Byte
+    Dim i              As Integer
 
-    ' Copy user's quantity array to 0-based array for database (1024 bytes)
-    For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
-        QuantityData(i - 1) = UserList(UserIndex).AccountCollectibleCardQuantities(i)
-    Next i
+    ' Card quantities only grow. Merge with what is already stored and keep the
+    ' highest value per card, so a stale or empty in-memory collection can never
+    ' lower progress saved in the database. If the read fails, nothing is written.
+    If Not ReadAccountCollectibleCards(UserList(UserIndex).accountId, StoredData, HasSavedData) Then Exit Function
+
+    With UserList(UserIndex)
+        For i = 1 To MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE
+            If HasSavedData Then
+                storedQuantity = GetStoredCardQuantity(StoredData, i)
+                If storedQuantity > .AccountCollectibleCardQuantities(i) Then
+                    Call LogCardCollectionRestored(.accountId, i, .AccountCollectibleCardQuantities(i), storedQuantity)
+                    .AccountCollectibleCardQuantities(i) = storedQuantity
+                End If
+            End If
+            QuantityData(i - 1) = .AccountCollectibleCardQuantities(i)
+        Next i
+    End With
 
     ' Create command to upsert the blob
     Set Cmd = New ADODB.Command
@@ -153,6 +215,7 @@ Public Function AddCollectibleCardToUser(ByVal UserIndex As Integer, ByRef ObjCa
     Dim NewQuantity   As Integer
 
     If ObjCard.ObjIndex = 0 Then Exit Function
+    If Not UserList(UserIndex).flags.CollectibleCardCollectionLoaded Then Exit Function
 
     CardIndex = ObjData(ObjCard.ObjIndex).CollectibleCardIndex
     If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then Exit Function
@@ -185,126 +248,139 @@ End Function
 Private Function GetCardRarityQuantity(ByVal CardRarity As Integer) As Integer
     On Error GoTo GetCardRarityQuantity_Err
 
-    Select Case CardRarity
-        Case e_CardRarity.Bronce
-            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardBronceQuantity"))
-        Case e_CardRarity.Silver
-            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardSilverQuantity"))
-        Case e_CardRarity.gold
-            GetCardRarityQuantity = CInt(SvrConfig.GetValue("CardGoldQuantity"))
-        Case Else
-            GetCardRarityQuantity = 0
-    End Select
+    If Not CardSettingsLoaded Then Exit Function
+    If CardRarity < 1 Or CardRarity > CARD_RARITY_COUNT Then Exit Function
+    GetCardRarityQuantity = RarityQuantities(CardRarity)
     Exit Function
 
 GetCardRarityQuantity_Err:
     Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardRarityQuantity", Erl)
 End Function
 
+Public Sub LoadCollectibleCardSettings()
+    On Error GoTo LoadCollectibleCardSettings_Err
+
+    CardSettingsLoaded = False
+
+    RarityQuantities(e_CardRarity.Bronce) = CInt(SvrConfig.GetValue("CardBronceQuantity"))
+    RarityQuantities(e_CardRarity.Silver) = CInt(SvrConfig.GetValue("CardSilverQuantity"))
+    RarityQuantities(e_CardRarity.gold) = CInt(SvrConfig.GetValue("CardGoldQuantity"))
+
+    Call LoadCardBonusTable(ExpBonusTable, "CardExpBonus", EXP_BONUS_LEVELS)
+    Call LoadCardBonusTable(DamageBonusTable, "CardDamageBonus", DAMAGE_BONUS_LEVELS)
+    Call LoadCardBonusTable(DamageReductionTable, "CardDamageReduction", DAMAGE_REDUCTION_LEVELS)
+    Call LoadCardBonusTable(DropBonusTable, "CardDropBonus", DROP_BONUS_LEVELS)
+
+    CardSettingsLoaded = True
+    Exit Sub
+
+LoadCollectibleCardSettings_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.LoadCollectibleCardSettings", Erl)
+End Sub
+
+Private Sub LoadCardBonusTable(ByRef Table As t_CardBonusTable, ByVal KeyPrefix As String, ByVal LevelCount As Integer)
+    On Error GoTo LoadCardBonusTable_Err
+    Dim Level As Integer
+
+    ' Keys follow the pattern <Prefix>Base, <Prefix>Lvl<N> and <Prefix><N>
+    Table.BaseValue = CSng(SvrConfig.GetValue(KeyPrefix & "Base"))
+    Table.LevelCount = LevelCount
+    For Level = 1 To LevelCount
+        Table.Thresholds(Level) = CLng(SvrConfig.GetValue(KeyPrefix & "Lvl" & Level))
+        Table.Values(Level) = CSng(SvrConfig.GetValue(KeyPrefix & Level))
+    Next Level
+    Exit Sub
+
+LoadCardBonusTable_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.LoadCardBonusTable", Erl)
+End Sub
+
+Private Function GetCardBonusValue(ByRef Table As t_CardBonusTable, ByVal CardQuantity As Byte) As Single
+    On Error GoTo GetCardBonusValue_Err
+    Dim Level As Integer
+
+    GetCardBonusValue = NO_CARD_BONUS
+    If Not CardSettingsLoaded Then Exit Function
+
+    ' Same rule as before: the highest level reached wins
+    GetCardBonusValue = Table.BaseValue
+    For Level = 1 To Table.LevelCount
+        If CardQuantity >= Table.Thresholds(Level) Then GetCardBonusValue = Table.Values(Level)
+    Next Level
+    Exit Function
+
+GetCardBonusValue_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardBonusValue", Erl)
+    GetCardBonusValue = NO_CARD_BONUS
+End Function
+
+Private Function GetCardBonusForCardIndex(ByVal UserIndex As Integer, ByVal CardIndex As Integer, ByRef Table As t_CardBonusTable) As Single
+    On Error GoTo GetCardBonusForCardIndex_Err
+
+    GetCardBonusForCardIndex = NO_CARD_BONUS
+    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then Exit Function
+    GetCardBonusForCardIndex = GetCardBonusValue(Table, UserList(UserIndex).AccountCollectibleCardQuantities(CardIndex))
+    Exit Function
+
+GetCardBonusForCardIndex_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardBonusForCardIndex", Erl)
+    GetCardBonusForCardIndex = NO_CARD_BONUS
+End Function
+
 Public Function GetUserCardQuantity(ByVal UserIndex As Integer, ByVal CardIndex As Integer) As Byte
+    On Error GoTo GetUserCardQuantity_Err
     ' Returns the quantity of a specific card (0-255)
     If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
         GetUserCardQuantity = 0
     Else
         GetUserCardQuantity = UserList(UserIndex).AccountCollectibleCardQuantities(CardIndex)
     End If
+    Exit Function
+
+GetUserCardQuantity_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetUserCardQuantity", Erl)
 End Function
 
 Public Function GetCardExpBonusForNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer) As Single
-    ' Returns the EXP multiplier based on the card level for THIS specific NPC
-    ' Returns 1.0 if no bonus applies
-    Dim CardIndex As Integer
-    Dim CardQuantity As Byte
-    
-    ' Get the card index for this NPC
-    CardIndex = NpcList(NpcIndex).CollectibleCardIndex
-    
-    ' Validate card index
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        GetCardExpBonusForNpc = 1#
-        Exit Function
-    End If
-    
-    ' Get the quantity of this specific card the user has
-    CardQuantity = GetUserCardQuantity(UserIndex, CardIndex)
-    
-    ' Apply EXP bonus based on card level (quantity)
-    ' Accumulative bonuses as the player levels up their card
-    GetCardExpBonusForNpc = CSng(SvrConfig.GetValue("CardExpBonusBase"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardExpBonusLvl1")) Then GetCardExpBonusForNpc = CSng(SvrConfig.GetValue("CardExpBonus1"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardExpBonusLvl2")) Then GetCardExpBonusForNpc = CSng(SvrConfig.GetValue("CardExpBonus2"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardExpBonusLvl3")) Then GetCardExpBonusForNpc = CSng(SvrConfig.GetValue("CardExpBonus3"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardExpBonusLvl4")) Then GetCardExpBonusForNpc = CSng(SvrConfig.GetValue("CardExpBonus4"))
+    ' Returns the EXP multiplier for this NPC's card (1.0 = no bonus)
+    On Error GoTo GetCardExpBonusForNpc_Err
+    GetCardExpBonusForNpc = GetCardBonusForCardIndex(UserIndex, NpcList(NpcIndex).CollectibleCardIndex, ExpBonusTable)
+    Exit Function
+
+GetCardExpBonusForNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardExpBonusForNpc", Erl)
+    GetCardExpBonusForNpc = NO_CARD_BONUS
 End Function
 
 Public Function GetCardDamageBonusForNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer) As Single
-    ' Returns the damage multiplier based on the card level for THIS specific NPC
-    ' Returns 1.0 if no bonus applies
-    Dim CardIndex As Integer
-    Dim CardQuantity As Byte
-    
-    ' Get the card index for this NPC
-    CardIndex = NpcList(NpcIndex).CollectibleCardIndex
-    
-    ' Validate card index
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        GetCardDamageBonusForNpc = 1#
-        Exit Function
-    End If
-    
-    ' Get the quantity of this specific card the user has
-    CardQuantity = GetUserCardQuantity(UserIndex, CardIndex)
-    
-    ' Apply damage bonus based on card level (quantity)
-    ' Accumulative bonuses as the player levels up their card
-    GetCardDamageBonusForNpc = CSng(SvrConfig.GetValue("CardDamageBonusBase"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageBonusLvl1")) Then GetCardDamageBonusForNpc = CSng(SvrConfig.GetValue("CardDamageBonus1"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageBonusLvl2")) Then GetCardDamageBonusForNpc = CSng(SvrConfig.GetValue("CardDamageBonus2"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageBonusLvl3")) Then GetCardDamageBonusForNpc = CSng(SvrConfig.GetValue("CardDamageBonus3"))
+    ' Returns the damage multiplier against this NPC (1.0 = no bonus)
+    On Error GoTo GetCardDamageBonusForNpc_Err
+    GetCardDamageBonusForNpc = GetCardBonusForCardIndex(UserIndex, NpcList(NpcIndex).CollectibleCardIndex, DamageBonusTable)
+    Exit Function
+
+GetCardDamageBonusForNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardDamageBonusForNpc", Erl)
+    GetCardDamageBonusForNpc = NO_CARD_BONUS
 End Function
 
 Public Function GetCardDamageReductionForNpc(ByVal UserIndex As Integer, ByVal NpcIndex As Integer) As Single
-    ' Returns the damage reduction multiplier based on the card level for THIS specific NPC
-    ' Returns 1.0 if no reduction applies (full damage)
-    ' Returns values < 1.0 for damage reduction (e.g., 0.8 = 80% damage = 20% reduction)
-    Dim CardIndex As Integer
-    Dim CardQuantity As Byte
-    
-    ' Get the card index for this NPC
-    CardIndex = NpcList(NpcIndex).CollectibleCardIndex
-    
-    ' Validate card index
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        GetCardDamageReductionForNpc = 1#
-        Exit Function
-    End If
-    
-    ' Get the quantity of this specific card the user has
-    CardQuantity = GetUserCardQuantity(UserIndex, CardIndex)
-    
-    ' Apply damage reduction based on card level (quantity)
-    ' Lower values = more reduction (we multiply the incoming damage by this)
-    GetCardDamageReductionForNpc = CSng(SvrConfig.GetValue("CardDamageReductionBase"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageReductionLvl1")) Then GetCardDamageReductionForNpc = CSng(SvrConfig.GetValue("CardDamageReduction1"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageReductionLvl2")) Then GetCardDamageReductionForNpc = CSng(SvrConfig.GetValue("CardDamageReduction2"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDamageReductionLvl3")) Then GetCardDamageReductionForNpc = CSng(SvrConfig.GetValue("CardDamageReduction3"))
+    ' Returns the incoming damage multiplier from this NPC (1.0 = full damage, 0.8 = 20% reduction)
+    On Error GoTo GetCardDamageReductionForNpc_Err
+    GetCardDamageReductionForNpc = GetCardBonusForCardIndex(UserIndex, NpcList(NpcIndex).CollectibleCardIndex, DamageReductionTable)
+    Exit Function
+
+GetCardDamageReductionForNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardDamageReductionForNpc", Erl)
+    GetCardDamageReductionForNpc = NO_CARD_BONUS
 End Function
 
-
 Public Function GetCardDropBonusForNpc(ByVal UserIndex As Integer, ByRef Npc As t_Npc) As Single
-    Dim CardIndex As Integer
-    Dim CardQuantity As Byte
-    
-    CardIndex = Npc.CollectibleCardIndex
-    
-    If CardIndex < 1 Or CardIndex > MAX_COLLECTIBLE_CARDS_QUANTITY_SIZE Then
-        GetCardDropBonusForNpc = 1#
-        Exit Function
-    End If
-    
-    CardQuantity = GetUserCardQuantity(UserIndex, CardIndex)
-    
-    GetCardDropBonusForNpc = CSng(SvrConfig.GetValue("CardDropBonusBase"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDropBonusLvl1")) Then GetCardDropBonusForNpc = CSng(SvrConfig.GetValue("CardDropBonus1"))
-    If CLng(CardQuantity) >= CLng(SvrConfig.GetValue("CardDropBonusLvl2")) Then GetCardDropBonusForNpc = CSng(SvrConfig.GetValue("CardDropBonus2"))
+    ' Returns the drop multiplier for this NPC (1.0 = no bonus)
+    On Error GoTo GetCardDropBonusForNpc_Err
+    GetCardDropBonusForNpc = GetCardBonusForCardIndex(UserIndex, Npc.CollectibleCardIndex, DropBonusTable)
+    Exit Function
+
+GetCardDropBonusForNpc_Err:
+    Call TraceError(Err.Number, Err.Description, "ModCollectibleCards.GetCardDropBonusForNpc", Erl)
+    GetCardDropBonusForNpc = NO_CARD_BONUS
 End Function

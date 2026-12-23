@@ -2906,13 +2906,13 @@ Sub UseInvItem(ByVal UserIndex As Integer, ByVal Slot As Byte, ByVal ByClick As 
                 .flags.UsingItemSlot = .flags.TargetObjInvSlot
                 Call WriteWorkRequestTarget(UserIndex, e_Skill.TargetableItem)
             Case e_OBJType.otCollectibleCard
-                If IsFeatureEnabled("collectible_cards") Then
+                If IsFeatureEnabled("collectible_cards") And .flags.CollectibleCardCollectionLoaded Then
                     MiObj.Amount = 1
                     MiObj.ObjIndex = .invent.Object(Slot).ObjIndex
             
                     If AddCollectibleCardToUser(UserIndex, MiObj) Then
                         Call QuitarUserInvItem(UserIndex, Slot, 1)
-                        Call LogCardConsumption(.Id, .name, .AccountID, MiObj.ObjIndex, 1)
+                        Call LogCardConsumption(.Id, .Name, .accountId, MiObj.ObjIndex, 1, GetUserCardQuantity(UserIndex, ObjData(MiObj.ObjIndex).CollectibleCardIndex))
                         Call UpdateUserInv(False, UserIndex, Slot)
                         'Msg2374=Agregaste ¬1 a tu colección.
                         Call WriteLocaleMsg(UserIndex, MSG_CARD_ADDED_TO_COLLECTION, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO, ObjData(MiObj.ObjIndex).Name)
