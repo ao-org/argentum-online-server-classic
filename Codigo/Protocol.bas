@@ -8121,7 +8121,8 @@ Private Sub HandleHome(ByVal UserIndex As Integer)
             Call WriteLocaleMsg(UserIndex, MSG_NO_PODES_REGRESAR_DESDE_RETO_USA_ABANDONAR_ADMITIR_DERROTA, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
             Exit Sub
         End If
-        If .flags.Traveling = 0 Then
+        ' TimerBarra lleva la cuenta de /HOGAR y de las runas: si está corriendo, no se vuelve a cobrar
+        If .Counters.TimerBarra <= 0 Then
             Dim HomeCityId As e_City
             HomeCityId = .Hogar
             If Not IsValidCity(HomeCityId) Then
@@ -8145,8 +8146,6 @@ Private Sub HandleHome(ByVal UserIndex As Integer)
                 Call WriteLocaleMsg(UserIndex, MSG_ENCUENTRAS_HOGAR, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
             End If
         Else
-            .flags.Traveling = 0
-            .Counters.goHome = 0
             'Msg1277= Ya hay un viaje en curso.
             Call WriteLocaleMsg(UserIndex, MSG_HAY_VIAJE_CURSO, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
         End If
