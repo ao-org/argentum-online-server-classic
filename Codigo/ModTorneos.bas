@@ -84,6 +84,7 @@ Private Const POSITION_FIELD_COUNT         As Integer = 3
 Public Const TOURNAMENT_MIN_PARTICIPANTS   As Byte = 4
 Public Const TOURNAMENT_DEFAULT_TEAM_SIZE  As Byte = 1
 Public Const TOURNAMENT_DEFAULT_ROUNDS     As Byte = 1
+Public Const TOURNAMENT_MAX_COST           As Long = 1000000
 Private Const TOURNAMENT_FINAL_SLOTS       As Integer = 2
 Private Const TOURNAMENT_MAX_ROUNDS        As Byte = 5
 
@@ -458,6 +459,13 @@ Private Sub MovePlayerToWaitSpot(ByVal EntryIndex As Integer, ByVal BracketSlot 
         If .flags.Nadando <> 0 Or .flags.Navegando <> 0 Then
             Call DoNavega(PlayerIndex, ObjData(.invent.EquippedShipObjIndex), .invent.EquippedShipSlot)
         End If
+        ' En consulta nadie puede atacarlo: se termina antes de que le toque pelear
+        If .flags.EnConsulta Then
+            .flags.EnConsulta = False
+            Call SetModoConsulta(PlayerIndex)
+            'Msg1269= Has terminado el modo consulta.
+            Call WriteLocaleMsg(PlayerIndex, MSG_TERMINADO_MODO_CONSULTA_1269, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_PROMEDIO_MAYOR)
+        End If
         ' Una runa o /HOGAR en curso no puede completarse en la zona de espera
         If .Counters.TimerBarra > 0 Then
             Call CancelPendingAction(PlayerIndex)
@@ -467,6 +475,10 @@ Private Sub MovePlayerToWaitSpot(ByVal EntryIndex As Integer, ByVal BracketSlot 
     destY = spotPos.y
     Call FindLegalPos(PlayerIndex, spotPos.Map, destX, destY)
     Call WarpUserChar(PlayerIndex, spotPos.Map, destX, destY, True)
+    ' WarpUserChar solo le cierra el comercio al otro usuario
+    If IsValidUserRef(UserList(PlayerIndex).ComUsu.DestUsu) Then
+        Call FinComerciarUsu(PlayerIndex)
+    End If
     Exit Sub
 MovePlayerToWaitSpot_Err:
     Call TraceError(Err.Number, Err.Description, "ModTorneos.MovePlayerToWaitSpot", Erl)
