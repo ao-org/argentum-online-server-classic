@@ -3028,15 +3028,16 @@ End Sub
 
 Public Sub HandleChangeMapSetting(ByVal UserIndex As Integer)
     On Error GoTo ChangeMapSetting_Err
-    Dim SettingType As Byte
+    Dim SettingType  As Byte
+    Dim settingValue As Byte
     SettingType = reader.ReadInt8()
+    settingValue = reader.ReadInt8()
     With UserList(UserIndex)
         If (.flags.Privilegios And (e_PlayerType.Admin Or e_PlayerType.Dios Or e_PlayerType.RoleMaster)) Then
             Select Case SettingType
                 Case e_MapSetting.e_DropItems
-                    MapInfo(UserList(UserIndex).pos.Map).DropItems = reader.ReadInt8()
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la configuracion el dropeo de items en el mapa" & UserList(UserIndex).pos.Map & " a " & MapInfo(UserList( _
-                            UserIndex).pos.Map).DropItems)
+                    MapInfo(UserList(UserIndex).pos.Map).SafeFightMap = settingValue
+                    Call LogGM(GetUserRealName(UserIndex), .Name & " ha cambiado la configuracion el pelea segura del mapa" & UserList(UserIndex).pos.Map & " a " & settingValue)
                     'Msg994= Mapa actualizado correctamente
                     Call WriteLocaleMsg(UserIndex, MSG_MAPA_ACTUALIZADO_CORRECTAMENTE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Case e_MapSetting.e_SafeFight
@@ -3046,9 +3047,8 @@ Public Sub HandleChangeMapSetting(ByVal UserIndex As Integer)
                     'Msg995= Mapa actualizado correctamente
                     Call WriteLocaleMsg(UserIndex, MSG_MAPA_ACTUALIZADO_CORRECTAMENTE_995, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Case e_MapSetting.e_FriendlyFire
-                    MapInfo(UserList(UserIndex).pos.Map).FriendlyFire = reader.ReadInt8()
-                    Call LogGM(GetUserRealName(UserIndex), .name & " ha cambiado la configuracion el friendly fire del mapa" & UserList(UserIndex).pos.Map & " a " & MapInfo(UserList( _
-                            UserIndex).pos.Map).DropItems)
+                    MapInfo(UserList(UserIndex).pos.Map).FriendlyFire = settingValue
+                    Call LogGM(GetUserRealName(UserIndex), .Name & " ha cambiado la configuracion el friendly fire del mapa" & UserList(UserIndex).pos.Map & " a " & settingValue)
                     'Msg996= Mapa actualizado correctamente
                     Call WriteLocaleMsg(UserIndex, MSG_MAPA_ACTUALIZADO_CORRECTAMENTE_996, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 Case Else
