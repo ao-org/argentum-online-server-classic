@@ -4759,6 +4759,24 @@ PrepareMessageDoAnimation_Err:
     Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.PrepareMessageDoAnimation", Erl)
 End Function
 
+Public Sub WriteSummonLifetime(ByVal UserIndex As Integer, ByVal NpcIndex As Integer)
+    On Error GoTo WriteSummonLifetime_Err
+    Dim remainingUnits As Long
+    Dim totalUnits     As Long
+    With NpcList(NpcIndex)
+        If .Contadores.TiempoExistencia <= 0 Then Exit Sub
+        If Not IsValidUserRef(.MaestroUser) Then Exit Sub
+        If .MaestroUser.ArrayIndex <> UserIndex Then Exit Sub
+        remainingUnits = .Contadores.TiempoExistencia * GAME_EVENTS_INTERVAL_MS \ LIFETIME_UNIT_MS
+        totalUnits = CLng(IntervaloInvocacion) * GAME_EVENTS_INTERVAL_MS \ LIFETIME_UNIT_MS
+        Call modSendData.SendData(ToIndex, UserIndex, PrepareUpdateCharValue(.Char.charIndex, e_CharValue.eSummonLifetime, totalUnits * LIFETIME_PACK_FACTOR + remainingUnits))
+    End With
+    Exit Sub
+WriteSummonLifetime_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteSummonLifetime", Erl)
+End Sub
+
 Public Function PrepareActiveToggles()
     On Error GoTo PrepareActiveToggles_Err
     Call Writer.WriteInt16(ServerPacketID.eSendClientToggles)

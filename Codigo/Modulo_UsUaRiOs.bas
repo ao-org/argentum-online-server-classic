@@ -2663,6 +2663,7 @@ Private Sub WarpInvocacion(ByVal UserIndex As Integer, ByVal slotIndex As Intege
     NpcList(newNpcIndex).GiveGLD = 0
 
     Call SetUserRef(NpcList(newNpcIndex).MaestroUser, UserIndex)
+    Call WriteSummonLifetime(UserIndex, newNpcIndex)
     Call FollowAmo(newNpcIndex)
     Exit Sub
 

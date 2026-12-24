@@ -819,17 +819,21 @@ End Function
 
 Public Sub TiempoInvocacion(ByVal UserIndex As Integer)
     On Error GoTo TiempoInvocacion_Err
-    Dim i As Integer
+    Dim i              As Integer
+    Dim summonNpcIndex As Integer
     For i = 1 To MAX_SLOTS_MASCOTAS
         If UserList(UserIndex).MascotasIndex(i).ArrayIndex > 0 Then
             If Not IsValidNpcRef(UserList(UserIndex).MascotasIndex(i)) Then
                 Call ClearNpcRef(UserList(UserIndex).MascotasIndex(i))
             Else
-                If NpcList(UserList(UserIndex).MascotasIndex(i).ArrayIndex).Contadores.TiempoExistencia > 0 Then
-                    NpcList(UserList(UserIndex).MascotasIndex(i).ArrayIndex).Contadores.TiempoExistencia = NpcList(UserList(UserIndex).MascotasIndex( _
-                            i).ArrayIndex).Contadores.TiempoExistencia - 1
-                    If NpcList(UserList(UserIndex).MascotasIndex(i).ArrayIndex).Contadores.TiempoExistencia = 0 Then Call MuereNpc(UserList(UserIndex).MascotasIndex( _
-                            i).ArrayIndex, 0)
+                summonNpcIndex = UserList(UserIndex).MascotasIndex(i).ArrayIndex
+                If NpcList(summonNpcIndex).Contadores.TiempoExistencia > 0 Then
+                    NpcList(summonNpcIndex).Contadores.TiempoExistencia = NpcList(summonNpcIndex).Contadores.TiempoExistencia - 1
+                    If NpcList(summonNpcIndex).Contadores.TiempoExistencia = 0 Then
+                        Call MuereNpc(summonNpcIndex, 0)
+                    ElseIf NpcList(summonNpcIndex).Contadores.TiempoExistencia Mod SUMMON_LIFETIME_SYNC_TICKS = 0 Then
+                        Call WriteSummonLifetime(UserIndex, summonNpcIndex)
+                    End If
                 End If
             End If
         End If

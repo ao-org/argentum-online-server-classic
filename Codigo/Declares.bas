@@ -2147,7 +2147,13 @@ End Type
 
 Public Enum e_CharValue
     eDontBlockTile = 1
+    eSummonLifetime = 2
 End Enum
+
+' Tiempo de vida de invocaciones: total y restante viajan en un Long (16 bits cada uno), en unidades de 100 ms
+Public Const LIFETIME_UNIT_MS            As Long = 100
+Public Const LIFETIME_PACK_FACTOR        As Long = 65536
+Public Const SUMMON_LIFETIME_SYNC_TICKS  As Long = 125
 
 'Datos de user o npc
 Public Type t_Char
