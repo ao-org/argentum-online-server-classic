@@ -659,6 +659,7 @@ Sub MakeNPCChar(ByVal toMap As Boolean, sndIndex As Integer, NpcIndex As Integer
             If IsSet(.flags.StatusMask, e_StatusMask.eDontBlockTile) Then
                 Call SendData(ToIndex, sndIndex, PrepareUpdateCharValue(.Char.charindex, e_CharValue.eDontBlockTile, True))
             End If
+            If .Contadores.TiempoExistencia > 0 Then Call WriteSummonLifetime(sndIndex, NpcIndex)
         Else
             Call AgregarNpc(NpcIndex)
         End If

@@ -814,6 +814,7 @@ Public Sub HechizoInvocacion(ByVal UserIndex As Integer, ByRef b As Boolean)
                     Call SetUserRef(NpcList(npcIndex).MaestroUser, UserIndex)
                     NpcList(npcIndex).Contadores.TiempoExistencia = IntervaloInvocacion
                     NpcList(npcIndex).GiveGLD = 0
+                    Call WriteSummonLifetime(UserIndex, NpcIndex)
 
                     If shouldAdjustNpc Then
                         Call AdjustNpcStatWithCasterLevel(UserIndex, npcIndex)

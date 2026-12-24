@@ -20,7 +20,7 @@ Attribute VB_Name = "modGameEvents"
 '    Copyright (C) 2002 Mrquez Pablo Ignacio
 Option Explicit
 
-Private Const GAME_EVENTS_INTERVAL_MS As Long = 40
+Public Const GAME_EVENTS_INTERVAL_MS As Long = 40
 Private Const USER_LOOP_TIME_LIMIT_MS As Long = 400
 Private Const CUSTOM_SCENARIOS_TIME_LIMIT_MS As Long = 100
 
