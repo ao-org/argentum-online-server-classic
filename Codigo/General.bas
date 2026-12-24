@@ -689,10 +689,13 @@ UnitTest_Err:
         Call RunAutomatedActions
         Call PerformTimeLimitCheck(PerformanceTimer, "General StartAutomatedAction")
         Call MaybeUpdateNpcAI(GlobalFrameTime)
-        Call PerformTimeLimitCheck(PerformanceTimer, "General MaybeChangeGlobalQuestsState")
+        Call PerformTimeLimitCheck(PerformanceTimer, "General MaybeUpdateNpcAI")
         Call MaybeChangeGlobalQuestsState
+        Call PerformTimeLimitCheck(PerformanceTimer, "General MaybeChangeGlobalQuestsState")
         Call MaybeSpawnFenix
+        Call PerformTimeLimitCheck(PerformanceTimer, "General MaybeSpawnFenix")
         Call MaybeSpawnUnderworldPortals
+        Call PerformTimeLimitCheck(PerformanceTimer, "General MaybeSpawnUnderworldPortals")
         DoEvents
         Call PerformTimeLimitCheck(PerformanceTimer, "Do events")
         Call AntiCheatUpdate
