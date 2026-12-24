@@ -776,7 +776,9 @@ End Sub
 
 Private Sub Invasion_Timer()
     On Error GoTo Handler
-    Dim i As Integer
+    Dim i                As Integer
+    Dim PerformanceTimer As Long
+    Call PerformanceTestStart(PerformanceTimer)
     ' **********************************
     ' **********  Invasiones  **********
     ' **********************************
@@ -812,9 +814,10 @@ Private Sub Invasion_Timer()
             End If
         End With
     Next
+    Call PerformTimeLimitCheck(PerformanceTimer, "Invasion_Timer")
     Exit Sub
 Handler:
-    Call TraceError(Err.Number, Err.Description, "frmMain.Invasion_Timer")
+    Call TraceError(Err.Number, Err.Description, "frmMain.Invasion_Timer", Erl)
     ' **********************************
 End Sub
 
@@ -832,7 +835,10 @@ End Sub
 
 Private Sub T_UsersOnline_Timer()
     On Error GoTo T_UsersOnline_Err
+    Dim PerformanceTimer As Long
+    Call PerformanceTestStart(PerformanceTimer)
     Call MostrarNumUsers
+    Call PerformTimeLimitCheck(PerformanceTimer, "T_UsersOnline_Timer")
     Exit Sub
 T_UsersOnline_Err:
     Call TraceError(Err.Number, Err.Description, "General.T_UsersOnline", Erl)
@@ -857,6 +863,8 @@ End Sub
 Private Sub TiempoRetos_Timer()
     On Error GoTo Handler
     Dim IntervaloTimerRetosEnSegundos As Integer
+    Dim PerformanceTimer              As Long
+    Call PerformanceTestStart(PerformanceTimer)
     IntervaloTimerRetosEnSegundos = TiempoRetos.Interval * 0.001
     Dim Sala As Integer
     Call CheckChallengeRequestTimeouts
@@ -878,6 +886,7 @@ Private Sub TiempoRetos_Timer()
             End If
         End With
     Next
+    Call PerformTimeLimitCheck(PerformanceTimer, "TiempoRetos_Timer")
     Exit Sub
 Handler:
     Call TraceError(Err.Number, Err.Description, "frmMain.TiempoRetos_Timer", Erl)
@@ -1049,10 +1058,10 @@ End Sub
 
 Private Sub EstadoTimer_Timer()
     On Error GoTo EstadoTimer_Timer_Err
-    Call GetHoraActual
     Dim i                As Long
     Dim PerformanceTimer As Long
     Call PerformanceTestStart(PerformanceTimer)
+    Call GetHoraActual
     For i = 1 To Baneos.count
         If Baneos(i).FechaLiberacion <= Now Then
             Call SendData(SendTarget.ToAdmins, 0, PrepareMessageLocaleMsg(MSG_SERVIDOR_CONCLUIDO_SENTENCIA_BAN, Baneos(i).name, e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER)) ' Msg1787=Servidor » Se ha concluido la sentencia de ban para ¬1.
@@ -1061,6 +1070,7 @@ Private Sub EstadoTimer_Timer()
             Call SaveBans
         End If
     Next
+    Call PerformTimeLimitCheck(PerformanceTimer, "FrmMain EstadoTimer_Timer baneos")
     Select Case frmMain.lblhora.Caption
         Case "0:00:00"
             HoraEvento = 0
@@ -1280,6 +1290,8 @@ End Sub
 
 Private Sub HoraFantasia_Timer()
     On Error GoTo HoraFantasia_Timer_Err
+    Dim PerformanceTimer As Long
+    Call PerformanceTestStart(PerformanceTimer)
     If GetRainingZoneCount() > 0 Then
         Label6.Caption = "Lloviendo"
     Else
@@ -1291,6 +1303,7 @@ Private Sub HoraFantasia_Timer()
         Label7.Caption = "Sin nubes"
     End If
     frmMain.Label4.Caption = GetTimeFormated
+    Call PerformTimeLimitCheck(PerformanceTimer, "HoraFantasia_Timer")
     Exit Sub
 HoraFantasia_Timer_Err:
     Call TraceError(Err.Number, Err.Description, "frmMain.HoraFantasia_Timer", Erl)
@@ -1386,6 +1399,7 @@ Private Sub SubastaTimer_Timer()
         Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(MSG_SUBASTA_CANCELADA_FALTA_OFERTAS, vbNullString, e_TextChannel.TEXTCHANNEL_ECONOMY, e_FontTypeNames.FONTTYPE_New_Naranja)) 'Msg1663=Subasta cancelada por falta de ofertas.
         frmMain.SubastaTimer.Enabled = False
         Call DevolverItem
+        Call PerformTimeLimitCheck(PerformanceTimer, "SubastaTimer_Timer DevolverItem")
         Exit Sub
     End If
     If Subasta.PosibleCancelo = True Then
@@ -1422,7 +1436,10 @@ End Sub
 
 Private Sub TimerMeteorologia_Timer()
     On Error GoTo TimerMeteorologia_Timer_Err
+    Dim PerformanceTimer As Long
+    Call PerformanceTestStart(PerformanceTimer)
     Call ProcessWeatherMinute
+    Call PerformTimeLimitCheck(PerformanceTimer, "TimerMeteorologia_Timer")
     Exit Sub
 TimerMeteorologia_Timer_Err:
     Call TraceError(Err.Number, Err.Description, "frmMain.TimerMeteorologia_Timer", Erl)
@@ -1482,7 +1499,10 @@ End Sub
 
 Private Sub Truenos_Timer()
     On Error GoTo Truenos_Timer_Err
+    Dim PerformanceTimer As Long
+    Call PerformanceTestStart(PerformanceTimer)
     Call ProcessWeatherThunder
+    Call PerformTimeLimitCheck(PerformanceTimer, "Truenos_Timer")
     Exit Sub
 Truenos_Timer_Err:
     Call TraceError(Err.Number, Err.Description, "frmMain.Truenos_Timer", Erl)

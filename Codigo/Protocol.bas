@@ -979,7 +979,7 @@ Public Function HandleIncomingData(ByVal ConnectionID As Long, ByVal Message As 
     End Select
     If (reader.GetAvailable() > 0) Then
         Dim errMsg As String
-        errMsg = "Server message ID: " & PacketId & " has too many bytes; " & reader.GetAvailable() & " extra bytes found"
+        errMsg = "Server message ID: " & PacketId & " (" & PacketName & ") has too many bytes; " & reader.GetAvailable() & " extra bytes found"
         If Not IsMissing(optional_user_index) Then
             errMsg = errMsg & " from user: " & GetUserGMName(UserIndex)
         End If
@@ -6580,7 +6580,6 @@ End Sub
 Private Sub HandleCancelDuel(ByVal UserIndex As Integer)
     On Error GoTo HandleCancelDuel_Err
     With UserList(UserIndex)
-        reader.ReadInt16
         If .flags.SolicitudReto.Estado <> e_SolicitudRetoEstado.Libre Then
             Call CancelarSolicitudReto(UserIndex, MSG_RETO_CANCELO_SOLICITUD, GetUserDisplayName(UserIndex))
         ElseIf IsValidUserRef(.flags.AceptoReto) Then
