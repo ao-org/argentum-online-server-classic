@@ -1560,9 +1560,9 @@ Public Sub SaveNewCharacterDB(ByVal UserIndex As Integer)
         Params(post_increment(i)) = .flags.Desnudo
         Params(post_increment(i)) = .Faccion.Status
         Call Query(QUERY_SAVE_MAINPJ, Params)
-        ' Buscamos el ID por nombre y cuenta: si el INSERT fallo, last_insert_rowid() devolveria un ID ajeno
+        ' Validamos nombre y cuenta: si el INSERT fallo, last_insert_rowid() devuelve un ID ajeno y no hay coincidencia
         Dim RS As ADODB.Recordset
-        Set RS = Query("SELECT id FROM user WHERE name = ? COLLATE NOCASE AND account_id = ? LIMIT 1;", .Name, .accountId)
+        Set RS = Query("SELECT id FROM user WHERE id = last_insert_rowid() AND name = ? AND account_id = ?;", .Name, .accountId)
         If RS Is Nothing Then Exit Sub
         If RS.EOF Then
             Call RS.Close
