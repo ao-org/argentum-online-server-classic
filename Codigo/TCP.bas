@@ -392,7 +392,15 @@ Function ConnectNewUser(ByVal UserIndex As Integer, _
             .pos.y = Cities(e_City.cUllathorpe).y
         End If
         UltimoChar = UCase$(name)
+        .Id = 0
         Call SaveNewUser(UserIndex)
+#If LOGIN_STRESS_TEST = 0 Then
+        ' Sin ID, el personaje no quedo guardado en la base
+        If .Id <= 0 Then
+            Call WriteShowMessageBox(UserIndex, MSG_NO_SE_PUEDE_CARGAR_EL_PERSONAJE, vbNullString) 'Msg1773=No se puede cargar el personaje.
+            Exit Function
+        End If
+#End If
         ConnectNewUser = True
         #If PYMMO = 1 Then
             Call ConnectUser(UserIndex, name, True)
