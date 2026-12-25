@@ -158,6 +158,12 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
             End If
         End If
 
+        If Not HasRoomForQuestSpells(UserIndex, QuestList(QuestIndex)) Then
+            'Msg1317= No tenes espacio para mas hechizos.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_MAS_HECHIZOS_1317, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+
         'A esta altura ya cumplio los objetivos, entonces se le entregan las recompensas.
         Call WriteChatOverHead(UserIndex, "QUESTFIN*" & QuestIndex, NpcList(NpcIndex).Char.charindex, vbYellow)
                 'Si la quest pedia objetos, se los saca al personaje.
@@ -223,7 +229,7 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
                     For j = 1 To MAXUSERHECHIZOS
                         If UserList(UserIndex).Stats.UserHechizos(j) = 0 Then Exit For
                     Next j
-                    If UserList(UserIndex).Stats.UserHechizos(j) <> 0 Then
+                    If j > MAXUSERHECHIZOS Then
                         'Msg1317= No tenes espacio para mas hechizos.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_MAS_HECHIZOS_1317, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
                     Else
@@ -857,4 +863,90 @@ Private Function HasUserRequiredClassForQuest(ByVal UserIndex As Integer, ByRef 
 
 HasUserRequiredClassForQuest_Err:
     Call TraceError(Err.Number, Err.Description, "ModQuest.HasUserRequiredClassForQuest", Erl)
+End Function
+
+' Slots holding a required spell count as free, because FinishQuest removes those spells first.
+Private Function HasRoomForQuestSpells(ByVal UserIndex As Integer, ByRef Quest As t_Quest) As Boolean
+    On Error GoTo HasRoomForQuestSpells_Err
+    Dim spellSlot     As Long
+    Dim spellPosition As Long
+    Dim freeSlots     As Long
+    Dim neededSlots   As Long
+    If Quest.RewardSpellCount = 0 Then
+        HasRoomForQuestSpells = True
+        Exit Function
+    End If
+    For spellPosition = 1 To Quest.RewardSpellCount
+        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Then neededSlots = neededSlots + 1
+    Next spellPosition
+    For spellSlot = 1 To MAXUSERHECHIZOS
+        If UserList(UserIndex).Stats.UserHechizos(spellSlot) = 0 Then
+            freeSlots = freeSlots + 1
+        Else
+            For spellPosition = 1 To Quest.RequiredSpellCount
+                If UserList(UserIndex).Stats.UserHechizos(spellSlot) = Quest.RequiredSpellList(spellPosition) Then
+                    freeSlots = freeSlots + 1
+                    Exit For
+                End If
+            Next spellPosition
+        End If
+    Next spellSlot
+    HasRoomForQuestSpells = freeSlots >= neededSlots
+    Exit Function
+HasRoomForQuestSpells_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.HasRoomForQuestSpells", Erl)
+End Function
+
+' Same rules as CanUserAcceptQuest, without sending messages. Used to show the quest state in the panels.
+Public Function MeetsQuestRequirements(ByVal UserIndex As Integer, ByVal QuestIndex As Integer) As Boolean
+    On Error GoTo MeetsQuestRequirements_Err
+    With QuestList(QuestIndex)
+        If .Trabajador And UserList(UserIndex).clase <> e_Class.Trabajador Then Exit Function
+        If UserList(UserIndex).Stats.ELV < .RequiredLevel Then Exit Function
+        If .LimitLevel > 0 And UserList(UserIndex).Stats.ELV > .LimitLevel Then Exit Function
+        If .RequiredSkill.SkillType > 0 Then
+            If UserList(UserIndex).Stats.UserSkills(.RequiredSkill.SkillType) < .RequiredSkill.RequiredValue Then Exit Function
+        End If
+        If Not HasUserRequiredClassForQuest(UserIndex, QuestList(QuestIndex)) Then Exit Function
+        If .permittedFactions > 0 Then
+            If Not IsFactionPermitted(UserList(UserIndex).faccion.Status, .permittedFactions) Then Exit Function
+        End If
+        If .RequiredQuest > 0 Then
+            If Not UserDoneQuest(UserIndex, .RequiredQuest) Then Exit Function
+        End If
+        If .GlobalQuestIndex > 0 Then
+            If .GlobalQuestThresholdNeeded > 0 Then
+                ' Threshold prizes can be claimed even when the event is over.
+                If .GlobalQuestThresholdNeeded > GlobalQuestInfo(.GlobalQuestIndex).GatheringGlobalCounter Then Exit Function
+            Else
+                If Not GlobalQuestInfo(.GlobalQuestIndex).IsActive Then Exit Function
+                If IsAnyGlobalQuestBossAlive(.GlobalQuestIndex) Then Exit Function
+            End If
+        End If
+    End With
+    MeetsQuestRequirements = True
+    Exit Function
+MeetsQuestRequirements_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.MeetsQuestRequirements", Erl)
+End Function
+
+Private Function IsFactionPermitted(ByVal factionStatus As Long, ByVal permittedFactions As Integer) As Boolean
+    On Error GoTo IsFactionPermitted_Err
+    Select Case factionStatus
+        Case e_Facciones.Ciudadano
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.Citizen)
+        Case e_Facciones.Armada
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.RoyalArmy)
+        Case e_Facciones.consejo
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.RoyalCouncil)
+        Case e_Facciones.Criminal
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.Criminal)
+        Case e_Facciones.Caos
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.ChaosLegion)
+        Case e_Facciones.concilio
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.ChaosCouncil)
+    End Select
+    Exit Function
+IsFactionPermitted_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.IsFactionPermitted", Erl)
 End Function

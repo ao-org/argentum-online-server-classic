@@ -2975,7 +2975,7 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             Call Writer.WriteInt16(QuestList(QuestIndex).RequiredOBJ(i).amount)
             Call Writer.WriteInt16(QuestList(QuestIndex).RequiredOBJ(i).ObjIndex)
             'escribe si tiene ese objeto en el inventario y que cantidad
-            Call Writer.WriteInt16(get_object_amount_from_inventory(UserIndex, QuestList(QuestIndex).RequiredOBJ(i).ObjIndex))
+            Call Writer.WriteInt16(GetObjectProgress(UserIndex, QuestList(QuestIndex).RequiredOBJ(i).ObjIndex, QuestList(QuestIndex).RequiredOBJ(i).Amount))
             ' Call Writer.WriteInt16(0)
         Next i
     End If
@@ -3012,6 +3012,7 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
     'Enviamos el NPC y el mapa de entrega
     Call Writer.WriteInt16(QuestList(questIndex).TalkTo)
     Call Writer.WriteInt16(QuestList(questIndex).PosMap)
+    Call WriteQuestRestrictions(QuestIndex)
     Call modSendData.SendData(ToIndex, UserIndex)
     Exit Sub
 WriteQuestDetails_Err:
@@ -3082,6 +3083,23 @@ ErrHandler:
     Erase safeClasses
 End Sub
 
+' Must match ReadQuestRestrictions in the client.
+Private Sub WriteQuestRestrictions(ByVal QuestIndex As Integer)
+    Dim targetPosition As Long
+    With QuestList(QuestIndex)
+        If .Trabajador Then
+            Call Writer.WriteInt8(1)
+        Else
+            Call Writer.WriteInt8(0)
+        End If
+        Call Writer.WriteInt16(.permittedFactions)
+        Call Writer.WriteInt8(.RequiredTargetNPCs)
+        For targetPosition = 1 To .RequiredTargetNPCs
+            Call Writer.WriteInt16(.RequiredTargetNPC(targetPosition).NpcIndex)
+        Next targetPosition
+    End With
+End Sub
+
 Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As Integer)
     On Error GoTo WriteNpcQuestListSend_Err
 
@@ -3096,7 +3114,6 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
     Dim safeCount As Byte
 
     Dim PuedeHacerla As Boolean
-    Dim globalQuestIndex As Integer
 
     If UserIndex < 1 Or UserIndex > LastUser Then Exit Sub
     If NpcIndex < 1 Then Exit Sub
@@ -3203,40 +3220,7 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
             Call Writer.WriteInt8(2)
 
         Else
-            PuedeHacerla = True
-
-            If QuestList(QuestIndex).RequiredQuest > 0 Then
-                If Not UserDoneQuest(UserIndex, QuestList(QuestIndex).RequiredQuest) Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            If QuestList(QuestIndex).RequiredLevel > 0 Then
-                If UserList(UserIndex).Stats.ELV < QuestList(QuestIndex).RequiredLevel Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            If QuestList(QuestIndex).LimitLevel > 0 Then
-                If UserList(UserIndex).Stats.ELV > QuestList(QuestIndex).LimitLevel Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            globalQuestIndex = QuestList(QuestIndex).globalQuestIndex
-            If globalQuestIndex > 0 Then
-                If Not GlobalQuestInfo(globalQuestIndex).IsActive Then
-                    PuedeHacerla = False
-                End If
-
-                If IsAnyGlobalQuestBossAlive(globalQuestIndex) Then
-                    PuedeHacerla = False
-                End If
-
-                If QuestList(QuestIndex).GlobalQuestThresholdNeeded > GlobalQuestInfo(globalQuestIndex).GatheringGlobalCounter Then
-                    PuedeHacerla = False
-                End If
-            End If
+            PuedeHacerla = MeetsQuestRequirements(UserIndex, QuestIndex)
 
             If PuedeHacerla Then
                 Call Writer.WriteInt8(0)
@@ -3244,6 +3228,7 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
                 Call Writer.WriteInt8(3)
             End If
         End If
+        Call WriteQuestRestrictions(QuestIndex)
     Next j
 
     Call modSendData.SendData(ToIndex, UserIndex)
@@ -4680,15 +4665,7 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
         If UserDoneQuest(UserIndex, QuestIndex) Then
             Call Writer.WriteInt8(2)
         Else
-            PuedeHacerla = True
-            If QuestList(QuestIndex).RequiredQuest > 0 Then
-                If Not UserDoneQuest(UserIndex, QuestList(QuestIndex).RequiredQuest) Then
-                    PuedeHacerla = False
-                End If
-            End If
-            If UserList(UserIndex).Stats.ELV < QuestList(QuestIndex).RequiredLevel Then
-                PuedeHacerla = False
-            End If
+            PuedeHacerla = MeetsQuestRequirements(UserIndex, QuestIndex)
             If PuedeHacerla Then
                 Call Writer.WriteInt8(0)
             Else
@@ -4696,6 +4673,19 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             End If
         End If
     End If
+    Dim safeClasses()    As Byte
+    Dim safeClassesCount As Byte
+    Call GetSafeRequiredClasses(QuestIndex, safeClasses, safeClassesCount)
+    Call Writer.WriteInt8(safeClassesCount)
+    For i = 1 To safeClassesCount
+        Call Writer.WriteInt8(safeClasses(i))
+    Next i
+    Call Writer.WriteInt8(QuestList(QuestIndex).LimitLevel)
+    Call Writer.WriteInt8(QuestList(QuestIndex).RewardSpellCount)
+    For i = 1 To QuestList(QuestIndex).RewardSpellCount
+        Call Writer.WriteInt16(QuestList(QuestIndex).RewardSpellList(i))
+    Next i
+    Call WriteQuestRestrictions(QuestIndex)
     UserList(UserIndex).flags.QuestNumber = QuestIndex
     UserList(UserIndex).flags.QuestItemSlot = Slot
     UserList(UserIndex).flags.QuestOpenByObj = True
