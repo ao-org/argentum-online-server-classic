@@ -307,6 +307,7 @@ Public Function LoadCharacterFromDB(ByVal UserIndex As Integer, Optional ByRef f
         Call SetupUserBankInventory(UserList(UserIndex))
         Call SetupUserSkills(UserList(UserIndex))
         Call SetupUserQuests(UserList(UserIndex))
+        Call ArrangeUserQuests(UserIndex)
         Call SetupUserQuestsDone(UserList(UserIndex))
         If IsFeatureEnabled("collectible_cards") Then
             Call SetupUserAccountAccountCollectibleCardBitArray(UserList(UserIndex))
@@ -511,45 +512,60 @@ Private Sub SetupUserSkills(ByRef User As t_User)
 End Sub
 
 Private Sub SetupUserQuests(ByRef User As t_User)
-    Dim RS    As ADODB.Recordset
-    Dim LoopC As Byte
-    Dim SlotC As Byte
-    For SlotC = 1 To MAXUSERQUESTS
-        User.QuestStats.Quests(SlotC).Dirty = False ' Loaded state starts clean.
-    Next SlotC
+    On Error GoTo SetupUserQuests_Err
+    Dim RS              As ADODB.Recordset
+    Dim questSlot       As Long
+    Dim savedQuestIndex As Integer
+    For questSlot = 1 To MAXUSERQUESTS
+        User.QuestStats.Quests(questSlot).questIndex = 0
+        User.QuestStats.Quests(questSlot).Dirty = False ' Loaded state starts clean.
+    Next questSlot
     Set RS = Query("SELECT number, quest_id, npcs, npcstarget FROM quest WHERE user_id = ?;", User.Id)
-    If Not RS Is Nothing Then
-        While Not RS.EOF
-            If Not IsNull(RS!Number) Then
-                User.QuestStats.Quests(RS!Number).QuestIndex = RS!quest_id
-                User.QuestStats.Quests(RS!Number).Dirty = False ' Loaded from DB.
-                If User.QuestStats.Quests(RS!Number).QuestIndex > 0 Then
-                    If QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs Then
-                        Dim NPCs() As String
-                        NPCs = Split(RS!NPCs, "-")
-                        ReDim User.QuestStats.Quests(RS!Number).NPCsKilled(1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs)
-                        For LoopC = 1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs
-                            User.QuestStats.Quests(RS!Number).NPCsKilled(LoopC) = val(NPCs(LoopC - 1))
-                        Next LoopC
-                    End If
-                    If QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs Then
-                        Dim NPCsTarget() As String
-                        NPCsTarget = Split(RS!NPCsTarget, "-")
-                        ReDim User.QuestStats.Quests(RS!Number).NPCsTarget(1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs)
-                        For LoopC = 1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs
-                            User.QuestStats.Quests(RS!Number).NPCsTarget(LoopC) = val(NPCsTarget(LoopC - 1))
-                        Next LoopC
-                    End If
-                End If
+    If RS Is Nothing Then Exit Sub
+    While Not RS.EOF
+        questSlot = val(RS!Number & vbNullString)
+        savedQuestIndex = val(RS!quest_id & vbNullString)
+        If questSlot >= 1 And questSlot <= MAXUSERQUESTS And savedQuestIndex > 0 Then
+            If IsQuestIndexValid(savedQuestIndex) Then
+                With User.QuestStats.Quests(questSlot)
+                    Call LoadQuestProgress(RS!NPCs & vbNullString, QuestList(savedQuestIndex).requiredNpcs, .NPCsKilled)
+                    Call LoadQuestProgress(RS!NPCsTarget & vbNullString, QuestList(savedQuestIndex).RequiredTargetNPCs, .NPCsTarget)
+                    ' Assigned last: the slot stays empty if its progress could not be loaded.
+                    .questIndex = savedQuestIndex
+                End With
+            Else
+                ' The quest no longer exists in Quests.DAT: skip it instead of blocking the login.
+                Call LogQuestEvent(User.Id, User.Name, savedQuestIndex, vbNullString, "SkippedMissingQuest")
             End If
-            RS.MoveNext
-        Wend
-    End If
+        End If
+        RS.MoveNext
+    Wend
+    Call RS.Close
+    Exit Sub
+SetupUserQuests_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.SetupUserQuests", Erl)
+End Sub
+
+' Sizes the progress array from the current quest definition and copies the saved values that still apply.
+Private Sub LoadQuestProgress(ByVal savedProgress As String, ByVal requiredCount As Long, ByRef progress() As Integer)
+    On Error GoTo LoadQuestProgress_Err
+    Dim savedAmounts() As String
+    Dim progressIndex  As Long
+    If requiredCount <= 0 Then Exit Sub
+    ReDim progress(1 To requiredCount)
+    savedAmounts = Split(savedProgress, "-")
+    For progressIndex = 1 To requiredCount
+        If progressIndex - 1 > UBound(savedAmounts) Then Exit For
+        progress(progressIndex) = val(savedAmounts(progressIndex - 1))
+    Next progressIndex
+    Exit Sub
+LoadQuestProgress_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.LoadQuestProgress", Erl)
 End Sub
 
 Private Sub SetupUserQuestsDone(ByRef User As t_User)
     Dim RS    As ADODB.Recordset
-    Dim LoopC As Byte
+    Dim LoopC As Long
     Set RS = Query("SELECT quest_id FROM quest_done WHERE user_id = ?;", User.Id)
     If Not RS Is Nothing Then
         User.QuestStats.NumQuestsDone = RS.RecordCount
