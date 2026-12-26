@@ -1643,3 +1643,16 @@ Public Const MSG_MAILBOX_NEW_MAIL          As Integer = 2439
 Public Const MSG_MAILBOX_WITHDRAWN         As Integer = 2440
 Public Const MSG_MAILBOX_NOT_FOUND         As Integer = 2441
 Public Const MSG_MAILBOX_PENDING_ON_LOGIN  As Integer = 2442
+
+Public Const MSG_BONUS_ZONE_STARTED        As Integer = 2443
+Public Const MSG_BONUS_ZONE_REMINDER       As Integer = 2444
+Public Const MSG_BONUS_ZONE_ENDED          As Integer = 2445
+Public Const MSG_BONUS_ZONE_STATUS_ACTIVE  As Integer = 2446
+Public Const MSG_BONUS_ZONE_STATUS_WAITING As Integer = 2447
+Public Const MSG_BONUS_ZONE_CANNOT_START   As Integer = 2448
+Public Const MSG_BONUS_ZONE_NOT_ACTIVE     As Integer = 2449
+Public Const MSG_BONUS_ZONE_DISABLED       As Integer = 2450
+Public Const MSG_BONUS_ZONE_STARTED_EXP    As Integer = 2451
+Public Const MSG_BONUS_ZONE_STARTED_GOLD   As Integer = 2452
+Public Const MSG_BONUS_ZONE_REMINDER_EXP   As Integer = 2453
+Public Const MSG_BONUS_ZONE_REMINDER_GOLD  As Integer = 2454

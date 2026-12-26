@@ -199,6 +199,7 @@ Module=modAutoCombat; Codigo\modAutoCombat.bas
 Module=modCampFires; Codigo\modCampFires.bas
 Module=modScenarioPotions; Codigo\modScenarioPotions.bas
 Module=modMailbox; Codigo\modMailbox.bas
+Module=modBonusZones; Codigo\modBonusZones.bas
 IconForm="frmMain"
 Startup="Sub Main"
 HelpFile=""

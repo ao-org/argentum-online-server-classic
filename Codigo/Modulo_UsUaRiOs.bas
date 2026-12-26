@@ -641,6 +641,7 @@ Dim tStr                        As String
         Call WriteUserIndexInServer(UserIndex) 'Enviamos el User index
         Call WriteHora(UserIndex)
         Call WriteChangeMap(UserIndex, .pos.Map) 'Carga el mapa
+        Call SendZoneBonusToUser(UserIndex, .pos.Map)
         Call UpdateCharWithEquipedItems(UserIndex)
         Select Case .flags.Privilegios
             Case e_PlayerType.Admin
@@ -2294,6 +2295,7 @@ Sub WarpUserChar(ByVal UserIndex As Integer, ByVal Map As Integer, ByVal x As In
             Call StopAutoCombat(UserIndex, e_AutoCombatStopReason.e_AutoCombatStopMapChanged)
             Call SendWeatherTransition(UserIndex, oldMap, map)
             Call WriteChangeMap(UserIndex, Map)
+            Call SendZoneBonusTransition(UserIndex, oldMap, Map)
             If MapInfo(OldMap).Seguro = 1 And MapInfo(Map).Seguro = 0 And .Stats.ELV < 42 Then
                 ' Msg573=Estás saliendo de una zona segura, recuerda que aquí corres riesgo de ser atacado.
                 Call WriteLocaleMsg(UserIndex, MSG_SALIENDO_ZONA_SEGURA_RECUERDA_AQUI_CORRES_RIESGO_ATACADO, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)

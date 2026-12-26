@@ -1825,6 +1825,7 @@ Private Sub GetExpForUser(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
         If SvrConfig.GetValue("ExpMult") > 0 Then
             ExpaDar = ExpaDar * SvrConfig.GetValue("ExpMult")
         End If
+        ExpaDar = ApplyZoneExpBonus(NpcList(NpcIndex).pos.Map, ExpaDar)
         If ExpaDar > 0 Then
             If NpcList(NpcIndex).nivel Then
                 Dim DeltaLevel As Integer
@@ -1860,7 +1861,13 @@ Private Sub GetExpForUser(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
                 Call WriteUpdateExp(UserIndex)
                 Call CheckUserLevel(UserIndex)
             End If
-            Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar), .pos.x, .pos.y, RGB(0, 169, 255))
+            Dim zoneExpBonus As Long
+            zoneExpBonus = GetZoneExpBonus(NpcList(NpcIndex).pos.Map)
+            If zoneExpBonus > 0 Then
+                Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar) & " (+" & zoneExpBonus & "%)", .pos.x, .pos.y, BONUS_ZONE_EXP_TEXT_COLOR)
+            Else
+                Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar), .pos.x, .pos.y, RGB(0, 169, 255))
+            End If
         End If
     End With
     Exit Sub
@@ -1929,6 +1936,7 @@ Private Sub CalcularDarExpGrupal(ByVal UserIndex As Integer, ByVal NpcIndex As I
         If SvrConfig.GetValue("ExpMult") > 0 Then
             ExpaDar = ExpaDar * SvrConfig.GetValue("ExpMult")
         End If
+        ExpaDar = ApplyZoneExpBonus(NpcList(NpcIndex).pos.Map, ExpaDar)
         ExpaDar = ExpaDar / CantidadMiembrosValidos
         Dim ExpUser As Long, DeltaLevel As Integer, ExpBonusForUser As Double
         If ExpaDar > 0 Then

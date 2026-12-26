@@ -931,6 +931,7 @@ Sub NPCTirarOro(MiNPC As t_Npc, ByVal UserIndex As Integer)
     If MiNPC.GiveGLD > 0 Then
         Dim Oro As Long
         Oro = MiNPC.GiveGLD * SvrConfig.GetValue("GoldMult")
+        Oro = ApplyZoneGoldBonus(MiNPC.pos.Map, Oro)
         Dim MiObj As t_Obj
         MiObj.ObjIndex = iORO
         While (Oro > 0)
