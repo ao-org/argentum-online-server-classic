@@ -3182,6 +3182,16 @@ Public Sub UserTargetableItem(ByVal UserIndex As Integer, ByVal TileX As Integer
 
         Dim ObjIndex As Integer
         ObjIndex = .invent.Object(.flags.UsingItemSlot).ObjIndex
+        'El ítem pudo gastarse, tirarse o moverse antes del clic
+        If ObjIndex < 1 Then
+            .flags.UsingItemSlot = 0
+            Exit Sub
+        End If
+        'Si ahora hay otro ítem en el slot, tiene que ser de los que se usan sobre un objetivo
+        If ObjData(ObjIndex).OBJType <> e_OBJType.otUsableOntarget And ObjData(ObjIndex).OBJType <> e_OBJType.otCastleSpawner Then
+            .flags.UsingItemSlot = 0
+            Exit Sub
+        End If
         If IsItemInCooldown(UserList(UserIndex), .invent.Object(.flags.UsingItemSlot)) Then
             Exit Sub
         End If
