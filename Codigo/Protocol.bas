@@ -3194,8 +3194,8 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                 With .invent
                     If WeaponData.Proyectil = 1 And WeaponData.Municion > 0 Then
                         DummyInt = .EquippedMunitionSlot
-                        If ObjData(.EquippedWeaponObjIndex).CreaWav > 0 Then
-                            Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(ObjData(.EquippedWeaponObjIndex).CreaWav, UserList(UserIndex).pos.x, _
+                        If WeaponData.CreaWav > 0 Then
+                            Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessagePlayWave(WeaponData.CreaWav, UserList(UserIndex).pos.x, _
                                     UserList(UserIndex).pos.y))
                         End If
                         If DummyInt <> 0 Then
@@ -3447,14 +3447,7 @@ Private Sub HandleWorkLeftClick(ByVal UserIndex As Integer)
                     Call WriteLocaleMsg(UserIndex, MSG_PICKUP_UNAVAILABLE, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
                 End If
             Case e_Skill.TargetableItem
-            
-                If .Stats.MinSta < ObjData(.invent.Object(.flags.TargetObjInvSlot).ObjIndex).MinSta Then
-                    Call WriteLocaleMsg(UserIndex, MsgNotEnoughtStamina, e_TextChannel.TEXTCHANNEL_SYSTEM, e_FontTypeNames.FONTTYPE_INFO)
-                    'Msg2129=¡No tengo energía!
-                    Call SendData(SendTarget.ToIndex, UserIndex, PrepareLocalizedChatOverHead(MSG_NO_ENERGY, UserList(UserIndex).Char.charindex, vbWhite))
-                    Exit Sub
-                End If
-                
+                'UserTargetableItem valida el slot, el cooldown, la vida y la energía
                 Call LookatTile(UserIndex, UserList(UserIndex).pos.Map, x, y)
                 Call UserTargetableItem(UserIndex, x, y)
         End Select
