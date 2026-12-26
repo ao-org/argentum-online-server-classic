@@ -920,6 +920,7 @@ Private Sub Minuto_Timer()
         MinutosLatsClean = MinutosLatsClean + 1
     End If
     Call PurgarPenas
+    Call ProcessBonusZonesMinute
     ' If IdleLimit > 0 Then
     '     Call CheckIdleUser
     ' End If
