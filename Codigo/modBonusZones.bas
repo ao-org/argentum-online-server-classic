@@ -8,8 +8,6 @@ Private Const GM_COMMAND_ZONE        As String = "ZONA "
 Private Const GM_COMMAND_OFF         As String = "OFF "
 Private Const SECONDS_PER_MINUTE     As Long = 60
 Private Const PERCENT_BASE           As Double = 100
-' Dorado: equivale a RGB(255, 200, 0)
-Public Const BONUS_ZONE_EXP_TEXT_COLOR As Long = &HC8FF&
 
 Private Type t_BonusRange
     MinValue As Long
@@ -167,6 +165,20 @@ SendZoneBonusTransition_Err:
     Call TraceError(Err.Number, Err.Description, "modBonusZones.SendZoneBonusTransition", Erl)
 End Sub
 
+Public Sub NotifyActiveZonesOnLogin(ByVal UserIndex As Integer)
+    On Error GoTo NotifyActiveZonesOnLogin_Err
+    Dim slotIndex As Integer
+    If Not m_Enabled Then Exit Sub
+    For slotIndex = 1 To m_SlotCount
+        If m_Slots(slotIndex).zoneIndex > 0 Then
+            Call WriteLocaleMsg(UserIndex, GetRewardMessageId(slotIndex, MSG_BONUS_ZONE_REMINDER, MSG_BONUS_ZONE_REMINDER_EXP, MSG_BONUS_ZONE_REMINDER_GOLD), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, BuildZoneInfo(slotIndex))
+        End If
+    Next slotIndex
+    Exit Sub
+NotifyActiveZonesOnLogin_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.NotifyActiveZonesOnLogin", Erl)
+End Sub
+
 Private Function GetPackedZoneBonus(ByVal mapIndex As Integer) As Long
     On Error GoTo GetPackedZoneBonus_Err
     Dim slotIndex As Integer
@@ -214,7 +226,7 @@ Public Function HandleBonusZoneCommand(ByVal UserIndex As Integer, ByVal command
     If commandText <> GM_COMMAND_LIST And Left$(commandText, Len(GM_COMMAND_ZONE)) <> GM_COMMAND_ZONE Then Exit Function
     HandleBonusZoneCommand = True
     If Not m_Enabled Then
-        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_DISABLED, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos)
+        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_DISABLED, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE)
         Exit Function
     End If
     If commandText = GM_COMMAND_LIST Then
@@ -560,7 +572,7 @@ End Function
 
 Private Sub BroadcastZoneMessage(ByVal messageId As Integer, ByVal messageParameters As String)
     On Error GoTo BroadcastZoneMessage_Err
-    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(messageId, messageParameters, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos))
+    Call SendData(SendTarget.ToAll, 0, PrepareMessageLocaleMsg(messageId, messageParameters, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE))
     Exit Sub
 BroadcastZoneMessage_Err:
     Call TraceError(Err.Number, Err.Description, "modBonusZones.BroadcastZoneMessage", Erl)
@@ -573,9 +585,9 @@ Private Sub SendZoneStatus(ByVal UserIndex As Integer)
     separator = Chr$(172)
     For slotIndex = 1 To m_SlotCount
         If m_Slots(slotIndex).zoneIndex > 0 Then
-            Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_STATUS_ACTIVE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, slotIndex & separator & m_Slots(slotIndex).zoneIndex & separator & BuildZoneInfo(slotIndex))
+            Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_STATUS_ACTIVE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, slotIndex & separator & m_Slots(slotIndex).zoneIndex & separator & BuildZoneInfo(slotIndex))
         Else
-            Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_STATUS_WAITING, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, slotIndex & separator & GetRemainingMinutes(slotIndex))
+            Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_STATUS_WAITING, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, slotIndex & separator & GetRemainingMinutes(slotIndex))
         End If
     Next slotIndex
     Exit Sub
@@ -605,7 +617,7 @@ Private Sub ForceStartZone(ByVal UserIndex As Integer, ByVal zoneText As String)
     slotIndex = FindSlotByZone(0)
     If zoneIndex > 0 And slotIndex > 0 Then canStart = Not IsTierActive(m_Zones(zoneIndex).tierIndex)
     If Not canStart Then
-        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_CANNOT_START, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, zoneText)
+        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_CANNOT_START, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, zoneText)
         Exit Sub
     End If
     Call ActivateZone(slotIndex, zoneIndex)
@@ -622,7 +634,7 @@ Private Sub ForceEndZone(ByVal UserIndex As Integer, ByVal zoneText As String)
     zoneIndex = ParseZoneIndex(zoneText)
     If zoneIndex > 0 Then slotIndex = FindSlotByZone(zoneIndex)
     If slotIndex = 0 Then
-        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_NOT_ACTIVE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, zoneText)
+        Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_NOT_ACTIVE, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, zoneText)
         Exit Sub
     End If
     Call EndZone(slotIndex)

@@ -108,6 +108,7 @@ Public Enum e_FontTypeNames
     FONTTYPE_PROMEDIO_IGUAL
     FONTTYPE_PROMEDIO_MENOR
     FONTTYPE_PROMEDIO_MAYOR
+    FONTTYPE_BONUS_ZONE
 End Enum
 
 ' Semantic destination used to classify console text independently from its

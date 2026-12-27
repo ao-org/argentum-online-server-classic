@@ -1864,7 +1864,7 @@ Private Sub GetExpForUser(ByVal UserIndex As Integer, ByVal NpcIndex As Integer,
             Dim zoneExpBonus As Long
             zoneExpBonus = GetZoneExpBonus(NpcList(NpcIndex).pos.Map)
             If zoneExpBonus > 0 Then
-                Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar) & " (+" & zoneExpBonus & "%)", .pos.x, .pos.y, BONUS_ZONE_EXP_TEXT_COLOR)
+                Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar), .pos.x, .pos.y, FontTypeToColor(e_FontTypeNames.FONTTYPE_BONUS_ZONE))
             Else
                 Call WriteTextOverTile(UserIndex, "+" & PonerPuntos(ExpaDar), .pos.x, .pos.y, RGB(0, 169, 255))
             End If

@@ -763,6 +763,7 @@ Dim tStr                        As String
         Call NotifyConnectionToFaction(UserIndex)
         Call SendPendingGMReplies(UserIndex)
         Call NotifyPendingMailOnLogin(UserIndex)
+        Call NotifyActiveZonesOnLogin(UserIndex)
         If EventoActivo Then
             Call WriteLocaleMsg(UserIndex, MSG_TIEMPO_RESTANTE_MINUTO_1625, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, PublicidadEvento & "¬" & TiempoRestanteEvento) 'Msg1625=¬1. Tiempo restante: ¬2 minuto(s).
         End If
