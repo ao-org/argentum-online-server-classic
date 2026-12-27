@@ -25,6 +25,7 @@ Private Type t_BonusZone
     ZoneName  As String
     tierIndex As Integer
     MapCount  As Integer
+    NeedsUnderworld As Boolean
     maps()    As Integer
 End Type
 
@@ -298,6 +299,7 @@ Private Function LoadBonusZoneList(ByVal IniFile As clsIniManager) As Boolean
     ReDim m_Zones(1 To m_ZoneCount) As t_BonusZone
     For zoneIndex = 1 To m_ZoneCount
         m_Zones(zoneIndex).ZoneName = Trim$(IniFile.GetValue("ZONA" & zoneIndex, "Nombre"))
+        m_Zones(zoneIndex).NeedsUnderworld = (val(IniFile.GetValue("ZONA" & zoneIndex, "RequiereInframundo")) = 1)
         tierIndex = val(IniFile.GetValue("ZONA" & zoneIndex, "Franja"))
         Call LoadZoneMaps(zoneIndex, IniFile.GetValue("ZONA" & zoneIndex, "Mapas"))
         If LenB(m_Zones(zoneIndex).ZoneName) = 0 Or tierIndex < 1 Or tierIndex > m_TierCount Or m_Zones(zoneIndex).MapCount = 0 Then
@@ -370,7 +372,7 @@ Private Sub StartRandomZone(ByVal slotIndex As Integer)
     ReDim availableTiers(1 To m_TierCount) As Integer
     For tierIndex = 1 To m_TierCount
         If m_Tiers(tierIndex).ZoneCount > 0 Then
-            If Not IsTierActive(tierIndex) Then
+            If Not IsTierActive(tierIndex) And HasAvailableZone(tierIndex) Then
                 availableCount = availableCount + 1
                 availableTiers(availableCount) = tierIndex
             End If
@@ -395,7 +397,7 @@ Private Function PickZoneFromTier(ByVal tierIndex As Integer) As Integer
     Dim zoneIndex        As Integer
     ReDim candidateZones(1 To m_ZoneCount) As Integer
     For zoneIndex = 1 To m_ZoneCount
-        If m_Zones(zoneIndex).tierIndex = tierIndex And zoneIndex <> m_Tiers(tierIndex).LastZoneIndex Then
+        If m_Zones(zoneIndex).tierIndex = tierIndex And zoneIndex <> m_Tiers(tierIndex).LastZoneIndex And IsZoneAvailable(zoneIndex) Then
             candidateCount = candidateCount + 1
             candidateZones(candidateCount) = zoneIndex
         End If
@@ -410,13 +412,50 @@ PickZoneFromTier_Err:
     Call TraceError(Err.Number, Err.Description, "modBonusZones.PickZoneFromTier", Erl)
 End Function
 
+' Duracion maxima posible ahora: si depende del Inframundo, no supera lo que falta para el cierre
+Private Function GetMaxZoneDuration(ByVal zoneIndex As Integer) As Long
+    On Error GoTo GetMaxZoneDuration_Err
+    Dim minutesLeft As Long
+    GetMaxZoneDuration = m_DurationRange.MaxValue
+    If Not m_Zones(zoneIndex).NeedsUnderworld Then Exit Function
+    minutesLeft = GetUnderworldOpenMinutesLeft()
+    If minutesLeft < GetMaxZoneDuration Then GetMaxZoneDuration = minutesLeft
+    Exit Function
+GetMaxZoneDuration_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.GetMaxZoneDuration", Erl)
+End Function
+
+Private Function IsZoneAvailable(ByVal zoneIndex As Integer) As Boolean
+    On Error GoTo IsZoneAvailable_Err
+    IsZoneAvailable = (GetMaxZoneDuration(zoneIndex) >= m_DurationRange.MinValue)
+    Exit Function
+IsZoneAvailable_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.IsZoneAvailable", Erl)
+End Function
+
+Private Function HasAvailableZone(ByVal tierIndex As Integer) As Boolean
+    On Error GoTo HasAvailableZone_Err
+    Dim zoneIndex As Integer
+    For zoneIndex = 1 To m_ZoneCount
+        If m_Zones(zoneIndex).tierIndex = tierIndex Then
+            If IsZoneAvailable(zoneIndex) Then
+                HasAvailableZone = True
+                Exit Function
+            End If
+        End If
+    Next zoneIndex
+    Exit Function
+HasAvailableZone_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.HasAvailableZone", Erl)
+End Function
+
 Private Sub ActivateZone(ByVal slotIndex As Integer, ByVal zoneIndex As Integer)
     On Error GoTo ActivateZone_Err
     If zoneIndex < 1 Then Exit Sub
     With m_Slots(slotIndex)
         .zoneIndex = zoneIndex
         Call RollZoneRewards(slotIndex)
-        .NextChange = DateAdd("n", RandomNumber(m_DurationRange.MinValue, m_DurationRange.MaxValue), Now)
+        .NextChange = DateAdd("n", RandomNumber(m_DurationRange.MinValue, GetMaxZoneDuration(zoneIndex)), Now)
         .MinutesToReminder = m_ReminderMinutes
         m_Tiers(m_Zones(zoneIndex).tierIndex).LastZoneIndex = zoneIndex
         Call RebuildMapLookup
@@ -615,7 +654,7 @@ Private Sub ForceStartZone(ByVal UserIndex As Integer, ByVal zoneText As String)
     Dim canStart  As Boolean
     zoneIndex = ParseZoneIndex(zoneText)
     slotIndex = FindSlotByZone(0)
-    If zoneIndex > 0 And slotIndex > 0 Then canStart = Not IsTierActive(m_Zones(zoneIndex).tierIndex)
+    If zoneIndex > 0 And slotIndex > 0 Then canStart = (Not IsTierActive(m_Zones(zoneIndex).tierIndex)) And IsZoneAvailable(zoneIndex)
     If Not canStart Then
         Call WriteLocaleMsg(UserIndex, MSG_BONUS_ZONE_CANNOT_START, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, zoneText)
         Exit Sub
