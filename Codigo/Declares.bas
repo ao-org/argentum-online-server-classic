@@ -2255,6 +2255,15 @@ Public Type t_Quest
     GlobalQuestIndex As Integer
     GlobalQuestThresholdNeeded As Long
     PosMap As Integer
+    RequiredFactionRank As Byte
+    RequiredCurrentFactionScore As Long
+    RequiredRiderLevel As Byte
+    RequiredFishingPoints As Long
+    RequiredGender As Byte
+    RequiredRacesCount As Byte
+    RequiredRace() As Byte
+    RequiredHomesCount As Byte
+    RequiredHome() As Byte
 End Type
 
 Public Enum e_AutoCombatState

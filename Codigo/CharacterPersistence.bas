@@ -526,7 +526,7 @@ Private Sub SetupUserQuests(ByRef User As t_User)
         questSlot = val(RS!Number & vbNullString)
         savedQuestIndex = val(RS!quest_id & vbNullString)
         If questSlot >= 1 And questSlot <= MAXUSERQUESTS And savedQuestIndex > 0 Then
-            If IsQuestIndexValid(savedQuestIndex) Then
+            If QuestExists(savedQuestIndex) Then
                 With User.QuestStats.Quests(questSlot)
                     Call LoadQuestProgress(RS!NPCs & vbNullString, QuestList(savedQuestIndex).requiredNpcs, .NPCsKilled)
                     Call LoadQuestProgress(RS!NPCsTarget & vbNullString, QuestList(savedQuestIndex).RequiredTargetNPCs, .NPCsTarget)
@@ -534,8 +534,9 @@ Private Sub SetupUserQuests(ByRef User As t_User)
                     .questIndex = savedQuestIndex
                 End With
             Else
-                ' The quest no longer exists in Quests.DAT: skip it instead of blocking the login.
-                Call LogQuestEvent(User.Id, User.Name, savedQuestIndex, vbNullString, "SkippedMissingQuest")
+                ' The quest no longer exists in Quests.DAT: free the slot and delete the row on the next save.
+                User.QuestStats.Quests(questSlot).Dirty = True
+                Call LogQuestEvent(User.Id, User.Name, savedQuestIndex, vbNullString, "RemovedMissingQuest")
             End If
         End If
         RS.MoveNext

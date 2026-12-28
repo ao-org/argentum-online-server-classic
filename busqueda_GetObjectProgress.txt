@@ -1,0 +1,27 @@
+﻿== DONDE ESTA ==
+Protocol_Writes.bas:2969: Call Writer.WriteInt16(GetObjectProgress(UserIndex, QuestList(QuestIndex).RequiredOBJ(i).ObjIndex, QuestList(QuestIndex).RequiredOBJ(i).Amount))
+Trabajo.bas:361: Public Function GetObjectProgress(ByVal UserIndex As Integer, ByVal ObjIndex As Integer, ByVal requiredAmount As Integer) As Integer
+Trabajo.bas:362: On Error GoTo GetObjectProgress_Err
+Trabajo.bas:375: GetObjectProgress = CInt(totalAmount)
+Trabajo.bas:377: GetObjectProgress_Err:
+Trabajo.bas:378: Call TraceError(Err.Number, Err.Description, "Trabajo.GetObjectProgress", Erl)
+== BRANCH Y CAMBIOS SIN COMMITEAR ==
+## fix/quest-fase1...origin/fix/quest-fase1
+ M .gitignore
+ M Codigo/CharacterPersistence.bas
+ M Codigo/Declares.bas
+ M Codigo/ModQuest.bas
+ M Codigo/Protocol_Writes.bas
+ M Codigo/modMessageIDs.bas
+ M Server.VBP
+== COMMITS QUE LA AGREGARON O QUITARON ==
+36e41b3e 2026-12-25 Temis-gt Fix: carga de misiones activas, entrega con hechizos y requisitos en paneles.
+
+Codigo/Protocol_Writes.bas
+Codigo/Trabajo.bas
+== ULTIMOS 5 COMMITS ==
+bbf67c18 2026-12-27 Temis Merge branch 'master' into fix/quest-fase1
+5bf41e1c 2026-12-27 Alejandro Agregar Sistema de Zonas con bonus de experiencia y oro. (#124)
+ce35fea5 2026-12-27 Alejandro Merge branch 'master' into feature/zonas-con-bonus
+e183d302 2026-12-27 Alejandro Fix: error 9 en HandleWorkLeftClick al usar ├¡tems sobre un objetivo. (#123)
+cf838839 2026-12-27 Alejandro Merge branch 'master' into fix/item-objetivo-slot
