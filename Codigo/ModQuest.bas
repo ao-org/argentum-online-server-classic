@@ -881,7 +881,8 @@ Private Function HasRoomForQuestSpells(ByVal UserIndex As Integer, ByRef Quest A
         Exit Function
     End If
     For spellPosition = 1 To Quest.RewardSpellCount
-        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Then
+        ' Required spells are removed before the rewards are given, so they need a slot again.
+        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Or IsQuestRequiredSpell(Quest.RewardSpellList(spellPosition), Quest) Then
             isRepeated = False
             For previousSpell = 1 To spellPosition - 1
                 If Quest.RewardSpellList(previousSpell) = Quest.RewardSpellList(spellPosition) Then isRepeated = True
@@ -905,6 +906,20 @@ Private Function HasRoomForQuestSpells(ByVal UserIndex As Integer, ByRef Quest A
     Exit Function
 HasRoomForQuestSpells_Err:
     Call TraceError(Err.Number, Err.Description, "ModQuest.HasRoomForQuestSpells", Erl)
+End Function
+
+Private Function IsQuestRequiredSpell(ByVal spellId As Integer, ByRef Quest As t_Quest) As Boolean
+    On Error GoTo IsQuestRequiredSpell_Err
+    Dim spellPosition As Long
+    For spellPosition = 1 To Quest.RequiredSpellCount
+        If Quest.RequiredSpellList(spellPosition) = spellId Then
+            IsQuestRequiredSpell = True
+            Exit Function
+        End If
+    Next spellPosition
+    Exit Function
+IsQuestRequiredSpell_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.IsQuestRequiredSpell", Erl)
 End Function
 
 ' Same rules as CanUserAcceptQuest, without sending messages. Used to show the quest state in the panels.
