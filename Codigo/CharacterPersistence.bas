@@ -29,6 +29,7 @@ Option Explicit
 Option Base 0
 
 Private Const SAVE_CHARACTER_TIME_LIMIT_MS As Long = 50
+Private Const QUEST_SAVE_MAX_PARAMS As Long = 5
 
 Private Function db_load_house_key(ByRef User As t_User) As Boolean
     db_load_house_key = False
@@ -307,6 +308,7 @@ Public Function LoadCharacterFromDB(ByVal UserIndex As Integer, Optional ByRef f
         Call SetupUserBankInventory(UserList(UserIndex))
         Call SetupUserSkills(UserList(UserIndex))
         Call SetupUserQuests(UserList(UserIndex))
+        Call ArrangeUserQuests(UserIndex)
         Call SetupUserQuestsDone(UserList(UserIndex))
         If IsFeatureEnabled("collectible_cards") Then
             Call SetupUserAccountAccountCollectibleCardBitArray(UserList(UserIndex))
@@ -512,45 +514,145 @@ Private Sub SetupUserSkills(ByRef User As t_User)
 End Sub
 
 Private Sub SetupUserQuests(ByRef User As t_User)
-    Dim RS    As ADODB.Recordset
-    Dim LoopC As Byte
-    Dim SlotC As Byte
-    For SlotC = 1 To MAXUSERQUESTS
-        User.QuestStats.Quests(SlotC).Dirty = False ' Loaded state starts clean.
-    Next SlotC
+    On Error GoTo SetupUserQuests_Err
+    Dim RS              As ADODB.Recordset
+    Dim questSlot       As Long
+    Dim savedQuestIndex As Integer
+    Dim savedNpcs       As String
+    Dim savedTargetNpcs As String
+    For questSlot = 1 To MAXUSERQUESTS
+        User.QuestStats.Quests(questSlot).questIndex = 0
+        User.QuestStats.Quests(questSlot).Dirty = False ' Loaded state starts clean.
+    Next questSlot
     Set RS = Query("SELECT number, quest_id, npcs, npcstarget FROM quest WHERE user_id = ?;", User.Id)
-    If Not RS Is Nothing Then
-        While Not RS.EOF
-            If Not IsNull(RS!Number) Then
-                User.QuestStats.Quests(RS!Number).QuestIndex = RS!quest_id
-                User.QuestStats.Quests(RS!Number).Dirty = False ' Loaded from DB.
-                If User.QuestStats.Quests(RS!Number).QuestIndex > 0 Then
-                    If QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs Then
-                        Dim NPCs() As String
-                        NPCs = Split(RS!NPCs, "-")
-                        ReDim User.QuestStats.Quests(RS!Number).NPCsKilled(1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs)
-                        For LoopC = 1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredNPCs
-                            User.QuestStats.Quests(RS!Number).NPCsKilled(LoopC) = val(NPCs(LoopC - 1))
-                        Next LoopC
-                    End If
-                    If QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs Then
-                        Dim NPCsTarget() As String
-                        NPCsTarget = Split(RS!NPCsTarget, "-")
-                        ReDim User.QuestStats.Quests(RS!Number).NPCsTarget(1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs)
-                        For LoopC = 1 To QuestList(User.QuestStats.Quests(RS!Number).QuestIndex).RequiredTargetNPCs
-                            User.QuestStats.Quests(RS!Number).NPCsTarget(LoopC) = val(NPCsTarget(LoopC - 1))
-                        Next LoopC
-                    End If
+    If RS Is Nothing Then Exit Sub
+    While Not RS.EOF
+        questSlot = val(RS!Number & vbNullString)
+        savedQuestIndex = val(RS!quest_id & vbNullString)
+        If questSlot >= 1 And questSlot <= MAXUSERQUESTS And savedQuestIndex > 0 Then
+            If QuestExists(savedQuestIndex) Then
+                savedNpcs = RS!NPCs & vbNullString
+                savedTargetNpcs = RS!NPCsTarget & vbNullString
+                With User.QuestStats.Quests(questSlot)
+                    Call LoadQuestProgress(savedNpcs, savedQuestIndex, False, .NPCsKilled)
+                    Call LoadQuestProgress(savedTargetNpcs, savedQuestIndex, True, .NPCsTarget)
+                    ' Progress saved without NPC numbers is rewritten on the next save.
+                    If IsLegacyQuestProgress(savedNpcs) Or IsLegacyQuestProgress(savedTargetNpcs) Then .Dirty = True
+                    ' Assigned last: the slot stays empty if its progress could not be loaded.
+                    .questIndex = savedQuestIndex
+                End With
+            Else
+                ' The quest no longer exists in Quests.DAT: free the slot and delete the row on the next save.
+                User.QuestStats.Quests(questSlot).Dirty = True
+                Call LogQuestEvent(User.Id, User.Name, savedQuestIndex, vbNullString, "RemovedMissingQuest")
+            End If
+        End If
+        RS.MoveNext
+    Wend
+    Call RS.Close
+    Exit Sub
+SetupUserQuests_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.SetupUserQuests", Erl)
+End Sub
+
+' Sizes the progress array from the current quest definition and copies the saved amount of each NPC still required.
+' Saved format: amount:npc-amount:npc. Rows saved before that format only have amounts and are read by position.
+Private Sub LoadQuestProgress(ByVal savedProgress As String, ByVal savedQuestIndex As Integer, ByVal isTargetNpc As Boolean, ByRef progress() As Integer)
+    On Error GoTo LoadQuestProgress_Err
+    Dim savedEntries()   As String
+    Dim entryFields()    As String
+    Dim requiredCount    As Long
+    Dim progressIndex    As Long
+    Dim entryIndex       As Long
+    Dim requiredNpcIndex As Integer
+    If isTargetNpc Then
+        requiredCount = QuestList(savedQuestIndex).RequiredTargetNPCs
+    Else
+        requiredCount = QuestList(savedQuestIndex).requiredNpcs
+    End If
+    If requiredCount <= 0 Then Exit Sub
+    ReDim progress(1 To requiredCount)
+    savedEntries = Split(savedProgress, "-")
+    If IsLegacyQuestProgress(savedProgress) Then
+        For progressIndex = 1 To requiredCount
+            If progressIndex - 1 > UBound(savedEntries) Then Exit For
+            progress(progressIndex) = val(savedEntries(progressIndex - 1))
+        Next progressIndex
+        Exit Sub
+    End If
+    For progressIndex = 1 To requiredCount
+        requiredNpcIndex = GetQuestNpcIndex(savedQuestIndex, progressIndex, isTargetNpc)
+        For entryIndex = 0 To UBound(savedEntries)
+            entryFields = Split(savedEntries(entryIndex), QUEST_PROGRESS_NPC_SEPARATOR)
+            If UBound(entryFields) = 1 Then
+                If val(entryFields(1)) = requiredNpcIndex Then
+                    progress(progressIndex) = val(entryFields(0))
+                    ' Each saved entry is used once, in case the quest lists the same NPC twice.
+                    savedEntries(entryIndex) = vbNullString
+                    Exit For
                 End If
             End If
-            RS.MoveNext
-        Wend
+        Next entryIndex
+    Next progressIndex
+    Exit Sub
+LoadQuestProgress_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.LoadQuestProgress", Erl)
+End Sub
+
+Private Function IsLegacyQuestProgress(ByVal savedProgress As String) As Boolean
+    On Error GoTo IsLegacyQuestProgress_Err
+    If LenB(savedProgress) = 0 Then Exit Function
+    IsLegacyQuestProgress = InStr(savedProgress, QUEST_PROGRESS_NPC_SEPARATOR) = 0
+    Exit Function
+IsLegacyQuestProgress_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.IsLegacyQuestProgress", Erl)
+End Function
+
+Private Function GetQuestNpcIndex(ByVal savedQuestIndex As Integer, ByVal npcPosition As Long, ByVal isTargetNpc As Boolean) As Integer
+    On Error GoTo GetQuestNpcIndex_Err
+    If isTargetNpc Then
+        GetQuestNpcIndex = QuestList(savedQuestIndex).RequiredTargetNPC(npcPosition).NpcIndex
+    Else
+        GetQuestNpcIndex = QuestList(savedQuestIndex).RequiredNPC(npcPosition).NpcIndex
     End If
+    Exit Function
+GetQuestNpcIndex_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.GetQuestNpcIndex", Erl)
+End Function
+
+' Saved format: amount:npc-amount:npc. Must match LoadQuestProgress.
+' No error handler on purpose: an error must stop the save instead of storing empty progress.
+Private Function SerializeQuestProgress(ByVal savedQuestIndex As Integer, ByVal isTargetNpc As Boolean, ByRef progress() As Integer) As String
+    Dim requiredCount  As Long
+    Dim progressIndex  As Long
+    Dim serializedText As String
+    If isTargetNpc Then
+        requiredCount = QuestList(savedQuestIndex).RequiredTargetNPCs
+    Else
+        requiredCount = QuestList(savedQuestIndex).requiredNpcs
+    End If
+    For progressIndex = 1 To requiredCount
+        If progressIndex > 1 Then serializedText = serializedText & "-"
+        serializedText = serializedText & progress(progressIndex) & QUEST_PROGRESS_NPC_SEPARATOR & GetQuestNpcIndex(savedQuestIndex, progressIndex, isTargetNpc)
+    Next progressIndex
+    SerializeQuestProgress = serializedText
+End Function
+
+' Empty progress is written as a constant, because CreateParameter would create a zero-size parameter.
+' No error handler on purpose: an error must stop the save.
+Private Sub AppendQuestProgressValue(ByVal savedProgress As String, ByRef SqlBuilder As cStringBuilder, ByRef Params() As Variant, ByRef ParamC As Long)
+    If LenB(savedProgress) = 0 Then
+        Call SqlBuilder.Append("''")
+        Exit Sub
+    End If
+    Call SqlBuilder.Append("?")
+    Params(ParamC) = savedProgress
+    ParamC = ParamC + 1
 End Sub
 
 Private Sub SetupUserQuestsDone(ByRef User As t_User)
     Dim RS    As ADODB.Recordset
-    Dim LoopC As Byte
+    Dim LoopC As Long
     Set RS = Query("SELECT quest_id FROM quest_done WHERE user_id = ?;", User.Id)
     If Not RS Is Nothing Then
         User.QuestStats.NumQuestsDone = RS.RecordCount
@@ -996,6 +1098,8 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
     Dim DirtyQuestSaveSlots() As Integer
     Dim DirtyQuestDeleteSlots() As Integer
     Dim QuestSlotToSave As Integer
+    Dim Params() As Variant
+    Dim ParamC As Long
 
     ' Split dirty quest slots into two groups:
     '   1) Active slots (QuestIndex > 0) that must be upserted.
@@ -1027,56 +1131,51 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
     ' Persist only dirty active quest slots, keeping existing dash-separated
     ' serialization for NPC kill and target progress columns.
     If DirtyQuestSlotsSaved > 0 Then
-        SqlBuilder.Append "REPLACE INTO quest (user_id, number, quest_id, npcs, npcstarget) VALUES "
+                ReDim Params(DirtyQuestSlotsSaved * QUEST_SAVE_MAX_PARAMS - 1)
+        ParamC = 0
+        Call SqlBuilder.Append("REPLACE INTO quest (user_id, number, quest_id, npcs, npcstarget) VALUES ")
         For LoopC = 1 To DirtyQuestSlotsSaved
             QuestSlotToSave = DirtyQuestSaveSlots(LoopC)
-
-            SqlBuilder.Append "("
-            SqlBuilder.Append User.Id & ", "
-            SqlBuilder.Append QuestSlotToSave & ", "
-            SqlBuilder.Append User.QuestStats.Quests(QuestSlotToSave).QuestIndex & ", '"
-            Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredNPCs
-            If Tmp Then
-                For LoopK = 1 To Tmp
-                    SqlBuilder.Append CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsKilled(LoopK))
-                    If LoopK < Tmp Then
-                        SqlBuilder.Append "-"
-                    End If
-                Next LoopK
-            End If
-            SqlBuilder.Append "', '"
-            Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredTargetNPCs
-            For LoopK = 1 To Tmp
-                SqlBuilder.Append CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsTarget(LoopK))
-                If LoopK < Tmp Then
-                    SqlBuilder.Append "-"
-                End If
-            Next LoopK
-            SqlBuilder.Append "')"
+            With User.QuestStats.Quests(QuestSlotToSave)
+                Call SqlBuilder.Append("(?, ?, ?, ")
+                Params(ParamC) = User.Id
+                Params(ParamC + 1) = QuestSlotToSave
+                Params(ParamC + 2) = .questIndex
+                ParamC = ParamC + 3
+                Call AppendQuestProgressValue(SerializeQuestProgress(.questIndex, False, .NPCsKilled), SqlBuilder, Params, ParamC)
+                Call SqlBuilder.Append(", ")
+                Call AppendQuestProgressValue(SerializeQuestProgress(.questIndex, True, .NPCsTarget), SqlBuilder, Params, ParamC)
+                Call SqlBuilder.Append(")")
+            End With
             If LoopC < DirtyQuestSlotsSaved Then
-                SqlBuilder.Append ", "
+                Call SqlBuilder.Append(", ")
             End If
         Next LoopC
+        ' Empty progress does not use a parameter, so the array may have unused positions.
+        ReDim Preserve Params(ParamC - 1)
 
         QueryTimer = GetTickCountRaw()
-        Call Execute(SqlBuilder.ToString())
+        Call Execute(SqlBuilder.ToString(), Params)
         Call AppendQueryDuration(QueryBreakdown, "replace dirty quests", QueryTimer)
         Call SqlBuilder.Clear
     End If
 
     ' Remove dirty slots that were reset/abandoned and no longer have a quest.
     If DirtyQuestSlotsDeleted > 0 Then
-        SqlBuilder.Append "DELETE FROM quest WHERE user_id = " & User.Id & " AND number IN ("
+                ReDim Params(DirtyQuestSlotsDeleted)
+        Params(0) = User.Id
+        Call SqlBuilder.Append("DELETE FROM quest WHERE user_id = ? AND number IN (")
         For LoopC = 1 To DirtyQuestSlotsDeleted
-            SqlBuilder.Append CStr(DirtyQuestDeleteSlots(LoopC))
+            Call SqlBuilder.Append("?")
+            Params(LoopC) = DirtyQuestDeleteSlots(LoopC)
             If LoopC < DirtyQuestSlotsDeleted Then
-                SqlBuilder.Append ", "
+                Call SqlBuilder.Append(", ")
             End If
         Next LoopC
-        SqlBuilder.Append ")"
+        Call SqlBuilder.Append(")")
 
         QueryTimer = GetTickCountRaw()
-        Call Execute(SqlBuilder.ToString())
+        Call Execute(SqlBuilder.ToString(), Params)
         Call AppendQueryDuration(QueryBreakdown, "delete dirty quests", QueryTimer)
         Call SqlBuilder.Clear
     End If
@@ -1327,6 +1426,12 @@ Public Function HaveQuestsChanged(ByVal UserIndex As Integer) As Boolean
     Dim required As Integer
     With UserList(UserIndex)
         For i = 1 To MAXUSERQUESTS
+            ' Slots normalized on load match the snapshot, but still have to be saved.
+            If .QuestStats.Quests(i).Dirty Then
+                HaveQuestsChanged = True
+                Exit Function
+            End If
+
             If .QuestStats.Quests(i).QuestIndex <> .Persist.LastQuests(i).QuestIndex Then
                 HaveQuestsChanged = True
                 Exit Function

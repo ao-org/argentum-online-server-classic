@@ -357,6 +357,27 @@ TieneObjetos_Err:
     Call TraceError(Err.Number, Err.Description, "Trabajo.TieneObjetos", Erl)
 End Function
 
+' Counts items with the same rules as TieneObjetos, capped at the required amount.
+Public Function GetObjectProgress(ByVal UserIndex As Integer, ByVal ObjIndex As Integer, ByVal requiredAmount As Integer) As Integer
+    On Error GoTo GetObjectProgress_Err
+    Dim inventorySlot As Long
+    Dim totalAmount   As Long
+    With UserList(UserIndex)
+        If ObjIndex = GOLD_OBJ_INDEX Then totalAmount = .Stats.GLD
+        For inventorySlot = 1 To .CurrentInventorySlots
+            If totalAmount >= requiredAmount Then Exit For
+            If .invent.Object(inventorySlot).ObjIndex = ObjIndex And .invent.Object(inventorySlot).ElementalTags = e_ElementalTags.Normal Then
+                totalAmount = totalAmount + .invent.Object(inventorySlot).Amount
+            End If
+        Next inventorySlot
+    End With
+    If totalAmount > requiredAmount Then totalAmount = requiredAmount
+    GetObjectProgress = CInt(totalAmount)
+    Exit Function
+GetObjectProgress_Err:
+    Call TraceError(Err.Number, Err.Description, "Trabajo.GetObjectProgress", Erl)
+End Function
+
 Function QuitarObjetos(ByVal ItemIndex As Integer, ByVal cant As Long, ByVal UserIndex As Integer, Optional ByVal ElementalTags As Long = e_ElementalTags.Normal) As Boolean
     On Error GoTo QuitarObjetos_Err
     With UserList(UserIndex)

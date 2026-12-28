@@ -86,6 +86,12 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
             Exit Sub
         End If
     
+        'Comprobamos que siga en la facción y el hogar que pide la misión.
+        If Not MeetsQuestFactionAndHome(UserIndex, QuestIndex) Then
+            Call WriteLocaleMsg(UserIndex, MSG_QUEST_REQUIREMENTS_NOT_MET, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
+            Exit Sub
+        End If
+
         'Comprobamos que tenga los objetos.
         If .RequiredOBJs > 0 Then
             For i = 1 To .RequiredOBJs
@@ -158,6 +164,12 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
             End If
         End If
 
+        If Not HasRoomForQuestSpells(UserIndex, QuestList(QuestIndex)) Then
+            'Msg1317= No tenes espacio para mas hechizos.
+            Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_MAS_HECHIZOS_1317, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
+            Exit Sub
+        End If
+
         'A esta altura ya cumplio los objetivos, entonces se le entregan las recompensas.
         Call WriteChatOverHead(UserIndex, "QUESTFIN*" & QuestIndex, NpcList(NpcIndex).Char.charindex, vbYellow)
                 'Si la quest pedia objetos, se los saca al personaje.
@@ -223,7 +235,7 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
                     For j = 1 To MAXUSERHECHIZOS
                         If UserList(UserIndex).Stats.UserHechizos(j) = 0 Then Exit For
                     Next j
-                    If UserList(UserIndex).Stats.UserHechizos(j) <> 0 Then
+                    If j > MAXUSERHECHIZOS Then
                         'Msg1317= No tenes espacio para mas hechizos.
                         Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_MAS_HECHIZOS_1317, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
                     Else
@@ -433,6 +445,26 @@ Public Sub LoadQuests()
             .PermittedFactions = val(reader.GetValue("QUEST" & i, "PermittedFactions"))
             .GlobalQuestIndex = val(reader.GetValue("QUEST" & i, "GlobalQuestIndex"))
             .GlobalQuestThresholdNeeded = val(reader.GetValue("QUEST" & i, "GlobalQuestThresholdNeeded"))
+            'CARGAMOS REQUISITOS DEL PERSONAJE
+            .RequiredFactionRank = val(reader.GetValue("QUEST" & i, "RequiredFactionRank"))
+            .RequiredCurrentFactionScore = val(reader.GetValue("QUEST" & i, "RequiredCurrentFactionScore"))
+            .RequiredRiderLevel = val(reader.GetValue("QUEST" & i, "RequiredRiderLevel"))
+            .RequiredFishingPoints = val(reader.GetValue("QUEST" & i, "RequiredFishingPoints"))
+            .RequiredGender = val(reader.GetValue("QUEST" & i, "RequiredGender"))
+            .RequiredRacesCount = val(reader.GetValue("QUEST" & i, "RequiredRacesCount"))
+            If .RequiredRacesCount > 0 Then
+                ReDim .RequiredRace(1 To .RequiredRacesCount)
+                For j = 1 To .RequiredRacesCount
+                    .RequiredRace(j) = val(reader.GetValue("QUEST" & i, "RequiredRace" & j))
+                Next j
+            End If
+            .RequiredHomesCount = val(reader.GetValue("QUEST" & i, "RequiredHomesCount"))
+            If .RequiredHomesCount > 0 Then
+                ReDim .RequiredHome(1 To .RequiredHomesCount)
+                For j = 1 To .RequiredHomesCount
+                    .RequiredHome(j) = val(reader.GetValue("QUEST" & i, "RequiredHome" & j))
+                Next j
+            End If
             'CARGAMOS OBJETOS DE RECOMPENSA
             .RewardOBJs = val(reader.GetValue("QUEST" & i, "RewardOBJs"))
             If .RewardOBJs > 0 Then
@@ -694,44 +726,6 @@ Public Function CanUserAcceptQuest(ByVal UserIndex As Integer, ByVal NpcIndex As
         Exit Function
     End If
     
-    If tmpQuest.PermittedFactions > 0 Then
-        Select Case UserList(UserIndex).Faccion.Status
-            Case e_Facciones.Ciudadano
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.Citizen) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case e_Facciones.Armada
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.RoyalArmy) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case e_Facciones.consejo
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.RoyalCouncil) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case e_Facciones.Criminal
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.Criminal) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case e_Facciones.Caos
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.ChaosLegion) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case e_Facciones.concilio
-                If Not IsSet(tmpQuest.PermittedFactions, e_QuestPermittedFactions.ChaosCouncil) Then
-                    Call WriteLocaleMsg(UserIndex, MSG_MISSION_CLASS_NOT_AVAILABLE, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
-                    Exit Function
-                End If
-            Case Else
-                Call WriteLocaleMsg(UserIndex, MSG_HAY_ERROR_OBJETO_INFORMALE_ADMINISTRADOR, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
-                Exit Function
-        End Select
-    End If
-    
     If tmpQuest.Repetible = 0 Then
         If UserDoneQuest(UserIndex, QuestIndex) Then
             Call WriteLocaleMsg(UserIndex, MSG_QUEST_ALREADY_COMPLETED, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_EXP)
@@ -755,6 +749,10 @@ Public Function CanUserAcceptQuest(ByVal UserIndex As Integer, ByVal NpcIndex As
                 Exit Function
             End If
         End If
+    End If
+    If Not MeetsQuestFactionAndHome(UserIndex, QuestIndex) Or Not MeetsQuestCharacterRequirements(UserIndex, QuestIndex) Then
+        Call WriteLocaleMsg(UserIndex, MSG_QUEST_REQUIREMENTS_NOT_MET, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_INFOBOLD)
+        Exit Function
     End If
     CanUserAcceptQuest = True
     Exit Function
@@ -857,4 +855,190 @@ Private Function HasUserRequiredClassForQuest(ByVal UserIndex As Integer, ByRef 
 
 HasUserRequiredClassForQuest_Err:
     Call TraceError(Err.Number, Err.Description, "ModQuest.HasUserRequiredClassForQuest", Erl)
+End Function
+
+' A quest without a name in Quests.DAT was deleted, even if its number is still in range.
+Public Function QuestExists(ByVal QuestIndex As Integer) As Boolean
+    On Error GoTo QuestExists_Err
+    If Not IsQuestIndexValid(QuestIndex) Then Exit Function
+    QuestExists = LenB(QuestList(QuestIndex).nombre) > 0
+    Exit Function
+QuestExists_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.QuestExists", Erl)
+End Function
+
+' Slots holding a required spell count as free, because FinishQuest removes those spells first.
+Private Function HasRoomForQuestSpells(ByVal UserIndex As Integer, ByRef Quest As t_Quest) As Boolean
+    On Error GoTo HasRoomForQuestSpells_Err
+    Dim spellSlot     As Long
+    Dim spellPosition As Long
+    Dim freeSlots     As Long
+    Dim neededSlots   As Long
+    Dim previousSpell As Long
+    Dim isRepeated    As Boolean
+    If Quest.RewardSpellCount = 0 Then
+        HasRoomForQuestSpells = True
+        Exit Function
+    End If
+    For spellPosition = 1 To Quest.RewardSpellCount
+        ' Required spells are removed before the rewards are given, so they need a slot again.
+        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Or IsQuestRequiredSpell(Quest.RewardSpellList(spellPosition), Quest) Then
+            isRepeated = False
+            For previousSpell = 1 To spellPosition - 1
+                If Quest.RewardSpellList(previousSpell) = Quest.RewardSpellList(spellPosition) Then isRepeated = True
+            Next previousSpell
+            If Not isRepeated Then neededSlots = neededSlots + 1
+        End If
+    Next spellPosition
+    For spellSlot = 1 To MAXUSERHECHIZOS
+        If UserList(UserIndex).Stats.UserHechizos(spellSlot) = 0 Then
+            freeSlots = freeSlots + 1
+        Else
+            For spellPosition = 1 To Quest.RequiredSpellCount
+                If UserList(UserIndex).Stats.UserHechizos(spellSlot) = Quest.RequiredSpellList(spellPosition) Then
+                    freeSlots = freeSlots + 1
+                    Exit For
+                End If
+            Next spellPosition
+        End If
+    Next spellSlot
+    HasRoomForQuestSpells = freeSlots >= neededSlots
+    Exit Function
+HasRoomForQuestSpells_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.HasRoomForQuestSpells", Erl)
+End Function
+
+Private Function IsQuestRequiredSpell(ByVal spellId As Integer, ByRef Quest As t_Quest) As Boolean
+    On Error GoTo IsQuestRequiredSpell_Err
+    Dim spellPosition As Long
+    For spellPosition = 1 To Quest.RequiredSpellCount
+        If Quest.RequiredSpellList(spellPosition) = spellId Then
+            IsQuestRequiredSpell = True
+            Exit Function
+        End If
+    Next spellPosition
+    Exit Function
+IsQuestRequiredSpell_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.IsQuestRequiredSpell", Erl)
+End Function
+
+' Same rules as CanUserAcceptQuest, without sending messages. Used to show the quest state in the panels.
+Public Function MeetsQuestRequirements(ByVal UserIndex As Integer, ByVal QuestIndex As Integer) As Boolean
+    On Error GoTo MeetsQuestRequirements_Err
+    With QuestList(QuestIndex)
+        If .Trabajador And UserList(UserIndex).clase <> e_Class.Trabajador Then Exit Function
+        If UserList(UserIndex).Stats.ELV < .RequiredLevel Then Exit Function
+        If .LimitLevel > 0 And UserList(UserIndex).Stats.ELV > .LimitLevel Then Exit Function
+        If .RequiredSkill.SkillType > 0 Then
+            If UserList(UserIndex).Stats.UserSkills(.RequiredSkill.SkillType) < .RequiredSkill.RequiredValue Then Exit Function
+        End If
+        If Not HasUserRequiredClassForQuest(UserIndex, QuestList(QuestIndex)) Then Exit Function
+        If Not MeetsQuestFactionAndHome(UserIndex, QuestIndex) Then Exit Function
+        If Not MeetsQuestCharacterRequirements(UserIndex, QuestIndex) Then Exit Function
+        If .RequiredQuest > 0 Then
+            If Not UserDoneQuest(UserIndex, .RequiredQuest) Then Exit Function
+        End If
+        If .GlobalQuestIndex > 0 Then
+            If .GlobalQuestThresholdNeeded > 0 Then
+                ' Threshold prizes can be claimed even when the event is over.
+                If .GlobalQuestThresholdNeeded > GlobalQuestInfo(.GlobalQuestIndex).GatheringGlobalCounter Then Exit Function
+            Else
+                If Not GlobalQuestInfo(.GlobalQuestIndex).IsActive Then Exit Function
+                If IsAnyGlobalQuestBossAlive(.GlobalQuestIndex) Then Exit Function
+            End If
+        End If
+    End With
+    MeetsQuestRequirements = True
+    Exit Function
+MeetsQuestRequirements_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.MeetsQuestRequirements", Erl)
+End Function
+
+' Checked when the quest is accepted and again when it is delivered.
+Private Function MeetsQuestFactionAndHome(ByVal UserIndex As Integer, ByVal QuestIndex As Integer) As Boolean
+    On Error GoTo MeetsQuestFactionAndHome_Err
+    With QuestList(QuestIndex)
+        If .permittedFactions > 0 Then
+            If Not IsFactionPermitted(UserList(UserIndex).faccion.Status, .permittedFactions) Then Exit Function
+        End If
+        If .RequiredHomesCount > 0 Then
+            If Not IsIdInList(UserList(UserIndex).Hogar, .RequiredHome, .RequiredHomesCount) Then Exit Function
+        End If
+    End With
+    MeetsQuestFactionAndHome = True
+    Exit Function
+MeetsQuestFactionAndHome_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.MeetsQuestFactionAndHome", Erl)
+End Function
+
+' Checked only when the quest is accepted.
+Private Function MeetsQuestCharacterRequirements(ByVal UserIndex As Integer, ByVal QuestIndex As Integer) As Boolean
+    On Error GoTo MeetsQuestCharacterRequirements_Err
+    With QuestList(QuestIndex)
+        If .RequiredGender > 0 And UserList(UserIndex).genero <> .RequiredGender Then Exit Function
+        If .RequiredRacesCount > 0 Then
+            If Not IsIdInList(UserList(UserIndex).raza, .RequiredRace, .RequiredRacesCount) Then Exit Function
+        End If
+        If .RequiredFactionRank > 0 Then
+            If GetUserFactionRank(UserIndex) < .RequiredFactionRank Then Exit Function
+        End If
+        If .RequiredCurrentFactionScore > 0 And UserList(UserIndex).faccion.FactionScore < .RequiredCurrentFactionScore Then Exit Function
+        If UserList(UserIndex).Stats.JineteLevel < .RequiredRiderLevel Then Exit Function
+        If UserList(UserIndex).Stats.PuntosPesca < .RequiredFishingPoints Then Exit Function
+    End With
+    MeetsQuestCharacterRequirements = True
+    Exit Function
+MeetsQuestCharacterRequirements_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.MeetsQuestCharacterRequirements", Erl)
+End Function
+
+Private Function IsFactionPermitted(ByVal factionStatus As Long, ByVal permittedFactions As Integer) As Boolean
+    On Error GoTo IsFactionPermitted_Err
+    Select Case factionStatus
+        Case e_Facciones.Ciudadano
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.Citizen)
+        Case e_Facciones.Armada
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.RoyalArmy)
+        Case e_Facciones.consejo
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.RoyalCouncil)
+        Case e_Facciones.Criminal
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.Criminal)
+        Case e_Facciones.Caos
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.ChaosLegion)
+        Case e_Facciones.concilio
+            IsFactionPermitted = IsSet(permittedFactions, e_QuestPermittedFactions.ChaosCouncil)
+    End Select
+    Exit Function
+IsFactionPermitted_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.IsFactionPermitted", Erl)
+End Function
+
+' Rank inside the current faction. Citizens and criminals have no rank.
+Private Function GetUserFactionRank(ByVal UserIndex As Integer) As Long
+    On Error GoTo GetUserFactionRank_Err
+    With UserList(UserIndex).faccion
+        Select Case .Status
+            Case e_Facciones.Armada, e_Facciones.consejo
+                GetUserFactionRank = .RecompensasReal
+            Case e_Facciones.Caos, e_Facciones.concilio
+                GetUserFactionRank = .RecompensasCaos
+        End Select
+    End With
+    Exit Function
+GetUserFactionRank_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.GetUserFactionRank", Erl)
+End Function
+
+Private Function IsIdInList(ByVal searchedId As Long, ByRef idList() As Byte, ByVal idCount As Long) As Boolean
+    On Error GoTo IsIdInList_Err
+    Dim idPosition As Long
+    For idPosition = 1 To idCount
+        If idList(idPosition) = searchedId Then
+            IsIdInList = True
+            Exit Function
+        End If
+    Next idPosition
+    Exit Function
+IsIdInList_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.IsIdInList", Erl)
 End Function

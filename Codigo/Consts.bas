@@ -40,7 +40,7 @@ Public Const DEFAULT_NPC_RETREAT_DISTANCE_BUFFER    As Double = 0.75
 Public Const DEFAULT_NPC_ORBIT_STEP_DEGREES         As Double = 55
 Public Const DEFAULT_NPC_STRAFE_DURATION_MS         As Long = 900
 
-
+Public Const QUEST_PROGRESS_NPC_SEPARATOR As String = ":"
 
 'General consts
 Public Const MAX_INTEGER                            As Integer = 32767

@@ -2944,16 +2944,7 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
     'ID del paquete
     Call Writer.WriteInt16(ServerPacketID.eQuestDetails)
     Call Writer.WriteInt16(QuestIndex)
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredLevel)
-    Call Writer.WriteInt8(QuestList(QuestIndex).LimitLevel)
-    'Enviamos clases requeridas
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredClassesCount)
-    If QuestList(QuestIndex).RequiredClassesCount > 0 Then
-        For i = 1 To QuestList(QuestIndex).RequiredClassesCount
-            Call Writer.WriteInt8(QuestList(QuestIndex).RequiredClass(i))
-        Next i
-    End If
-    Call Writer.WriteInt16(QuestList(QuestIndex).RequiredQuest)
+    Call WriteQuestRequirements(QuestIndex)
     'Enviamos la cantidad de npcs requeridos
     Call Writer.WriteInt8(QuestList(QuestIndex).RequiredNPCs)
     If QuestList(QuestIndex).RequiredNPCs Then
@@ -2975,7 +2966,7 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             Call Writer.WriteInt16(QuestList(QuestIndex).RequiredOBJ(i).amount)
             Call Writer.WriteInt16(QuestList(QuestIndex).RequiredOBJ(i).ObjIndex)
             'escribe si tiene ese objeto en el inventario y que cantidad
-            Call Writer.WriteInt16(get_object_amount_from_inventory(UserIndex, QuestList(QuestIndex).RequiredOBJ(i).ObjIndex))
+            Call Writer.WriteInt16(GetObjectProgress(UserIndex, QuestList(QuestIndex).RequiredOBJ(i).ObjIndex, QuestList(QuestIndex).RequiredOBJ(i).Amount))
             ' Call Writer.WriteInt16(0)
         Next i
     End If
@@ -2991,8 +2982,7 @@ Public Sub WriteQuestDetails(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             End If
         Next i
     End If
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.SkillType)
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.RequiredValue)
+    Call WriteQuestTargetNpcs(QuestIndex)
     'Enviamos la recompensa de oro y experiencia.
     Call Writer.WriteInt32((QuestList(QuestIndex).RewardGLD * SvrConfig.GetValue("GoldMult")))
     Call Writer.WriteInt32((QuestList(QuestIndex).RewardEXP * SvrConfig.GetValue("ExpMult")))
@@ -3082,6 +3072,57 @@ ErrHandler:
     Erase safeClasses
 End Sub
 
+' Must match ReadQuestRequirements in the client.
+' No error handler on purpose: the caller must discard the whole packet.
+Private Sub WriteQuestRequirements(ByVal QuestIndex As Integer)
+    Dim safeClasses()    As Byte
+    Dim safeClassesCount As Byte
+    Dim listPosition     As Long
+    Call GetSafeRequiredClasses(QuestIndex, safeClasses, safeClassesCount)
+    With QuestList(QuestIndex)
+        Call Writer.WriteInt8(.RequiredLevel)
+        Call Writer.WriteInt8(.LimitLevel)
+        Call Writer.WriteInt8(safeClassesCount)
+        For listPosition = 1 To safeClassesCount
+            Call Writer.WriteInt8(safeClasses(listPosition))
+        Next listPosition
+        If .Trabajador Then
+            Call Writer.WriteInt8(1)
+        Else
+            Call Writer.WriteInt8(0)
+        End If
+        Call Writer.WriteInt16(.permittedFactions)
+        Call Writer.WriteInt16(.RequiredQuest)
+        Call Writer.WriteInt8(.RequiredSkill.SkillType)
+        Call Writer.WriteInt8(.RequiredSkill.RequiredValue)
+        Call Writer.WriteInt8(.RequiredFactionRank)
+        Call Writer.WriteInt32(.RequiredCurrentFactionScore)
+        Call Writer.WriteInt8(.RequiredRiderLevel)
+        Call Writer.WriteInt32(.RequiredFishingPoints)
+        Call Writer.WriteInt8(.RequiredGender)
+        Call Writer.WriteInt8(.RequiredRacesCount)
+        For listPosition = 1 To .RequiredRacesCount
+            Call Writer.WriteInt8(.RequiredRace(listPosition))
+        Next listPosition
+        Call Writer.WriteInt8(.RequiredHomesCount)
+        For listPosition = 1 To .RequiredHomesCount
+            Call Writer.WriteInt8(.RequiredHome(listPosition))
+        Next listPosition
+    End With
+End Sub
+
+' Must match ReadQuestTargetNpcs in the client.
+' No error handler on purpose: the caller must discard the whole packet.
+Private Sub WriteQuestTargetNpcs(ByVal QuestIndex As Integer)
+    Dim targetPosition As Long
+    With QuestList(QuestIndex)
+        Call Writer.WriteInt8(.RequiredTargetNPCs)
+        For targetPosition = 1 To .RequiredTargetNPCs
+            Call Writer.WriteInt16(.RequiredTargetNPC(targetPosition).NpcIndex)
+        Next targetPosition
+    End With
+End Sub
+
 Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As Integer)
     On Error GoTo WriteNpcQuestListSend_Err
 
@@ -3091,12 +3132,7 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
     Dim validQuestCount As Integer
     Dim validQuestIndexes() As Integer
 
-    Dim safeClasses() As Byte
-    Dim safeClassesCount As Byte
-    Dim safeCount As Byte
-
     Dim PuedeHacerla As Boolean
-    Dim globalQuestIndex As Integer
 
     If UserIndex < 1 Or UserIndex > LastUser Then Exit Sub
     If NpcIndex < 1 Then Exit Sub
@@ -3129,20 +3165,8 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
         QuestIndex = validQuestIndexes(j)
 
         Call Writer.WriteInt16(QuestIndex)
-        Call Writer.WriteInt8(QuestList(QuestIndex).RequiredLevel)
-        Call Writer.WriteInt16(QuestList(QuestIndex).RequiredQuest)
-
-        ' ===== Required Classes (FIXED) =====
-        Call GetSafeRequiredClasses(QuestIndex, safeClasses, safeClassesCount)
-
-        Call Writer.WriteInt8(safeClassesCount)
-        If safeClassesCount > 0 Then
-            For i = 1 To safeClassesCount
-                Call Writer.WriteInt8(safeClasses(i))
-            Next i
-        End If
-
-        Call Writer.WriteInt8(QuestList(QuestIndex).LimitLevel)
+        ' ===== Requirements =====
+        Call WriteQuestRequirements(QuestIndex)
 
         ' ===== Required NPC =====
         Call Writer.WriteInt8(QuestList(QuestIndex).RequiredNPCs)
@@ -3170,9 +3194,8 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
             Next i
         End If
 
-        ' ===== Required Skill =====
-        Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.SkillType)
-        Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.RequiredValue)
+        ' ===== Target NPCs =====
+        Call WriteQuestTargetNpcs(QuestIndex)
 
         ' ===== Rewards =====
         Call Writer.WriteInt32(QuestList(QuestIndex).RewardGLD * SvrConfig.GetValue("GoldMult"))
@@ -3203,40 +3226,7 @@ Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As I
             Call Writer.WriteInt8(2)
 
         Else
-            PuedeHacerla = True
-
-            If QuestList(QuestIndex).RequiredQuest > 0 Then
-                If Not UserDoneQuest(UserIndex, QuestList(QuestIndex).RequiredQuest) Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            If QuestList(QuestIndex).RequiredLevel > 0 Then
-                If UserList(UserIndex).Stats.ELV < QuestList(QuestIndex).RequiredLevel Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            If QuestList(QuestIndex).LimitLevel > 0 Then
-                If UserList(UserIndex).Stats.ELV > QuestList(QuestIndex).LimitLevel Then
-                    PuedeHacerla = False
-                End If
-            End If
-
-            globalQuestIndex = QuestList(QuestIndex).globalQuestIndex
-            If globalQuestIndex > 0 Then
-                If Not GlobalQuestInfo(globalQuestIndex).IsActive Then
-                    PuedeHacerla = False
-                End If
-
-                If IsAnyGlobalQuestBossAlive(globalQuestIndex) Then
-                    PuedeHacerla = False
-                End If
-
-                If QuestList(QuestIndex).GlobalQuestThresholdNeeded > GlobalQuestInfo(globalQuestIndex).GatheringGlobalCounter Then
-                    PuedeHacerla = False
-                End If
-            End If
+            PuedeHacerla = MeetsQuestRequirements(UserIndex, QuestIndex)
 
             If PuedeHacerla Then
                 Call Writer.WriteInt8(0)
@@ -4627,8 +4617,7 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
     Dim i As Integer
     Call Writer.WriteInt16(ServerPacketID.eObjQuestListSend)
     Call Writer.WriteInt16(QuestIndex) 'Escribimos primero cuantas quest tiene el NPC
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredLevel)
-    Call Writer.WriteInt16(QuestList(QuestIndex).RequiredQuest)
+    Call WriteQuestRequirements(QuestIndex)
     'Enviamos la cantidad de npcs requeridos
     Call Writer.WriteInt8(QuestList(QuestIndex).RequiredNPCs)
     If QuestList(QuestIndex).RequiredNPCs Then
@@ -4653,8 +4642,7 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             Call Writer.WriteInt16(QuestList(QuestIndex).RequiredSpellList(i))
         Next i
     End If
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.SkillType)
-    Call Writer.WriteInt8(QuestList(QuestIndex).RequiredSkill.RequiredValue)
+    Call WriteQuestTargetNpcs(QuestIndex)
     'Enviamos la recompensa de oro y experiencia.
     Call Writer.WriteInt32(QuestList(QuestIndex).RewardGLD * SvrConfig.GetValue("GoldMult"))
     Call Writer.WriteInt32(QuestList(QuestIndex).RewardEXP * SvrConfig.GetValue("ExpMult"))
@@ -4680,15 +4668,7 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
         If UserDoneQuest(UserIndex, QuestIndex) Then
             Call Writer.WriteInt8(2)
         Else
-            PuedeHacerla = True
-            If QuestList(QuestIndex).RequiredQuest > 0 Then
-                If Not UserDoneQuest(UserIndex, QuestList(QuestIndex).RequiredQuest) Then
-                    PuedeHacerla = False
-                End If
-            End If
-            If UserList(UserIndex).Stats.ELV < QuestList(QuestIndex).RequiredLevel Then
-                PuedeHacerla = False
-            End If
+            PuedeHacerla = MeetsQuestRequirements(UserIndex, QuestIndex)
             If PuedeHacerla Then
                 Call Writer.WriteInt8(0)
             Else
@@ -4696,6 +4676,10 @@ Public Sub WriteObjQuestSend(ByVal UserIndex As Integer, ByVal QuestIndex As Int
             End If
         End If
     End If
+    Call Writer.WriteInt8(QuestList(QuestIndex).RewardSpellCount)
+    For i = 1 To QuestList(QuestIndex).RewardSpellCount
+        Call Writer.WriteInt16(QuestList(QuestIndex).RewardSpellList(i))
+    Next i
     UserList(UserIndex).flags.QuestNumber = QuestIndex
     UserList(UserIndex).flags.QuestItemSlot = Slot
     UserList(UserIndex).flags.QuestOpenByObj = True
