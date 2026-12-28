@@ -1343,6 +1343,12 @@ Public Function HaveQuestsChanged(ByVal UserIndex As Integer) As Boolean
     Dim required As Integer
     With UserList(UserIndex)
         For i = 1 To MAXUSERQUESTS
+            ' Slots normalized on load match the snapshot, but still have to be saved.
+            If .QuestStats.Quests(i).Dirty Then
+                HaveQuestsChanged = True
+                Exit Function
+            End If
+
             If .QuestStats.Quests(i).QuestIndex <> .Persist.LastQuests(i).QuestIndex Then
                 HaveQuestsChanged = True
                 Exit Function
