@@ -874,12 +874,20 @@ Private Function HasRoomForQuestSpells(ByVal UserIndex As Integer, ByRef Quest A
     Dim spellPosition As Long
     Dim freeSlots     As Long
     Dim neededSlots   As Long
+    Dim previousSpell As Long
+    Dim isRepeated    As Boolean
     If Quest.RewardSpellCount = 0 Then
         HasRoomForQuestSpells = True
         Exit Function
     End If
     For spellPosition = 1 To Quest.RewardSpellCount
-        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Then neededSlots = neededSlots + 1
+        If Not TieneHechizo(Quest.RewardSpellList(spellPosition), UserIndex) Then
+            isRepeated = False
+            For previousSpell = 1 To spellPosition - 1
+                If Quest.RewardSpellList(previousSpell) = Quest.RewardSpellList(spellPosition) Then isRepeated = True
+            Next previousSpell
+            If Not isRepeated Then neededSlots = neededSlots + 1
+        End If
     Next spellPosition
     For spellSlot = 1 To MAXUSERHECHIZOS
         If UserList(UserIndex).Stats.UserHechizos(spellSlot) = 0 Then
