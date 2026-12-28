@@ -603,18 +603,16 @@ Dim tStr                        As String
         Dim slotBarco   As Integer
         Dim itemBuscado As Integer
         trigger = MapData(.pos.x, .pos.y, .pos.Map).trigger
-        If trigger = e_Trigger.DETALLEAGUA Then 'Esta en zona de caucho obj 199, 200
-            If .raza = e_Raza.Enano Or .raza = e_Raza.Gnomo Then
-                itemBuscado = iObjTrajeBajoNw
-            Else
-                itemBuscado = iObjTrajeAltoNw
-            End If
+        If IsWaterSuit(.invent.EquippedShipObjIndex) Then
+            ' Se desconectó con el traje puesto: lo conserva
+        ElseIf trigger = e_Trigger.DETALLEAGUA Then 'Esta en zona de caucho obj 199, 200
+            itemBuscado = iObjTrajeAltoNw
             slotBarco = GetSlotInInventory(UserIndex, itemBuscado)
             If slotBarco > -1 Then
                 .invent.EquippedShipObjIndex = itemBuscado
                 .invent.EquippedShipSlot = slotBarco
             End If
-        ElseIf trigger = e_Trigger.VALIDONADO Or trigger = e_Trigger.NADOCOMBINADO Then  'Esta en zona de nado comun obj 197
+        ElseIf trigger = e_Trigger.VALIDONADO Or trigger = e_Trigger.NADOCOMBINADO Or trigger = e_Trigger.NADOBAJOTECHO Then  'Esta en zona de nado comun obj 197
             itemBuscado = iObjTraje
             slotBarco = GetSlotInInventory(UserIndex, itemBuscado)
             If slotBarco > -1 Then

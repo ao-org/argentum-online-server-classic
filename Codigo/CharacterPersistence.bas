@@ -318,6 +318,7 @@ Public Function LoadCharacterFromDB(ByVal UserIndex As Integer, Optional ByRef f
             If LenB(failureReason) Then failureReason = "CHAR_INVALID|" & failureReason
             Exit Function
         End If
+        Call RestoreSavedWaterSuit(UserIndex)
         Call LoadSkinsInventory(UserIndex)
         Call RegisterUserName(.Id, .name)
         Call Execute("update account set last_ip = ? where id = ?", .ConnectionDetails.IP, .AccountID)
