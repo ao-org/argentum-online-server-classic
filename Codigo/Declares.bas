@@ -2149,6 +2149,7 @@ Public Enum e_CharValue
     eDontBlockTile = 1
     eSummonLifetime = 2
     eZoneBonus = 3
+    eZoneBonusMap = 4
 End Enum
 
 ' Bonus de zona: exp y oro viajan en un Long (exp * factor + oro). Igual en el cliente

@@ -172,6 +172,7 @@ Public Sub NotifyActiveZonesOnLogin(ByVal UserIndex As Integer)
     If Not m_Enabled Then Exit Sub
     For slotIndex = 1 To m_SlotCount
         If m_Slots(slotIndex).zoneIndex > 0 Then
+            Call SendZoneMapMarkers(UserIndex, m_Slots(slotIndex).zoneIndex)
             Call WriteLocaleMsg(UserIndex, GetRewardMessageId(slotIndex, MSG_BONUS_ZONE_REMINDER, MSG_BONUS_ZONE_REMINDER_EXP, MSG_BONUS_ZONE_REMINDER_GOLD), e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_BONUS_ZONE, BuildZoneInfo(slotIndex))
         End If
     Next slotIndex
@@ -200,10 +201,32 @@ Private Sub BroadcastZoneBonusState(ByVal zoneIndex As Integer)
     For mapPosition = 1 To m_Zones(zoneIndex).MapCount
         MapNumber = m_Zones(zoneIndex).maps(mapPosition)
         Call SendData(SendTarget.ToMap, MapNumber, PrepareUpdateCharValue(0, e_CharValue.eZoneBonus, GetPackedZoneBonus(MapNumber)))
+        Call SendData(SendTarget.ToAll, 0, PrepareUpdateCharValue(0, e_CharValue.eZoneBonusMap, GetMapMarkerValue(mapNumber)))
     Next mapPosition
     Exit Sub
 BroadcastZoneBonusState_Err:
     Call TraceError(Err.Number, Err.Description, "modBonusZones.BroadcastZoneBonusState", Erl)
+End Sub
+
+' Marca para el mapa del mundo: numero positivo si tiene bonus, negativo si ya no
+Private Function GetMapMarkerValue(ByVal mapNumber As Integer) As Long
+    On Error GoTo GetMapMarkerValue_Err
+    GetMapMarkerValue = -CLng(mapNumber)
+    If GetPackedZoneBonus(mapNumber) > 0 Then GetMapMarkerValue = mapNumber
+    Exit Function
+GetMapMarkerValue_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.GetMapMarkerValue", Erl)
+End Function
+
+Private Sub SendZoneMapMarkers(ByVal UserIndex As Integer, ByVal zoneIndex As Integer)
+    On Error GoTo SendZoneMapMarkers_Err
+    Dim mapPosition As Integer
+    For mapPosition = 1 To m_Zones(zoneIndex).MapCount
+        Call SendData(SendTarget.ToIndex, UserIndex, PrepareUpdateCharValue(0, e_CharValue.eZoneBonusMap, GetMapMarkerValue(m_Zones(zoneIndex).maps(mapPosition))))
+    Next mapPosition
+    Exit Sub
+SendZoneMapMarkers_Err:
+    Call TraceError(Err.Number, Err.Description, "modBonusZones.SendZoneMapMarkers", Erl)
 End Sub
 
 ' Redondea el bonus hacia arriba, para que un NPC con poco oro sume al menos 1 moneda
