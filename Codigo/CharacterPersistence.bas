@@ -516,6 +516,8 @@ Private Sub SetupUserQuests(ByRef User As t_User)
     Dim RS              As ADODB.Recordset
     Dim questSlot       As Long
     Dim savedQuestIndex As Integer
+    Dim savedNpcs       As String
+    Dim savedTargetNpcs As String
     For questSlot = 1 To MAXUSERQUESTS
         User.QuestStats.Quests(questSlot).questIndex = 0
         User.QuestStats.Quests(questSlot).Dirty = False ' Loaded state starts clean.
@@ -527,9 +529,13 @@ Private Sub SetupUserQuests(ByRef User As t_User)
         savedQuestIndex = val(RS!quest_id & vbNullString)
         If questSlot >= 1 And questSlot <= MAXUSERQUESTS And savedQuestIndex > 0 Then
             If QuestExists(savedQuestIndex) Then
+                savedNpcs = RS!NPCs & vbNullString
+                savedTargetNpcs = RS!NPCsTarget & vbNullString
                 With User.QuestStats.Quests(questSlot)
-                    Call LoadQuestProgress(RS!NPCs & vbNullString, QuestList(savedQuestIndex).requiredNpcs, .NPCsKilled)
-                    Call LoadQuestProgress(RS!NPCsTarget & vbNullString, QuestList(savedQuestIndex).RequiredTargetNPCs, .NPCsTarget)
+                    Call LoadQuestProgress(savedNpcs, savedQuestIndex, False, .NPCsKilled)
+                    Call LoadQuestProgress(savedTargetNpcs, savedQuestIndex, True, .NPCsTarget)
+                    ' Progress saved without NPC numbers is rewritten on the next save.
+                    If IsLegacyQuestProgress(savedNpcs) Or IsLegacyQuestProgress(savedTargetNpcs) Then .Dirty = True
                     ' Assigned last: the slot stays empty if its progress could not be loaded.
                     .questIndex = savedQuestIndex
                 End With
@@ -547,22 +553,70 @@ SetupUserQuests_Err:
     Call TraceError(Err.Number, Err.Description, "CharacterPersistence.SetupUserQuests", Erl)
 End Sub
 
-' Sizes the progress array from the current quest definition and copies the saved values that still apply.
-Private Sub LoadQuestProgress(ByVal savedProgress As String, ByVal requiredCount As Long, ByRef progress() As Integer)
+' Sizes the progress array from the current quest definition and copies the saved amount of each NPC still required.
+' Saved format: amount:npc-amount:npc. Rows saved before that format only have amounts and are read by position.
+Private Sub LoadQuestProgress(ByVal savedProgress As String, ByVal savedQuestIndex As Integer, ByVal isTargetNpc As Boolean, ByRef progress() As Integer)
     On Error GoTo LoadQuestProgress_Err
-    Dim savedAmounts() As String
-    Dim progressIndex  As Long
+    Dim savedEntries()   As String
+    Dim entryFields()    As String
+    Dim requiredCount    As Long
+    Dim progressIndex    As Long
+    Dim entryIndex       As Long
+    Dim requiredNpcIndex As Integer
+    If isTargetNpc Then
+        requiredCount = QuestList(savedQuestIndex).RequiredTargetNPCs
+    Else
+        requiredCount = QuestList(savedQuestIndex).requiredNpcs
+    End If
     If requiredCount <= 0 Then Exit Sub
     ReDim progress(1 To requiredCount)
-    savedAmounts = Split(savedProgress, "-")
+    savedEntries = Split(savedProgress, "-")
+    If IsLegacyQuestProgress(savedProgress) Then
+        For progressIndex = 1 To requiredCount
+            If progressIndex - 1 > UBound(savedEntries) Then Exit For
+            progress(progressIndex) = val(savedEntries(progressIndex - 1))
+        Next progressIndex
+        Exit Sub
+    End If
     For progressIndex = 1 To requiredCount
-        If progressIndex - 1 > UBound(savedAmounts) Then Exit For
-        progress(progressIndex) = val(savedAmounts(progressIndex - 1))
+        requiredNpcIndex = GetQuestNpcIndex(savedQuestIndex, progressIndex, isTargetNpc)
+        For entryIndex = 0 To UBound(savedEntries)
+            entryFields = Split(savedEntries(entryIndex), QUEST_PROGRESS_NPC_SEPARATOR)
+            If UBound(entryFields) = 1 Then
+                If val(entryFields(1)) = requiredNpcIndex Then
+                    progress(progressIndex) = val(entryFields(0))
+                    ' Each saved entry is used once, in case the quest lists the same NPC twice.
+                    savedEntries(entryIndex) = vbNullString
+                    Exit For
+                End If
+            End If
+        Next entryIndex
     Next progressIndex
     Exit Sub
 LoadQuestProgress_Err:
     Call TraceError(Err.Number, Err.Description, "CharacterPersistence.LoadQuestProgress", Erl)
 End Sub
+
+Private Function IsLegacyQuestProgress(ByVal savedProgress As String) As Boolean
+    On Error GoTo IsLegacyQuestProgress_Err
+    If LenB(savedProgress) = 0 Then Exit Function
+    IsLegacyQuestProgress = InStr(savedProgress, QUEST_PROGRESS_NPC_SEPARATOR) = 0
+    Exit Function
+IsLegacyQuestProgress_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.IsLegacyQuestProgress", Erl)
+End Function
+
+Private Function GetQuestNpcIndex(ByVal savedQuestIndex As Integer, ByVal npcPosition As Long, ByVal isTargetNpc As Boolean) As Integer
+    On Error GoTo GetQuestNpcIndex_Err
+    If isTargetNpc Then
+        GetQuestNpcIndex = QuestList(savedQuestIndex).RequiredTargetNPC(npcPosition).NpcIndex
+    Else
+        GetQuestNpcIndex = QuestList(savedQuestIndex).RequiredNPC(npcPosition).NpcIndex
+    End If
+    Exit Function
+GetQuestNpcIndex_Err:
+    Call TraceError(Err.Number, Err.Description, "CharacterPersistence.GetQuestNpcIndex", Erl)
+End Function
 
 Private Sub SetupUserQuestsDone(ByRef User As t_User)
     Dim RS    As ADODB.Recordset
@@ -1054,7 +1108,8 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
             Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredNPCs
             If Tmp Then
                 For LoopK = 1 To Tmp
-                    SqlBuilder.Append CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsKilled(LoopK))
+                    Call SqlBuilder.Append(CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsKilled(LoopK)))
+                    Call SqlBuilder.Append(QUEST_PROGRESS_NPC_SEPARATOR & CStr(GetQuestNpcIndex(User.QuestStats.Quests(QuestSlotToSave).questIndex, LoopK, False)))
                     If LoopK < Tmp Then
                         SqlBuilder.Append "-"
                     End If
@@ -1063,7 +1118,8 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
             SqlBuilder.Append "', '"
             Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredTargetNPCs
             For LoopK = 1 To Tmp
-                SqlBuilder.Append CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsTarget(LoopK))
+                Call SqlBuilder.Append(CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsTarget(LoopK)))
+                Call SqlBuilder.Append(QUEST_PROGRESS_NPC_SEPARATOR & CStr(GetQuestNpcIndex(User.QuestStats.Quests(QuestSlotToSave).questIndex, LoopK, True)))
                 If LoopK < Tmp Then
                     SqlBuilder.Append "-"
                 End If
