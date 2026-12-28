@@ -1187,6 +1187,37 @@ JerarquiaPuedeUsarItem_Err:
     Call TraceError(Err.Number, Err.Description, "InvUsuario.JerarquiaPuedeUsarItem", Erl)
 End Function
 
+Public Function IsWaterSuit(ByVal ObjIndex As Integer) As Boolean
+    On Error GoTo IsWaterSuit_Err
+    IsWaterSuit = (ObjIndex = iObjTraje Or ObjIndex = iObjTrajeAltoNw)
+    Exit Function
+IsWaterSuit_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.IsWaterSuit", Erl)
+End Function
+
+' El traje puesto no se guarda como equipado: se reconoce por el cuerpo guardado del personaje
+Public Sub RestoreSavedWaterSuit(ByVal UserIndex As Integer)
+    On Error GoTo RestoreSavedWaterSuit_Err
+    Dim inventorySlot As Integer
+    Dim suitObjIndex  As Integer
+    With UserList(UserIndex)
+        If .flags.Navegando = 0 Then Exit Sub
+        For inventorySlot = 1 To UBound(.invent.Object)
+            suitObjIndex = .invent.Object(inventorySlot).ObjIndex
+            If IsWaterSuit(suitObjIndex) Then
+                If ObjData(suitObjIndex).Ropaje = .OrigChar.body Then
+                    .invent.EquippedShipObjIndex = suitObjIndex
+                    .invent.EquippedShipSlot = inventorySlot
+                    Exit Sub
+                End If
+            End If
+        Next inventorySlot
+    End With
+    Exit Sub
+RestoreSavedWaterSuit_Err:
+    Call TraceError(Err.Number, Err.Description, "InvUsuario.RestoreSavedWaterSuit", Erl)
+End Sub
+
 'Equipa barco y hace el cambio de ropaje correspondiente
 Sub EquiparBarco(ByVal UserIndex As Integer)
     On Error GoTo EquiparBarco_Err
@@ -1249,7 +1280,7 @@ Sub EquiparBarco(ByVal UserIndex As Integer)
         .Char.ShieldAnim = NingunEscudo
         .Char.WeaponAnim = NingunArma
         
-        If .Invent_Skins.ObjIndexBoatEquipped > 0 Then
+        If .Invent_Skins.ObjIndexBoatEquipped > 0 And Not IsWaterSuit(.invent.EquippedShipObjIndex) Then
             Call SkinEquip(UserIndex, .Invent_Skins.SlotBoatEquipped, .Invent_Skins.ObjIndexBoatEquipped)
         End If
         
@@ -3447,7 +3478,7 @@ Public Sub UpdateCharWithEquipedItems(ByVal UserIndex As Integer)
         
         If .flags.Navegando > 0 Then
             Call EquiparBarco(UserIndex)
-            .Char.CascoAnim = 0
+            If .flags.Muerto = 1 Or Not IsWaterSuit(.invent.EquippedShipObjIndex) Then .Char.CascoAnim = 0
             .Char.CartAnim = 0
             .Char.ShieldAnim = 0
             .Char.WeaponAnim = 0
@@ -3869,7 +3900,7 @@ Dim eSkinType                   As e_OBJType
                     Else
                         .OrigChar.body = obj.Ropaje
                     End If
-                Else
+                ElseIf Not IsWaterSuit(.invent.EquippedShipObjIndex) Then
                     .OrigChar.body = .Char.body
                     .Char.body = ObtenerRopaje(UserIndex, obj)
                     bNeedChangeUserChar = True
