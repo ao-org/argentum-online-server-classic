@@ -10,6 +10,8 @@ Private Const UNDERWORLD_PORTAL_OBJ_IDX As Integer = 6357
 Private Const UNDERWORLD_CENTER_MAP_NUMBER As Integer = 127
 Private Const UNDERWORLD_MS_PER_MINUTE As Long = 60000
 Private Const UNDERWORLD_PORTAL_EXIT_OFFSET_Y As Integer = 4
+Private Const UNDERWORLD_NO_CLOSING_MINUTES As Long = 2147483647
+
 ' Estado del ciclo
 Private m_IsUnderworldOpen   As Boolean
 Private m_PhaseStartTick     As Long
@@ -226,6 +228,22 @@ End Function
 
 Public Function IsUnderworldOpen() As Boolean
     IsUnderworldOpen = m_IsUnderworldOpen
+End Function
+
+' Minutos hasta el cierre: 0 si esta cerrado, UNDERWORLD_NO_CLOSING_MINUTES si queda siempre abierto
+Public Function GetUnderworldOpenMinutesLeft() As Long
+    On Error GoTo GetUnderworldOpenMinutesLeft_Err
+    Dim remainingMs As Double
+    If Not IsUnderworldInitialized Or Not m_IsUnderworldOpen Then Exit Function
+    If Not m_IsRandomCycleMode Then
+        GetUnderworldOpenMinutesLeft = UNDERWORLD_NO_CLOSING_MINUTES
+        Exit Function
+    End If
+    remainingMs = m_PhaseDurationMs - TicksElapsed(m_PhaseStartTick, GetTickCountRaw())
+    If remainingMs > 0 Then GetUnderworldOpenMinutesLeft = Int(remainingMs / UNDERWORLD_MS_PER_MINUTE)
+    Exit Function
+GetUnderworldOpenMinutesLeft_Err:
+    Call TraceError(Err.Number, Err.Description, "ModUnderworld.GetUnderworldOpenMinutesLeft", Erl)
 End Function
 
 Public Sub LoadUnderworldModule()

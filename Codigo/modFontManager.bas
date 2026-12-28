@@ -69,6 +69,9 @@ Public Sub InitFontTypeColors()
     With FontTypeColors(e_FontTypeNames.FONTTYPE_CONSEJOCAOS)
         .r = 160: .g = 15: .b = 0
     End With
+    With FontTypeColors(e_FontTypeNames.FONTTYPE_BONUS_ZONE)
+        .r = 255: .g = 110: .b = 200
+    End With
     Exit Sub
 InitFontTypeColors_Err:
     Call TraceError(Err.Number, Err.Description, "modFontManager.InitFontTypeColors", Erl)

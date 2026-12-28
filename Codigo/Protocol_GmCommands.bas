@@ -3847,6 +3847,7 @@ Public Sub HandleCreateEvent(ByVal UserIndex As Integer)
                 Call IniciarEvento(TipoEvento.Invasion, 2)
                 Call LogGM(GetUserRealName(UserIndex), "Forzó el evento Invasión en Carcel.")
             Case Else
+                If HandleBonusZoneCommand(UserIndex, UCase$(Trim$(Name))) Then Exit Sub
                 Call WriteLocaleMsg(UserIndex, MSG_NO_EXISTE_EVENTO, e_TextChannel.TEXTCHANNEL_EVENT, e_FontTypeNames.FONTTYPE_New_Eventos, name) 'Msg1616=No existe el evento "¬1".
         End Select
     End With
