@@ -1982,14 +1982,14 @@ Private Sub CalcularDarExpGrupal(ByVal UserIndex As Integer, ByVal NpcIndex As I
                                 End If
                                 If UserList(Index).Stats.Exp > MAXEXP Then UserList(Index).Stats.Exp = MAXEXP
                                 If UserList(Index).ChatCombate = 1 Then
-                                    Call WriteLocaleMsg(Index, MSG_EL_GRUPO_HA_GANADO_PUNTOS_DE_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT, ExpUser)
+                                    Call WriteLocaleMsg(Index, MSG_EL_GRUPO_HA_GANADO_PUNTOS_DE_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_EXP, ExpUser)
                                 End If
                                 Call WriteUpdateExp(Index)
                                 Call CheckUserLevel(Index)
                             End If
                         Else
                             If UserList(Index).ChatCombate = 1 Then
-                                Call WriteLocaleMsg(Index, MSG_ADVERTENCIA_TU_GRUPO_ESTA_DEMASIADO_LEJOS_NO_HAS_GANADO_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_FIGHT)
+                                Call WriteLocaleMsg(Index, MSG_ADVERTENCIA_TU_GRUPO_ESTA_DEMASIADO_LEJOS_NO_HAS_GANADO_EXPERIENCIA, e_TextChannel.TEXTCHANNEL_COMBAT, e_FontTypeNames.FONTTYPE_New_GRUPO)
                             End If
                         End If
                     Else
