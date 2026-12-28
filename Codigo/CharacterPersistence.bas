@@ -29,6 +29,7 @@ Option Explicit
 Option Base 0
 
 Private Const SAVE_CHARACTER_TIME_LIMIT_MS As Long = 50
+Private Const QUEST_SAVE_MAX_PARAMS As Long = 5
 
 Private Function db_load_house_key(ByRef User As t_User) As Boolean
     db_load_house_key = False
@@ -619,6 +620,36 @@ GetQuestNpcIndex_Err:
     Call TraceError(Err.Number, Err.Description, "CharacterPersistence.GetQuestNpcIndex", Erl)
 End Function
 
+' Saved format: amount:npc-amount:npc. Must match LoadQuestProgress.
+' No error handler on purpose: an error must stop the save instead of storing empty progress.
+Private Function SerializeQuestProgress(ByVal savedQuestIndex As Integer, ByVal isTargetNpc As Boolean, ByRef progress() As Integer) As String
+    Dim requiredCount  As Long
+    Dim progressIndex  As Long
+    Dim serializedText As String
+    If isTargetNpc Then
+        requiredCount = QuestList(savedQuestIndex).RequiredTargetNPCs
+    Else
+        requiredCount = QuestList(savedQuestIndex).requiredNpcs
+    End If
+    For progressIndex = 1 To requiredCount
+        If progressIndex > 1 Then serializedText = serializedText & "-"
+        serializedText = serializedText & progress(progressIndex) & QUEST_PROGRESS_NPC_SEPARATOR & GetQuestNpcIndex(savedQuestIndex, progressIndex, isTargetNpc)
+    Next progressIndex
+    SerializeQuestProgress = serializedText
+End Function
+
+' Empty progress is written as a constant, because CreateParameter would create a zero-size parameter.
+' No error handler on purpose: an error must stop the save.
+Private Sub AppendQuestProgressValue(ByVal savedProgress As String, ByRef SqlBuilder As cStringBuilder, ByRef Params() As Variant, ByRef ParamC As Long)
+    If LenB(savedProgress) = 0 Then
+        Call SqlBuilder.Append("''")
+        Exit Sub
+    End If
+    Call SqlBuilder.Append("?")
+    Params(ParamC) = savedProgress
+    ParamC = ParamC + 1
+End Sub
+
 Private Sub SetupUserQuestsDone(ByRef User As t_User)
     Dim RS    As ADODB.Recordset
     Dim LoopC As Long
@@ -1067,6 +1098,8 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
     Dim DirtyQuestSaveSlots() As Integer
     Dim DirtyQuestDeleteSlots() As Integer
     Dim QuestSlotToSave As Integer
+    Dim Params() As Variant
+    Dim ParamC As Long
 
     ' Split dirty quest slots into two groups:
     '   1) Active slots (QuestIndex > 0) that must be upserted.
@@ -1098,58 +1131,51 @@ Private Sub SaveCharacterQuestsDB(ByRef User As t_User, ByRef QueryBreakdown As 
     ' Persist only dirty active quest slots, keeping existing dash-separated
     ' serialization for NPC kill and target progress columns.
     If DirtyQuestSlotsSaved > 0 Then
-        SqlBuilder.Append "REPLACE INTO quest (user_id, number, quest_id, npcs, npcstarget) VALUES "
+                ReDim Params(DirtyQuestSlotsSaved * QUEST_SAVE_MAX_PARAMS - 1)
+        ParamC = 0
+        Call SqlBuilder.Append("REPLACE INTO quest (user_id, number, quest_id, npcs, npcstarget) VALUES ")
         For LoopC = 1 To DirtyQuestSlotsSaved
             QuestSlotToSave = DirtyQuestSaveSlots(LoopC)
-
-            SqlBuilder.Append "("
-            SqlBuilder.Append User.Id & ", "
-            SqlBuilder.Append QuestSlotToSave & ", "
-            SqlBuilder.Append User.QuestStats.Quests(QuestSlotToSave).QuestIndex & ", '"
-            Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredNPCs
-            If Tmp Then
-                For LoopK = 1 To Tmp
-                    Call SqlBuilder.Append(CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsKilled(LoopK)))
-                    Call SqlBuilder.Append(QUEST_PROGRESS_NPC_SEPARATOR & CStr(GetQuestNpcIndex(User.QuestStats.Quests(QuestSlotToSave).questIndex, LoopK, False)))
-                    If LoopK < Tmp Then
-                        SqlBuilder.Append "-"
-                    End If
-                Next LoopK
-            End If
-            SqlBuilder.Append "', '"
-            Tmp = QuestList(User.QuestStats.Quests(QuestSlotToSave).QuestIndex).RequiredTargetNPCs
-            For LoopK = 1 To Tmp
-                Call SqlBuilder.Append(CStr(User.QuestStats.Quests(QuestSlotToSave).NPCsTarget(LoopK)))
-                Call SqlBuilder.Append(QUEST_PROGRESS_NPC_SEPARATOR & CStr(GetQuestNpcIndex(User.QuestStats.Quests(QuestSlotToSave).questIndex, LoopK, True)))
-                If LoopK < Tmp Then
-                    SqlBuilder.Append "-"
-                End If
-            Next LoopK
-            SqlBuilder.Append "')"
+            With User.QuestStats.Quests(QuestSlotToSave)
+                Call SqlBuilder.Append("(?, ?, ?, ")
+                Params(ParamC) = User.Id
+                Params(ParamC + 1) = QuestSlotToSave
+                Params(ParamC + 2) = .questIndex
+                ParamC = ParamC + 3
+                Call AppendQuestProgressValue(SerializeQuestProgress(.questIndex, False, .NPCsKilled), SqlBuilder, Params, ParamC)
+                Call SqlBuilder.Append(", ")
+                Call AppendQuestProgressValue(SerializeQuestProgress(.questIndex, True, .NPCsTarget), SqlBuilder, Params, ParamC)
+                Call SqlBuilder.Append(")")
+            End With
             If LoopC < DirtyQuestSlotsSaved Then
-                SqlBuilder.Append ", "
+                Call SqlBuilder.Append(", ")
             End If
         Next LoopC
+        ' Empty progress does not use a parameter, so the array may have unused positions.
+        ReDim Preserve Params(ParamC - 1)
 
         QueryTimer = GetTickCountRaw()
-        Call Execute(SqlBuilder.ToString())
+        Call Execute(SqlBuilder.ToString(), Params)
         Call AppendQueryDuration(QueryBreakdown, "replace dirty quests", QueryTimer)
         Call SqlBuilder.Clear
     End If
 
     ' Remove dirty slots that were reset/abandoned and no longer have a quest.
     If DirtyQuestSlotsDeleted > 0 Then
-        SqlBuilder.Append "DELETE FROM quest WHERE user_id = " & User.Id & " AND number IN ("
+                ReDim Params(DirtyQuestSlotsDeleted)
+        Params(0) = User.Id
+        Call SqlBuilder.Append("DELETE FROM quest WHERE user_id = ? AND number IN (")
         For LoopC = 1 To DirtyQuestSlotsDeleted
-            SqlBuilder.Append CStr(DirtyQuestDeleteSlots(LoopC))
+            Call SqlBuilder.Append("?")
+            Params(LoopC) = DirtyQuestDeleteSlots(LoopC)
             If LoopC < DirtyQuestSlotsDeleted Then
-                SqlBuilder.Append ", "
+                Call SqlBuilder.Append(", ")
             End If
         Next LoopC
-        SqlBuilder.Append ")"
+        Call SqlBuilder.Append(")")
 
         QueryTimer = GetTickCountRaw()
-        Call Execute(SqlBuilder.ToString())
+        Call Execute(SqlBuilder.ToString(), Params)
         Call AppendQueryDuration(QueryBreakdown, "delete dirty quests", QueryTimer)
         Call SqlBuilder.Clear
     End If
