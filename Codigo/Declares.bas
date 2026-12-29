@@ -2225,6 +2225,16 @@ End Type
 
 Public QuestList() As t_Quest
 
+' Same values as e_QuestObjectiveKind in the client.
+Public Enum e_QuestProgressKind
+    eQuestProgressKill = 1
+    eQuestProgressVisit = 4
+End Enum
+
+Public Const QUEST_SYMBOL_READY         As Byte = 3
+' Wider than the vision range, to include NPCs that the client already created in its area.
+Public Const QUEST_SYMBOL_REFRESH_RANGE As Integer = 25
+
 Public Type t_Quest
     nombre As String
     Desc As String

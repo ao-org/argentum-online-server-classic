@@ -574,14 +574,13 @@ Sub MakeNPCChar(ByVal toMap As Boolean, sndIndex As Integer, NpcIndex As Integer
             Dim HayDisponible As Boolean
             Dim HayPendiente  As Boolean
 
-            'Quests que este NPC recibe vía TalkTo (independiente de NumQuest,
-            'que solo controla las quests que el NPC OFRECE / lista en su panel).
-            Dim qi As Long
-            For qi = 1 To UBound(QuestList)
-                If QuestList(qi).TalkTo > 0 And QuestList(qi).TalkTo = .Numero Then
-                    tmpByte = TieneQuest(sndIndex, qi)
-                    If tmpByte Then
-                        If FinishQuestCheck(sndIndex, qi, tmpByte) Then
+            Dim questSlot   As Long
+            Dim activeQuest As Integer
+            For questSlot = 1 To MAXUSERQUESTS
+                activeQuest = UserList(sndIndex).QuestStats.Quests(questSlot).questIndex
+                If activeQuest > 0 Then
+                    If QuestList(activeQuest).TalkTo > 0 And QuestList(activeQuest).TalkTo = .Numero Then
+                        If FinishQuestCheck(sndIndex, activeQuest, questSlot) Then
                             Simbolo = 3
                             HayFinalizada = True
                         Else
@@ -590,7 +589,7 @@ Sub MakeNPCChar(ByVal toMap As Boolean, sndIndex As Integer, NpcIndex As Integer
                         End If
                     End If
                 End If
-            Next qi
+            Next questSlot
 
             If .NumQuest > 0 Then
                 Dim q As Byte
@@ -2541,6 +2540,10 @@ Public Sub OnNpcKilledUpdateQuest(ByVal UserIndex As Integer, ByRef MiNPC As t_N
                             If QuestList(.QuestIndex).RequiredNPC(j).Amount > .NPCsKilled(j) Then
                                 .NPCsKilled(j) = .NPCsKilled(j) + 1
                                 .Dirty = True ' Quest slot changed: NPC kill progress increased.
+                                Call WriteQuestTrackerProgress(UserIndex, .questIndex, eQuestProgressKill, MiNPC.Numero, .NPCsKilled(j))
+                                If .NPCsKilled(j) >= QuestList(.questIndex).RequiredNPC(j).Amount Then
+                                    If FinishQuestCheck(UserIndex, .questIndex, i) Then Call RefreshNearbyQuestSymbols(UserIndex, .questIndex)
+                                End If
                             End If
                             chatColor = GetNPCProgressColor(.NPCsKilled(j), QuestList(.QuestIndex).RequiredNPC(j).Amount)
                             Call WriteChatOverHead(UserIndex, "NOCONSOLA*" & .NPCsKilled(j) & "/" & QuestList(.QuestIndex).RequiredNPC(j).Amount & " " & MiNPC.Name, _

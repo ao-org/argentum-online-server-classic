@@ -149,21 +149,6 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
             End If
         End If
 
-        Dim KnownSkills As Integer
-        If .RewardSpellCount > 0 Then
-            For i = 1 To .RewardSpellCount
-                For j = 1 To UBound(UserList(UserIndex).Stats.UserHechizos)
-                    If UserList(UserIndex).Stats.UserHechizos(j) = .RewardSpellList(i) Then
-                        KnownSkills = KnownSkills + 1
-                    End If
-                Next j
-            Next i
-            If KnownSkills = .RewardSpellCount Then
-                Call WriteLocaleChatOverHead(UserIndex, MsgSkillAlreadyKnown, vbNullString, NpcList(NpcIndex).Char.charindex, vbYellow)
-                Exit Sub
-            End If
-        End If
-
         If Not HasRoomForQuestSpells(UserIndex, QuestList(QuestIndex)) Then
             'Msg1317= No tenes espacio para mas hechizos.
             Call WriteLocaleMsg(UserIndex, MSG_NO_TENES_ESPACIO_MAS_HECHIZOS_1317, e_TextChannel.TEXTCHANNEL_QUEST, e_FontTypeNames.FONTTYPE_New_Naranja)
@@ -255,6 +240,7 @@ Public Sub FinishQuest(ByVal UserIndex As Integer, ByVal QuestIndex As Integer, 
         Call ArrangeUserQuests(UserIndex)
         'Se agrega que el usuario ya hizo esta quest. -  La agrego aunque sea repetible, para llevar el control
         Call AddDoneQuest(UserIndex, QuestIndex)
+        Call WriteQuestTracker(UserIndex)
         Call LogQuestEvent(UserList(UserIndex).Id, UserList(UserIndex).name, QuestIndex, .nombre, "TurnedIn")
         If .Repetible = 0 Then
             Call WriteUpdateNPCSimbolo(UserIndex, NpcIndex, 2)
@@ -796,6 +782,53 @@ Public Function AllRequiredNPCsKilled(ByVal UserIndex As Integer, ByVal QuestInd
 AllRequiredNPCsKilled_Err:
     Call TraceError(Err.Number, Err.Description, "ModQuest.AllRequiredNPCsKilled", Erl)
 End Function
+
+' Updates the symbol of the nearby NPCs that receive the quest, so it changes without leaving the screen.
+Public Sub RefreshNearbyQuestSymbols(ByVal UserIndex As Integer, ByVal questNumber As Integer)
+    On Error GoTo RefreshNearbyQuestSymbols_Err
+    Dim MapNumber As Integer
+    Dim CenterX   As Integer
+    Dim CenterY   As Integer
+    Dim TileX     As Integer
+    Dim TileY     As Integer
+    Dim NpcSlot   As Integer
+    MapNumber = UserList(UserIndex).pos.Map
+    CenterX = UserList(UserIndex).pos.x
+    CenterY = UserList(UserIndex).pos.y
+    For TileX = CenterX - QUEST_SYMBOL_REFRESH_RANGE To CenterX + QUEST_SYMBOL_REFRESH_RANGE
+        For TileY = CenterY - QUEST_SYMBOL_REFRESH_RANGE To CenterY + QUEST_SYMBOL_REFRESH_RANGE
+            If InMapBounds(MapNumber, TileX, TileY) Then
+                NpcSlot = MapData(TileX, TileY, MapNumber).NpcIndex
+                If NpcSlot > 0 Then
+                    If NpcReceivesQuest(NpcSlot, questNumber) Then Call WriteUpdateNPCSimbolo(UserIndex, NpcSlot, QUEST_SYMBOL_READY)
+                End If
+            End If
+        Next TileY
+    Next TileX
+    Exit Sub
+RefreshNearbyQuestSymbols_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.RefreshNearbyQuestSymbols", Erl)
+End Sub
+
+Private Function NpcReceivesQuest(ByVal NpcSlot As Integer, ByVal questNumber As Integer) As Boolean
+    On Error GoTo NpcReceivesQuest_Err
+    Dim offeredPosition As Long
+    If QuestList(questNumber).TalkTo > 0 And QuestList(questNumber).TalkTo = NpcList(NpcSlot).Numero Then
+        NpcReceivesQuest = True
+        Exit Function
+    End If
+    For offeredPosition = 1 To NpcList(NpcSlot).NumQuest
+        If NpcList(NpcSlot).questNumber(offeredPosition) = questNumber Then
+            NpcReceivesQuest = True
+            Exit Function
+        End If
+    Next offeredPosition
+    Exit Function
+NpcReceivesQuest_Err:
+    Call TraceError(Err.Number, Err.Description, "ModQuest.NpcReceivesQuest", Erl)
+End Function
+
+' Same colors as GetProgressColor in the client (modQuestTracker).
 Public Function GetNPCProgressColor(ByVal Killed As Integer, _
                                      ByVal Required As Integer) As Long
     On Error GoTo GetNPCProgressColor_Err
@@ -805,27 +838,23 @@ Public Function GetNPCProgressColor(ByVal Killed As Integer, _
         GetNPCProgressColor = RGB(180, 180, 180)
         Exit Function
     End If
-    
+
     If Killed >= Required Then
-        GetNPCProgressColor = RGB(80, 220, 80) ' Verde fuerte (completo)
+        GetNPCProgressColor = RGB(143, 206, 106) ' Verde (completo)
         Exit Function
     End If
 
     pct = CSng(killed) / CSng(required)
 
-    Select Case pct
-        Case Is < 0.2
-            ' Rojo
-            GetNPCProgressColor = RGB(200, 80, 80)
-
-        Case Is < 0.7
-            ' Amarillo
-            GetNPCProgressColor = RGB(220, 200, 80)
-
-        Case Else
-            ' Verde claro
-            GetNPCProgressColor = RGB(160, 230, 160)
-    End Select
+    If pct < 0.5 Then
+        ' De rojo suave a amarillo dorado
+        pct = pct * 2
+        GetNPCProgressColor = RGB(255, 90 + 110 * pct, 80 - 10 * pct)
+    Else
+        ' De amarillo dorado a amarillo verdoso
+        pct = (pct - 0.5) * 2
+        GetNPCProgressColor = RGB(255 - 65 * pct, 200 + 25 * pct, 70 + 20 * pct)
+    End If
     Exit Function
 
 GetNPCProgressColor_Err:
