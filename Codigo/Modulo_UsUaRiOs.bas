@@ -1047,7 +1047,9 @@ Sub RefreshCharStatus(ByVal UserIndex As Integer)
     displayName = GetUserDisplayNameOrReal(UserIndex)
     If UserList(UserIndex).showName Then
         If UserList(UserIndex).flags.Mimetizado = e_EstadoMimetismo.Desactivado Then
-            If UserList(UserIndex).GuildIndex > 0 Then
+            If UserList(UserIndex).flags.EnConsulta Then
+                klan = " " & CONSULTATION_TAG
+            ElseIf UserList(UserIndex).GuildIndex > 0 Then
                 klan = modGuilds.GuildName(UserList(UserIndex).GuildIndex)
                 klan = " <" & klan & ">"
             End If
@@ -1109,13 +1111,17 @@ Sub MakeUserChar(ByVal toMap As Boolean, _
                             klan = modGuilds.GuildName(.GuildIndex)
                             clan_nivel = modGuilds.NivelDeClan(.GuildIndex)
                             clanAlineacion = GuildAlignmentIndex(.GuildIndex)
-                            TempName = displayName & " {" & aliasValue & "}" & " <" & klan & ">"
+                            If .flags.EnConsulta Then
+                                TempName = displayName & " " & CONSULTATION_TAG & " {" & aliasValue & "}"
+                            Else
+                                TempName = displayName & " {" & aliasValue & "}" & " <" & klan & ">"
+                            End If
                         Else
                             klan = vbNullString
                             clan_nivel = 0
                             clanAlineacion = e_ALINEACION_GUILD.ALINEACION_NEUTRAL
                             If .flags.EnConsulta Then
-                                TempName = displayName & " [CONSULTA]" & " {" & aliasValue & "}"
+                                TempName = displayName & " " & CONSULTATION_TAG & " {" & aliasValue & "}"
                             Else
                                 TempName = displayName & " {" & aliasValue & "}"
                             End If
@@ -2688,23 +2694,12 @@ LiberarSlotInvocacion_Err:
 End Sub
 
 Public Sub SetModoConsulta(ByVal UserIndex As Integer)
-    '***************************************************
-    'Author: Torres Patricio (Pato)
-    'Last Modification: 05/06/10
-    '
-    '***************************************************
-    Dim sndNick As String
-    With UserList(UserIndex)
-        sndNick = .name
-        If .flags.EnConsulta Then
-            sndNick = sndNick & " [CONSULTA]"
-        Else
-            If .GuildIndex > 0 Then
-                sndNick = sndNick & " <" & modGuilds.GuildName(.GuildIndex) & ">"
-            End If
-        End If
-        Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, .Faccion.Status, sndNick))
-    End With
+    On Error GoTo SetModoConsulta_Err
+    ' RefreshCharStatus arma el nombre con la marca de consulta y respeta el mimetismo
+    Call RefreshCharStatus(UserIndex)
+    Exit Sub
+SetModoConsulta_Err:
+    Call TraceError(Err.Number, Err.Description, "UsUaRiOs.SetModoConsulta", Erl)
 End Sub
 
 ' Autor: WyroX - 20/01/2021
