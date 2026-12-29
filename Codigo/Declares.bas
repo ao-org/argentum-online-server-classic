@@ -119,6 +119,8 @@ Public Enum tMacro
     Coordenadas = 2
     inasistidoPosFija = 3
     borrarCartel = 4
+    hideAction = 5
+    attackAction = 6
 End Enum
 
 Public Const DOUBLE_CLICK_WINDOW_SECONDS As Byte = 2
