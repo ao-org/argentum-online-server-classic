@@ -1042,36 +1042,39 @@ End Sub
 
 Sub RefreshCharStatus(ByVal UserIndex As Integer)
     On Error GoTo RefreshCharStatus_Err
-    Dim klan As String, name As String
-    Dim displayName As String
-    displayName = GetUserDisplayNameOrReal(UserIndex)
-    If UserList(UserIndex).showName Then
-        If UserList(UserIndex).flags.Mimetizado = e_EstadoMimetismo.Desactivado Then
-            If UserList(UserIndex).flags.EnConsulta Then
-                klan = " " & CONSULTATION_TAG
-            ElseIf UserList(UserIndex).GuildIndex > 0 Then
-                klan = modGuilds.GuildName(UserList(UserIndex).GuildIndex)
-                klan = " <" & klan & ">"
-            End If
-            name = displayName & klan
-        Else
-            name = UserList(UserIndex).NameMimetizado
-        End If
-        If UserList(UserIndex).clase = e_Class.Pirat Then
-            If UserList(UserIndex).flags.Oculto = 1 Then
-                name = vbNullString
-            End If
-        End If
-    End If
+    Dim visibleTag As String
+    visibleTag = GetUserVisibleTag(UserIndex)
     If UserList(UserIndex).flags.AdminInvisible = 0 Then
-        Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, UserList(UserIndex).Faccion.Status, name))
+        Call SendData(SendTarget.ToPCArea, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, UserList(UserIndex).faccion.Status, visibleTag))
     Else
-        Call SendData(SendTarget.ToAdminAreaButIndex, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, UserList(UserIndex).Faccion.Status, name))
+        Call SendData(SendTarget.ToAdminAreaButIndex, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, UserList(UserIndex).faccion.Status, visibleTag))
     End If
     Exit Sub
 RefreshCharStatus_Err:
     Call TraceError(Err.Number, Err.Description, "UsUaRiOs.RefreshCharStatus", Erl)
 End Sub
+
+' Nombre que ven los demás: nick con clan o marca de consulta. Respeta el mimetismo y el nombre oculto
+Private Function GetUserVisibleTag(ByVal UserIndex As Integer) As String
+    On Error GoTo GetUserVisibleTag_Err
+    With UserList(UserIndex)
+        If Not .showName Then Exit Function
+        If .clase = e_Class.Pirat And .flags.Oculto = 1 Then Exit Function
+        If .flags.Mimetizado <> e_EstadoMimetismo.Desactivado Then
+            GetUserVisibleTag = .NameMimetizado
+            Exit Function
+        End If
+        GetUserVisibleTag = GetUserDisplayNameOrReal(UserIndex)
+        If .flags.EnConsulta Then
+            GetUserVisibleTag = GetUserVisibleTag & " " & CONSULTATION_TAG
+        ElseIf .GuildIndex > 0 Then
+            GetUserVisibleTag = GetUserVisibleTag & " <" & modGuilds.GuildName(.GuildIndex) & ">"
+        End If
+    End With
+    Exit Function
+GetUserVisibleTag_Err:
+    Call TraceError(Err.Number, Err.Description, "UsUaRiOs.GetUserVisibleTag", Erl)
+End Function
 
 Sub MakeUserChar(ByVal toMap As Boolean, _
                  ByVal sndIndex As Integer, _
@@ -2695,8 +2698,8 @@ End Sub
 
 Public Sub SetModoConsulta(ByVal UserIndex As Integer)
     On Error GoTo SetModoConsulta_Err
-    ' RefreshCharStatus arma el nombre con la marca de consulta y respeta el mimetismo
-    Call RefreshCharStatus(UserIndex)
+    ' ToPCAliveArea: los muertos que no pueden ver al usuario no deben recibir su nombre
+    Call SendData(SendTarget.ToPCAliveArea, UserIndex, PrepareMessageUpdateTagAndStatus(UserIndex, UserList(UserIndex).faccion.Status, GetUserVisibleTag(UserIndex)))
     Exit Sub
 SetModoConsulta_Err:
     Call TraceError(Err.Number, Err.Description, "UsUaRiOs.SetModoConsulta", Erl)
