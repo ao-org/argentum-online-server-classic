@@ -771,6 +771,7 @@ Dim tStr                        As String
         Call CustomScenarios.UserConnected(UserIndex)
         Call AntiCheat.OnNewPlayerConnect(UserIndex)
         Call WriteGuildConfig(UserIndex)
+        Call WriteQuestTracker(UserIndex)
     End With
     ConnectUser_Complete = True
     Exit Function

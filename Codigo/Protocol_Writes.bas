@@ -3123,6 +3123,75 @@ Private Sub WriteQuestTargetNpcs(ByVal QuestIndex As Integer)
     End With
 End Sub
 
+' Sends every active quest with its objectives. HandleQuestTracker reads it in the client, in the same order.
+Public Sub WriteQuestTracker(ByVal UserIndex As Integer)
+    On Error GoTo WriteQuestTracker_Err
+    Dim questSlot    As Long
+    Dim activeQuests As Byte
+    For questSlot = 1 To MAXUSERQUESTS
+        If UserList(UserIndex).QuestStats.Quests(questSlot).questIndex > 0 Then activeQuests = activeQuests + 1
+    Next questSlot
+    Call Writer.WriteInt16(ServerPacketID.eQuestTracker)
+    Call Writer.WriteInt8(activeQuests)
+    For questSlot = 1 To MAXUSERQUESTS
+        If UserList(UserIndex).QuestStats.Quests(questSlot).questIndex > 0 Then
+            Call WriteTrackedQuest(UserIndex, questSlot)
+        End If
+    Next questSlot
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteQuestTracker_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteQuestTracker", Erl)
+End Sub
+
+' Errors are handled by WriteQuestTracker, which has to clear the writer.
+Private Sub WriteTrackedQuest(ByVal UserIndex As Integer, ByVal questSlot As Long)
+    Dim questNumber As Integer
+    Dim position    As Long
+    questNumber = UserList(UserIndex).QuestStats.Quests(questSlot).questIndex
+    With QuestList(questNumber)
+        Call Writer.WriteInt16(questNumber)
+        Call Writer.WriteInt16(.TalkTo)
+        Call Writer.WriteInt16(.PosMap)
+        Call Writer.WriteInt8(.requiredNpcs)
+        For position = 1 To .requiredNpcs
+            Call Writer.WriteInt16(.RequiredNPC(position).NpcIndex)
+            Call Writer.WriteInt16(.RequiredNPC(position).Amount)
+            Call Writer.WriteInt16(UserList(UserIndex).QuestStats.Quests(questSlot).NPCsKilled(position))
+        Next position
+        Call Writer.WriteInt8(.RequiredOBJs)
+        For position = 1 To .RequiredOBJs
+            Call Writer.WriteInt16(.RequiredOBJ(position).ObjIndex)
+            Call Writer.WriteInt16(.RequiredOBJ(position).Amount)
+        Next position
+        Call Writer.WriteInt8(.RequiredSpellCount)
+        For position = 1 To .RequiredSpellCount
+            Call Writer.WriteInt16(.RequiredSpellList(position))
+        Next position
+        Call Writer.WriteInt8(.RequiredTargetNPCs)
+        For position = 1 To .RequiredTargetNPCs
+            Call Writer.WriteInt16(.RequiredTargetNPC(position).NpcIndex)
+            Call Writer.WriteInt16(.RequiredTargetNPC(position).Amount)
+            Call Writer.WriteInt16(UserList(UserIndex).QuestStats.Quests(questSlot).NPCsTarget(position))
+        Next position
+    End With
+End Sub
+
+Public Sub WriteQuestTrackerProgress(ByVal UserIndex As Integer, ByVal questNumber As Integer, ByVal progressKind As e_QuestProgressKind, ByVal npcNumber As Integer, ByVal currentAmount As Integer)
+    On Error GoTo WriteQuestTrackerProgress_Err
+    Call Writer.WriteInt16(ServerPacketID.eQuestTrackerProgress)
+    Call Writer.WriteInt16(questNumber)
+    Call Writer.WriteInt8(progressKind)
+    Call Writer.WriteInt16(npcNumber)
+    Call Writer.WriteInt16(currentAmount)
+    Call modSendData.SendData(ToIndex, UserIndex)
+    Exit Sub
+WriteQuestTrackerProgress_Err:
+    Call Writer.Clear
+    Call TraceError(Err.Number, Err.Description, "Argentum20Server.Protocol_Writes.WriteQuestTrackerProgress", Erl)
+End Sub
+
 Public Sub WriteNpcQuestListSend(ByVal UserIndex As Integer, ByVal NpcIndex As Integer)
     On Error GoTo WriteNpcQuestListSend_Err
 

@@ -7754,6 +7754,7 @@ Public Sub HandleQuestAccept(ByVal UserIndex As Integer)
             Call RemoveItemFromInventory(UserIndex, UserList(UserIndex).flags.QuestItemSlot)
         End If
     End With
+    Call WriteQuestTracker(UserIndex)
     Exit Sub
 HandleQuestAccept_Err:
     Call TraceError(Err.Number, Err.Description, "Protocol.HandleQuestAccept", Erl)
@@ -7792,6 +7793,7 @@ Public Sub HandleQuestAbandon(ByVal UserIndex As Integer)
         Call CleanQuestSlot(UserIndex, Slot)
         'Ordenamos la lista de quests del usuario.
         Call ArrangeUserQuests(UserIndex)
+        Call WriteQuestTracker(UserIndex)
         'Enviamos la lista de quests actualizada.
         Call WriteQuestListSend(UserIndex)
     End With
