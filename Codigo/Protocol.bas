@@ -8023,6 +8023,7 @@ ErrHandler:
 End Sub
 
 Private Sub HandleLogMacroClickHechizo(ByVal UserIndex As Integer)
+    On Error GoTo HandleLogMacroClickHechizo_Err
     With UserList(UserIndex)
         Dim tipoMacro As Byte
         Dim mensaje   As String
@@ -8046,12 +8047,19 @@ Private Sub HandleLogMacroClickHechizo(ByVal UserIndex As Integer)
                 End If
             Case tMacro.borrarCartel
                 Motivo = "Macro de Carteleo."
+            Case tMacro.hideAction
+                Motivo = "Macro de OCULTAR (" & clicks & " veces en " & DOUBLE_CLICK_WINDOW_SECONDS & " segundos)"
+            Case tMacro.attackAction
+                Motivo = "Macro de GOLPEAR (" & clicks & " veces en " & DOUBLE_CLICK_WINDOW_SECONDS & " segundos)"
         End Select
         If Motivo <> "" Then
             Call LogMacroCliente("El usuario " & username & " | " & Motivo)
             Call SendData(sendTarget.ToAdminsYDioses, 0, PrepareMessageConsoleMsg("Control de macro---> El usuario " & username & "| Revisar --> " & Motivo & ".", e_TextChannel.TEXTCHANNEL_SERVER_STAFF, e_FontTypeNames.FONTTYPE_SERVER))
         End If
     End With
+    Exit Sub
+HandleLogMacroClickHechizo_Err:
+    Call TraceError(Err.Number, Err.Description, "Protocol.HandleLogMacroClickHechizo", Erl)
 End Sub
 
 Private Function IsUnassistedSpellAllowed(ByVal spellID As Integer) As Boolean
