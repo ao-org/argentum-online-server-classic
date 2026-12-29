@@ -19,6 +19,9 @@ Attribute VB_Name = "UserNames"
 Option Explicit
 
 Public Const MAX_ALIAS_LEN As Integer = 30
+' Marca que el cliente busca junto al nick: no traducir ni cambiar sin actualizar el cliente
+Public Const CONSULTATION_TAG As String = "[CONSULTA]"
+
 
 Public Function GetUserDisplayName(ByVal UserIndex As Integer) As String
     On Error GoTo GetUserDisplayName_Err
