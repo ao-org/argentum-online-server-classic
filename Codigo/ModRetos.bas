@@ -1992,16 +1992,16 @@ Private Sub ValidateBloodDuelConfig(ByVal DuelIndex As Integer)
     With BloodDuels(DuelIndex)
         For SlotIndex = 1 To BLOOD_DUEL_SLOT_COUNT
             If Not InMapBounds(.Map, .SlotX(SlotIndex), .SlotY(SlotIndex)) Then
-                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & SlotIndex & " fuera del mapa")
+                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & slotIndex & " fuera del mapa (" & .Map & "-" & .SlotX(slotIndex) & "-" & .SlotY(slotIndex) & ")")
             ElseIf MapData(.SlotX(SlotIndex), .SlotY(SlotIndex), .Map).trigger <> e_Trigger.DUELO_SANGRE Then
-                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & SlotIndex & " no tiene el trigger DUELO_SANGRE")
+                Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " sangre " & slotIndex & " no tiene el trigger DUELO_SANGRE (" & .Map & "-" & .SlotX(slotIndex) & "-" & .SlotY(slotIndex) & ", trigger actual " & MapData(.SlotX(slotIndex), .SlotY(slotIndex), .Map).trigger & ")")
             End If
         Next
         If Not InMapBounds(.winnerPos.Map, .winnerPos.x, .winnerPos.y) Then
-            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de ganador invalida")
+            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de ganador invalida (" & .winnerPos.Map & "-" & .winnerPos.x & "-" & .winnerPos.y & ")")
         End If
         If Not InMapBounds(.loserPos.Map, .loserPos.x, .loserPos.y) Then
-            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de perdedor invalida")
+            Call LogError("ModRetos.ValidateBloodDuelConfig: DueloSangre" & DuelIndex & " posicion de perdedor invalida (" & .loserPos.Map & "-" & .loserPos.x & "-" & .loserPos.y & ")")
         End If
     End With
     Exit Sub
